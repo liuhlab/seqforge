@@ -66,10 +66,9 @@ jobs:
           locked: true
       # lint, fmt-check, mypy and conformance, concurrently through `check.sh`.
       - run: pixi run check-static
-      # The environment arrives without bytecode for about 1,600 modules the lanes import, and the
-      # checkout has none for `src` and `tests`. Compiled here, once, it stays out of the first
-      # lane's suite budget, where every worker would compile it at the same time on two cores.
-      - run: pixi run bytecode
+      # Compiles, once, the bytecode the first lane's workers would otherwise each compile inside its
+      # suite budget. The task table says what it covers and what it cannot.
+      - run: pixi run compile-bytecode
         if: ${{ !cancelled() }}
       # THREE LANES, AND TOGETHER THEY ARE THE SUITE: `-m external` against `-m 'not external'`,
       # and the corpus one file, so no test falls between them. The task table owns which selection

@@ -101,22 +101,24 @@ The first unit-lane run wrote 1,307 bytecode files. A `compileall` of `site-pack
 
 The rewriter's files are the less obvious miss. pytest imports test modules, conftest files and the
 packages of its plugins through its assertion rewriter: xdist, pytest-cov, and zarr, whose plugin
-`-p no:zarr` turns off but whose package anndata still imports (inferred). The rewriter caches its output under a name of its own.
-37 of them are the repo's test files, so their plain `.pyc` from `compileall` is never
-read. On CI the same lane wrote 1,611 files in the environment, pandas alone 253 against 19
-here. The environment started from the same 5,608 `.pyc` files on both; why pandas differs was not
-looked into.
+`-p no:zarr` turns off but whose package anndata still imports (inferred). The rewriter caches its
+output under a name of its own. 37 of them are the repo's test files, so their plain `.pyc` from
+`compileall` is never read. On CI the same lane wrote 1,611 files in the environment, pandas alone
+253 against 19 here. The environment started from the same 5,608 `.pyc` files on both; why pandas
+differs was not looked into.
 
-So the `bytecode` task runs `compileall` over the whole `lib/python3.x`, `src` and `tests`, then
-`pytest --collect-only` over the whole suite, which imports every test module through the
-rewriter. CI runs it as its own step before the first lane.
+So the `compile-bytecode` task runs `compileall` over the whole `lib/python3.x`, `src` and
+`tests`, then `pytest --collect-only` over the whole suite, which imports every test module through
+the rewriter. CI runs it as its own step before the first lane. pixi has no install-time setting that
+writes bytecode: its configuration, manifest (`pypi-options` included) and environment-variable
+references name none, read for pixi 0.84 on this date.
 
 | Measurement | Result |
 | --- | --- |
 | Unit lane, first run in the fresh worktree | 1,307 files written, 48.8 s |
-| `pixi run bytecode`, cold | 13.6 s, 6,376 files written |
+| `pixi run compile-bytecode`, cold | 13.6 s, 6,376 files written |
 | Unit lane after it | 12 files written, 13.5 s |
-| `pixi run bytecode`, warm, three runs | 6.1, 4.9, 4.9 s, no file written |
+| `pixi run compile-bytecode`, warm, three runs | 6.1, 4.9, 4.9 s, no file written |
 | Its halves, warm | `compileall` 0.1 s, collection 2.9 s, pixi 0.4 s |
 
 - **The 12 files left** are xdist's controller modules, `dsession` and the schedulers, through the
@@ -125,8 +127,8 @@ rewriter. CI runs it as its own step before the first lane.
   modules, which pulp's `__init__` imports and the rewriter takes for tests, imported by snakemake
   inside a test.
 - **The local gate does not run the task.** Warm it costs about 5 s, all but 0.5 s of it pytest
-  collecting the suite, against a bound of 1 s. A fresh worktree can run `pixi run bytecode` once
-  after `pixi install`.
+  collecting the suite, against a bound of 1 s. A fresh worktree can run
+  `pixi run compile-bytecode` once after `pixi install`.
 - **The 48.8 s against 13.5 s is not all bytecode.** A first run on a Mac also pays the
   operating system's first load of every compiled library; the two were not timed apart.
 
