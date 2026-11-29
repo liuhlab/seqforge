@@ -275,21 +275,26 @@ typecheck = "mypy"
 # A lane's `-m` replaces the `-m "not slow"` in `addopts`, so each lane says `not slow` again;
 # `test-slow` runs what all of them leave out.
 #
-# `auto` capped: bare `auto` is slower on a big box, a bare number is wrong on a 2-core runner. The
-# caps were DIVIDED between the lanes while `check` ran them concurrently, so that each would not
-# size itself to the whole box; it now runs them one after another, and the caps are unchanged. 6/4/4 is proportional to the CPU each lane actually costs, which is
+# `auto` or `logical`, capped: bare is slower on a big box, a bare number is wrong on a 2-core
+# runner. The caps were DIVIDED between the lanes while `check` ran them concurrently, so that
+# each would not size itself to the whole box; it now runs them one after another, and the caps are unchanged. 6/4/4 is proportional to the CPU each lane actually costs, which is
 # what balances them — measured, and the three walls land within four seconds of each other. It sums
 # to more than the cores on the maintainer's box ON PURPOSE: taking it down to exactly twelve has to
 # come out of the unit lane, which then cannot finish inside the wall this split exists to beat, and
-# the lanes do not all run to the end anyway. On a CI runner none of it binds: `auto` finds fewer
-# cores than the smallest cap, so each job still takes the whole runner and the division costs CI
-# nothing. `loadgroup` groups only tests carrying
-# `xdist_group`; why not `loadfile`, and when to mark a module, is a decision record. Measurements:
-# docs/research/xdist-worker-sweep-2026-08-01.md and docs/research/test-suite-cost-shape.md.
+# the lanes do not all run to the end anyway. On a CI runner no cap binds; the count does. The
+# runner has two cores of two threads each: `auto` counts cores and `logical` counts threads, the
+# same number on a machine with one thread per core. The unit lane counts threads: on CI its tests
+# run 1.2 to 1.4 times faster, though the cold start before them grows, and no test comes nearer
+# its time-out. The other two lanes count cores:
+# at four workers on CI, one corpus case went past the per-test time-out. `loadgroup` groups only
+# tests carrying `xdist_group`; why not `loadfile`, and when to mark a module, is a decision
+# record. Measurements:
+# docs/research/xdist-worker-sweep-2026-08-01.md, docs/research/test-suite-cost-shape.md and
+# docs/research/ci-unit-lane-workers-2026-11-28.md.
 #
 # The corpus path is spelled twice, here and in `test-corpus`. They are one decision and move
 # together — a stale `--ignore` would run the corpus in both lanes rather than drop it from neither.
-test      = "pytest -m 'not external and not slow' --ignore=tests/test_evals.py -n auto --maxprocesses 6 --dist=loadgroup"
+test      = "pytest -m 'not external and not slow' --ignore=tests/test_evals.py -n logical --maxprocesses 6 --dist=loadgroup"
 # The corpus grades every case in `evals/cases/` through the real compiler. That is a different claim
 # from a unit test's, and it was the module that dominated the suite's wall, so it gets its own lane
 # rather than its own deletion. It leaves the unit lane, not the gate.
