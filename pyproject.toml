@@ -292,6 +292,17 @@ typecheck = "mypy"
 # docs/research/xdist-worker-sweep-2026-08-01.md, docs/research/test-suite-cost-shape.md and
 # docs/research/ci-unit-lane-workers-2026-11-28.md.
 #
+# Writes the bytecode every lane would otherwise compile inside its suite budget, each worker at
+# once: a fresh environment and checkout carry none for about 1,600 modules. Two halves, because
+# a `compileall` of `site-packages` misses two kinds. The standard library sits beside it, so the
+# glob takes the whole `lib/python3.x`. And pytest imports test modules, conftest and its plugins'
+# packages through its assertion rewriter, which writes a bytecode file of its own name that only
+# pytest makes; collecting the whole suite once writes it. What is left is the dozen xdist modules
+# only the controller imports, and xdist switches itself off under `--collect-only`. CI runs this
+# as its own step before the first lane; `check` does not, because warm it still costs seconds.
+# Measured in docs/research/ci-unit-lane-workers-2026-11-28.md.
+bytecode = "python -m compileall -q -j 0 $CONDA_PREFIX/lib/python3* src tests && pytest --collect-only -qq"
+#
 # The corpus path is spelled twice, here and in `test-corpus`. They are one decision and move
 # together — a stale `--ignore` would run the corpus in both lanes rather than drop it from neither.
 test      = "pytest -m 'not external and not slow' --ignore=tests/test_evals.py -n logical --maxprocesses 6 --dist=loadgroup"
