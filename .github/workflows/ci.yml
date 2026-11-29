@@ -66,6 +66,10 @@ jobs:
           locked: true
       # lint, fmt-check, mypy and conformance, concurrently through `check.sh`.
       - run: pixi run check-static
+      # Compiles, once, the bytecode the first lane's workers would otherwise each compile inside its
+      # suite budget. The task table says what it covers and what it cannot.
+      - run: pixi run compile-bytecode
+        if: ${{ !cancelled() }}
       # THREE LANES, AND TOGETHER THEY ARE THE SUITE: `-m external` against `-m 'not external'`,
       # and the corpus one file, so no test falls between them. The task table owns which selection
       # is which. `--durations=10` because a lane's wall is set by one indivisible item, and printing
