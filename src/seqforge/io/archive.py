@@ -170,10 +170,17 @@ def parse_sra_package_set(xml: str) -> list[ArchiveRecord]:
             centre = submission.get("center_name") or ""
 
         if study_id and study_id not in projects:
+            # A GEO deposit's study names its series here, and nowhere else in a set fetched by its
+            # BioProject: kept, so a paper that names the series names this dataset.
+            geo = _external_id(study.find("IDENTIFIERS"), "GEO") if study is not None else None
             projects[study_id] = ArchiveRecord(
                 level="project",
                 accession=study_id,
-                attributes=([RecordAttribute(name="center_name", value=centre)] if centre else []),
+                attributes=[
+                    RecordAttribute(name=name, value=value)
+                    for name, value in (("center_name", centre), ("geo_accession", geo))
+                    if value
+                ],
                 free_text=[
                     *_free("study_title", _text(study, "DESCRIPTOR/STUDY_TITLE")),
                     *_free("study_abstract", _text(study, "DESCRIPTOR/STUDY_ABSTRACT")),

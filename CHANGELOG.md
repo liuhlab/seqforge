@@ -110,6 +110,10 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- `manifest fill` no longer reports that a paper "claims a different study" when the records were
+  fetched by BioProject and the paper names the deposit's own GEO series. `io records` now keeps the
+  series accession the SRA study record carries, as the project's `geo_accession`. `IO_VERSION` is
+  now 2026.12.0; a record set fetched earlier lacks the field until it is fetched again.
 - `seqforge eval run --trials N` now asks the model for a fresh answer on each trial, by sending
   trial k as replicate k. Through the lab gateway, trials 2 to N used to get trial 1's cached reply,
   so stability always read 1. Needs `liulab-llms>=2026.11.10`; the compiler's own calls are
