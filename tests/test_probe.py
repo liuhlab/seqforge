@@ -689,6 +689,44 @@ def test_local_uri_follows_the_head_not_the_file_it_describes(tmp_path: Path) ->
     assert disk_obs.file.sha256 == stream_obs.file.sha256 == "d" * 64
 
 
+@pytest.mark.parametrize(
+    ("size_bytes", "isize", "trusted"),
+    [
+        # A 9.7 GB `.gz` whose trailer reads 1,036,411,959: smaller than the compressed file, so the
+        # field has wrapped (or names only a last member). Measured on a real PE150 R2.
+        (9_700_000_000, 1_036_411_959, False),
+        # Larger than the `.gz` and so plausible on its face, but the head's compression ratio
+        # projects this file past 2**32 bytes, where the field can only hold a remainder.
+        (4_000_000_000, 4_200_000_000, False),
+        # A 10 MB `.gz` that decompresses to 50 MB: well under 2**32, so the trailer is the size.
+        (10_000_000, 50_000_000, True),
+    ],
+    ids=["isize-below-file-size", "projected-past-4GiB", "trustworthy"],
+)
+def test_the_read_estimate_trusts_isize_only_below_4gib(
+    tmp_path: Path, size_bytes: int, isize: int, trusted: bool
+) -> None:
+    """The gzip ISIZE trailer is the uncompressed size mod 2**32, so past 4 GiB it is a remainder.
+
+    Trusted there, it drove a 9.7 GB file's estimate down to about 3 M reads. Such a file must fall
+    back to the compressed-size ratio, while a file that cannot have wrapped keeps the exact trailer.
+    A wrapped file's true count is at least 2**32 bytes over the head's mean record, which is the
+    independent floor asserted below.
+    """
+    path = tmp_path / "stable.fastq.gz"
+    _value_stable_fixture(path)
+    head = FastqHead.from_path(path, Budget(37, 1 << 20))
+    assert head.budget_exhausted  # the estimate below is an extrapolation, not a count
+    whole = WholeFile(basename=path.name, sha256="e" * 64, size_bytes=size_bytes, isize=isize)
+
+    obs, _seqs = build_observation(head, whole)
+
+    assert obs.est_method == ("isize" if trusted else "compressed_ratio")
+    if not trusted:
+        mean_record = head.decompressed_bytes / head.n_reads
+        assert obs.estimated_total_reads >= 2**32 / mean_record
+
+
 class _CountingReader:
     """Wrap a binary file object and tally every byte handed out by ``read``/``readinto``."""
 
