@@ -3964,6 +3964,21 @@ def _filled_manifest(spec: kb.Spec, reg: OnlistRegistry, paths: list[Path]) -> m
     )
 
 
+def _read_lengths(paths: list[Path]) -> dict[str, int]:
+    """Each file's modal read length, as `manifest fill` hands it to `validate` from its probes."""
+    return {o.file.sha256: o.read_length.mode for o in map(probe_file, paths)}
+
+
+def _unassigned_remedy(report: m.ValidationReport, basename: str) -> str:
+    return next(
+        b.remedy
+        for b in report.blockers
+        if b.code == BlockerCode.NO_VALID_ROLE_ASSIGNMENT
+        and b.subject is not None
+        and b.subject.ref == basename
+    )
+
+
 # ------------------------------------------------------------ the length gate itself
 
 
@@ -4067,9 +4082,13 @@ def test_a_stray_cdna_length_file_still_blocks(
     manifest = _filled_manifest(spec, reg, paths)
 
     assert not any(f.read_id == INDEX_ROLE for f in manifest.library.files)
-    report = validate_manifest(manifest)
+    report = validate_manifest(manifest, read_lengths=_read_lengths(paths))
     assert not report.ok
-    assert any(b.code == BlockerCode.NO_VALID_ROLE_ASSIGNMENT for b in report.blockers)
+    # A cDNA-length stray may be a file from another dataset: dropping it is the advice, and the
+    # short-read explanation does not apply to it.
+    remedy = _unassigned_remedy(report, _INDEX_BASENAME)
+    assert "drop the file" in remedy
+    assert "seqforge-kb-author" not in remedy
 
 
 def test_a_clean_two_file_run_carries_no_index_role(
@@ -4158,7 +4177,8 @@ def test_a_short_read_that_does_not_repeat_stays_roleless_under_a_barcoded_winne
     The winner has a barcode role, so the resolver does not refuse; the file is not an index, so it
     is not set aside either. It stays roleless and `validate` refuses it, and that refusal's remedy
     points at the KB and at re-fetching the read. Dropping the file would discard the one read that
-    may carry the library's structure, so the remedy does not offer it.
+    may carry the library's structure, so the remedy does not offer it. A manifest validated without
+    its observations cannot tell this file from a long stray, so its remedy names both.
     """
     spec = kb.load_spec(TECH)
     reg = registry_for(spec)
@@ -4177,17 +4197,15 @@ def test_a_short_read_that_does_not_repeat_stays_roleless_under_a_barcoded_winne
     roleless = [f.basename for f in manifest.library.files if f.read_id is None]
     assert roleless == [short.name]
 
-    report = validate_manifest(manifest)
+    report = validate_manifest(manifest, read_lengths=_read_lengths(paths))
     assert exit_code_for_report(report) == 3
-    blocker = next(
-        b
-        for b in report.blockers
-        if b.code == BlockerCode.NO_VALID_ROLE_ASSIGNMENT
-        and b.subject is not None
-        and b.subject.ref == short.name
-    )
-    assert "seqforge-kb-author" in blocker.remedy
-    assert "drop" not in blocker.remedy
+    remedy = _unassigned_remedy(report, short.name)
+    assert "seqforge-kb-author" in remedy
+    assert "drop the file" not in remedy
+
+    unmeasured = _unassigned_remedy(validate_manifest(manifest), short.name)
+    assert "seqforge-kb-author" in unmeasured
+    assert "drop the file" in unmeasured
 
 
 @pytest.fixture(scope="module")

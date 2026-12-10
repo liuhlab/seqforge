@@ -13,6 +13,8 @@ the rule most expensive to get wrong, so it is enforced twice.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from ..models.blocker import (
     MISSING_TECHNICAL_READ_REMEDY,
     Blocker,
@@ -40,18 +42,31 @@ _CHEM_CONF_FLOOR_GEOMETRY = 0.65
 
 
 #: The remedy for a roleless file that is nobody's sibling — one carrying no read designation, or one
-#: whose designation no layout role's representative shares. Two shapes reach it: files of several
-#: runs resolved as one library, and a short read the resolver declined to set aside as a sample
-#: index because its reads do not repeat. ``validate`` holds no read length, so the text names both.
-#: It does not offer dropping the file: in the second shape that file may be the one read that
-#: carries the library's barcodes.
+#: whose designation no layout role's representative shares. That file really may be a mis-grouped set
+#: of runs or a stray from another dataset, which is what this text has always said.
 _UNASSIGNED_REMEDY = (
-    "Either the files are several runs resolved as one library — run `seqforge manifest fill` on the "
-    "whole set, which groups by run and assigns roles per run — or the file is a short read (at most "
-    f"{INDEX_MAX_LEN} bp) whose reads do not repeat the way a sample index's do. Such a read is not "
-    "an index and may carry a barcode no knowledge-base technology describes: add one with "
+    "Usually this means the files were resolved as one library when they are several runs: use "
+    "`seqforge manifest fill` on the whole set (it groups by run and assigns roles per run), or drop "
+    "the file if it does not belong to this dataset."
+)
+
+#: The remedy for a roleless file short enough to be a sample index: the resolver declined to set it
+#: aside as one, because its reads do not repeat. It does not offer dropping the file, which may be
+#: the one read that carries the library's barcodes.
+_SHORT_UNASSIGNED_REMEDY = (
+    f"Its reads are at most {INDEX_MAX_LEN} bp, short enough for a sample index, but it was not set "
+    "aside as one: that needs reads that repeat the way a sample index's do. A short read that does "
+    "not repeat may carry a barcode no knowledge-base technology describes: add one with "
     "`seqforge-kb-author`, or re-fetch the read if it was trimmed, then re-probe."
 )
+
+
+def _unassigned_remedy(f: FileInventoryItem, read_lengths: Mapping[str, int] | None) -> str:
+    """Which remedy a roleless file gets, by its read length. Unmeasured, it gets both."""
+    length = None if read_lengths is None else read_lengths.get(f.sha256)
+    if length is None:
+        return f"{_UNASSIGNED_REMEDY} If instead its reads are short: {_SHORT_UNASSIGNED_REMEDY}"
+    return _SHORT_UNASSIGNED_REMEDY if length <= INDEX_MAX_LEN else _UNASSIGNED_REMEDY
 
 
 def _lane_surplus_remedy(
@@ -98,11 +113,14 @@ def validate_manifest(
     *,
     conflicts: list[Conflict] | None = None,
     warnings: list[ValidationWarning] | None = None,
+    read_lengths: Mapping[str, int] | None = None,
 ) -> ValidationReport:
     """Validate a manifest's cross-section integrity. Any Blocker => not compilable.
 
     ``warnings`` seeds the report's advisory notes — the metadata resolver's notes on the join of
     files to samples arrive here — and never touch ``ok``.
+    ``read_lengths`` maps a file's sha256 to its modal read length, from the probes a caller holds.
+    The manifest carries none, and only a roleless file's remedy reads it.
     Only an ``open`` conflict or a Blocker makes a manifest non-compilable.
     """
     blockers: list[Blocker] = []
@@ -249,7 +267,7 @@ def validate_manifest(
                     remedy=(
                         _lane_surplus_remedy(f, sibling, designation)
                         if designation is not None and sibling is not None
-                        else _UNASSIGNED_REMEDY
+                        else _unassigned_remedy(f, read_lengths)
                     ),
                     subject=BlockerSubject(kind="file", ref=f.basename),
                 )
