@@ -4253,25 +4253,32 @@ def _multiflowcell_reads(
     tmp_path: Path,
     flowcells: tuple[str, ...] = ("HCL2YBBXY", "HCL2KBBXY"),
     lanes: int = 2,
+    tech: str = TECH,
 ) -> tuple[kb.Spec, OnlistRegistry, list[Path]]:
     """One 10x v3 accession sequenced across one or more FLOWCELLS, each with ``lanes`` lanes of
     R1(28)+R2(90)+I1(8), named the bcl2fastq way with the flowcell id in the stem
     (``SRR..._<FC>_S1_L001_R1_001.fastq.gz``). The shared SRA accession groups every file into ONE run
     -- the GSE208154 shape. The injective assignment fills each role once, leaving the other lanes and
     flowcells surplus; absorption rejoins them by read designation (R1/R2, which ignores the differing
-    flowcell id) + length."""
-    spec = kb.load_spec(TECH)
-    reg = registry_for(spec)
-    reads = kb.generate_reads(spec, n=600, seed=0)
+    flowcell id) + length.
+
+    ``tech="10x-multiome-atac"`` writes R1+R2+R3 instead, its R2 the 16 bp barcode read in its clean
+    form, drawn from a pool large enough that its reads do not repeat, as a real whitelist's do not."""
+    spec = kb.load_spec(tech)
+    pool_size = 64 if tech == TECH else 4096
+    reg = registry_for(spec, pool_size=pool_size)
+    reads = kb.generate_reads(spec, n=600, seed=0, pool_size=pool_size)
+    mates = (
+        {"R1": reads["R1"], "R2": reads["R2"], "I1": _index_reads("near-constant", 600)}
+        if tech == TECH
+        else {"R1": reads["R1"], "R2": [r[-16:] for r in reads["R2"]], "R3": reads["R3"]}
+    )
     paths: list[Path] = []
     for fc in flowcells:
         for lane in range(1, lanes + 1):
-            for mate, k in (("R1", "R1"), ("R2", "R2"), ("I1", None)):
+            for mate, seqs in mates.items():
                 p = tmp_path / f"SRR9000001_{fc}_S1_L{lane:03d}_{mate}_001.fastq.gz"
-                if k is None:
-                    write_fastq_gz(p, _index_reads("near-constant", 600))
-                else:
-                    write_fastq_gz(p, list(reads[k]))
+                write_fastq_gz(p, list(seqs))
                 paths.append(p)
     return spec, reg, paths
 
@@ -4285,31 +4292,38 @@ _ABSORPTION_SHAPES = [
 ]
 
 
-@pytest.mark.parametrize(("flowcells", "lanes"), _ABSORPTION_SHAPES)
+@pytest.mark.parametrize(
+    ("flowcells", "lanes", "tech"),
+    [
+        *(pytest.param(*shape.values, TECH, id=shape.id) for shape in _ABSORPTION_SHAPES),
+        pytest.param(("X",), 2, "10x-multiome-atac", id="a-16bp-barcode-read-lane-joins-its-role"),
+    ],
+)
 def test_a_multifile_run_absorbs_every_lane_and_flowcell_into_its_role(
-    flowcells: tuple[str, ...], lanes: int, tmp_path: Path
+    flowcells: tuple[str, ...], lanes: int, tech: str, tmp_path: Path
 ) -> None:
     """GSE208154: one accession across N lanes and/or flowcells -> one run of N*(R1+R2+I1). The
     injective assignment fills each role ONCE, so the surplus lanes/flowcells were left unassigned and
     the run blocked with NO_VALID_ROLE_ASSIGNMENT. Now each surplus file rejoins its role (barcode/cDNA)
     by read designation + length, or is set aside (index), so the run resolves and every file is placed.
+
+    The multiome ATAC row's R2 is a 16 bp barcode read. A surplus lane of it is that read, not a
+    sample index: its reads do not repeat, so it joins R2 rather than being set aside for its length.
     """
-    _spec, reg, paths = _multiflowcell_reads(tmp_path, flowcells=flowcells, lanes=lanes)
+    _spec, reg, paths = _multiflowcell_reads(tmp_path, flowcells=flowcells, lanes=lanes, tech=tech)
     per_read = len(flowcells) * lanes  # (flowcell x lane) files carrying one read designation
     multi = resolve_runs(paths, registry=reg, use_cache=False)
     assert not multi.blockers
     assert len(multi.runs) == 1  # one accession -> one run holding every file
-    assert multi.runs[0].winner in {"10x-3p-gex-v3", "10x-3p-gex-v3.1"}
+    assert multi.runs[0].winner in ({"10x-3p-gex-v3", "10x-3p-gex-v3.1"} if tech == TECH else {tech})
 
     role_of_sha = multi.role_of_sha()
     assert len(role_of_sha) == len(paths)  # every file placed -- nothing left to block
     counts = Counter(role_of_sha.values())
-    assert counts[INDEX_ROLE] == per_read  # every (flowcell x lane) I1 set aside
-    non_index = sorted(c for r, c in counts.items() if r != INDEX_ROLE)
-    assert non_index == [
-        per_read,
-        per_read,
-    ]  # barcode and cDNA each carry all (flowcell x lane) files
+    # every (flowcell x lane) I1 set aside; the multiome run has no I1 and sets nothing aside
+    assert counts.pop(INDEX_ROLE, 0) == (per_read if tech == TECH else 0)
+    # each layout role carries all (flowcell x lane) files
+    assert sorted(counts.values()) == [per_read] * (2 if tech == TECH else 3)
 
 
 @pytest.mark.parametrize(("flowcells", "lanes"), _ABSORPTION_SHAPES)
