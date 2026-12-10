@@ -689,6 +689,40 @@ def test_local_uri_follows_the_head_not_the_file_it_describes(tmp_path: Path) ->
     assert disk_obs.file.sha256 == stream_obs.file.sha256 == "d" * 64
 
 
+@pytest.mark.parametrize(
+    ("size_bytes", "isize", "trusted"),
+    [
+        # A 100 MB `.gz` whose trailer reads 50 MB, though its ratio projects it well under 2**32:
+        # smaller than the compressed file, so the field names only a last member.
+        (100_000_000, 50_000_000, False),
+        # Larger than the `.gz` and so plausible on its face, but the head's compression ratio
+        # projects this file past 2**32 bytes, where the field can only hold a remainder.
+        (4_000_000_000, 4_200_000_000, False),
+        # A 10 MB `.gz` that decompresses to 50 MB: well under 2**32, so the trailer is the size.
+        (10_000_000, 50_000_000, True),
+    ],
+    ids=["isize-below-file-size", "projected-past-4GiB", "trustworthy"],
+)
+def test_the_read_estimate_trusts_isize_only_below_4gib(
+    tmp_path: Path, size_bytes: int, isize: int, trusted: bool
+) -> None:
+    """The gzip ISIZE trailer is the uncompressed size mod 2**32, so past 4 GiB it is a remainder.
+
+    Trusted there, it drove a 9.7 GB file's estimate down to about 3 M reads. Such a file must fall
+    back to the compressed-size ratio, while a file that cannot have wrapped keeps the exact trailer.
+    Each untrusted row is refused by one of the two checks alone.
+    """
+    path = tmp_path / "stable.fastq.gz"
+    _value_stable_fixture(path)
+    head = FastqHead.from_path(path, Budget(37, 1 << 20))
+    assert head.budget_exhausted  # the estimate below is an extrapolation, not a count
+    whole = WholeFile(basename=path.name, sha256="e" * 64, size_bytes=size_bytes, isize=isize)
+
+    obs, _seqs = build_observation(head, whole)
+
+    assert obs.est_method == ("isize" if trusted else "compressed_ratio")
+
+
 class _CountingReader:
     """Wrap a binary file object and tally every byte handed out by ``read``/``readinto``."""
 

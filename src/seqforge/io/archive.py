@@ -21,8 +21,9 @@ the comfortable assumption, and it was false.
    (which owns no runs of its own) and a BioProject umbrella transitively — the recursion our SOFT
    parser missed, which lost a whole SuperSeries dataset while reporting success.
 2. NCBI's ``efetch db=sra`` returns one ``EXPERIMENT_PACKAGE`` per experiment, and a package is the
-   whole hierarchy in one object: STUDY (title, abstract, centre), EXPERIMENT (the protocol prose),
-   SAMPLE (alias, taxon, attributes), RUN (accession, alias, submitted files). A sample's attributes
+   whole hierarchy in one object: STUDY (title, abstract, centre, a GEO deposit's series),
+   EXPERIMENT (the protocol prose), SAMPLE (alias, taxon, attributes), RUN (accession, alias,
+   submitted files). A sample's attributes
    are kept as the submitter typed them (``<TAG>dev_stage</TAG>``), with no BioSample request to
    rename them: what a sample was is a study reading's to say, and the one name read off a sample
    record, ``taxonomy_id``, comes from the package's own taxon.
@@ -160,10 +161,13 @@ def parse_sra_package_set(xml: str) -> list[ArchiveRecord]:
     for pkg in root.findall(".//EXPERIMENT_PACKAGE"):
         study = pkg.find("STUDY")
         study_id = None
+        geo_series = None
         if study is not None:
-            study_id = _external_id(study.find("IDENTIFIERS"), "BioProject") or study.get(
-                "accession"
-            )
+            ids = study.find("IDENTIFIERS")
+            study_id = _external_id(ids, "BioProject") or study.get("accession")
+            # A GEO deposit's SRA STUDY names its series here, and nowhere else in a set fetched by
+            # its BioProject: kept, so a paper that names the series names this dataset.
+            geo_series = _external_id(ids, "GEO")
         centre = ""
         submission = pkg.find("SUBMISSION")
         if submission is not None:
@@ -173,7 +177,11 @@ def parse_sra_package_set(xml: str) -> list[ArchiveRecord]:
             projects[study_id] = ArchiveRecord(
                 level="project",
                 accession=study_id,
-                attributes=([RecordAttribute(name="center_name", value=centre)] if centre else []),
+                attributes=[
+                    RecordAttribute(name=name, value=value)
+                    for name, value in (("center_name", centre), ("geo_series", geo_series))
+                    if value
+                ],
                 free_text=[
                     *_free("study_title", _text(study, "DESCRIPTOR/STUDY_TITLE")),
                     *_free("study_abstract", _text(study, "DESCRIPTOR/STUDY_ABSTRACT")),

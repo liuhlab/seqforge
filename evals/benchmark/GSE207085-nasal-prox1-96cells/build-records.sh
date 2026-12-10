@@ -14,8 +14,9 @@
 #    records and the same six graded field checks.
 #
 # WHAT IS KEPT, AND WHY EACH ONE:
-#   project   every attribute + study_title (GRADED as `experiment.project.title`) + study_abstract,
-#             which is the only prose about the study and costs 298 B.
+#   project   center_name, data_type, submission_date + study_title (GRADED as
+#             `experiment.project.title`) + study_abstract, which is the only prose about the study
+#             and costs 298 B.
 #   sample    taxonomy_id (GRADED, via `experiment.organism`), strain (GRADED, the 96-element
 #             multiset), cell_type (GRADED on two accessions), sample_title (the cell's own name —
 #             the only thing distinguishing one cell's record from another's, and what a human checks
