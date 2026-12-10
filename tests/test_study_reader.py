@@ -498,7 +498,13 @@ def _jev(form: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _serve(monkeypatch: pytest.MonkeyPatch, here: Path) -> FakeGateway:
+@pytest.fixture(scope="module")
+def ontologies(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The tiny ontology store, built once per module: every test that shares it only reads it."""
+    return build_tiny_store(tmp_path_factory.mktemp("ontologies"), VOCABULARIES)
+
+
+def _serve(monkeypatch: pytest.MonkeyPatch, here: Path, ontologies: Path) -> FakeGateway:
     """The stores, the ontology store and the fake gateway behind the commands, run from ``here``."""
     _stores(monkeypatch)
     fake = gateway_kit.install(
@@ -506,7 +512,6 @@ def _serve(monkeypatch: pytest.MonkeyPatch, here: Path) -> FakeGateway:
         lambda form: _writer(form) if form["route"] == "chat" else _jev(form),
         prices={closed.JEV.name: Price(0.0, 0.0), reader.WRITER.name: Price(0.0, 0.0)},
     )
-    ontologies = build_tiny_store(here / "ontologies", VOCABULARIES)
     monkeypatch.setenv("LABDATA_ONTOLOGIES", str(ontologies))
     monkeypatch.chdir(here)
     return fake
@@ -529,7 +534,7 @@ def _bounds(key: str) -> str:
 
 @pytest.fixture(scope="module")
 def read(
-    tmp_path_factory: pytest.TempPathFactory,
+    tmp_path_factory: pytest.TempPathFactory, ontologies: Path
 ) -> Iterator[tuple[Path, dict[str, Any], FakeGateway]]:
     """One pass over every study of the store, written beside the folder's own files."""
     here = tmp_path_factory.mktemp("reader")
@@ -539,7 +544,7 @@ def read(
         (set_dir / key / "bounds.yaml").write_text(_bounds(key))
     (set_dir / "GSE10" / "reading.yaml").write_text("the standard set's own\n")
     with pytest.MonkeyPatch.context() as monkeypatch:
-        fake = _serve(monkeypatch, here)
+        fake = _serve(monkeypatch, here, ontologies)
         (here / "keys.txt").write_text("\n".join(SERIES) + "\n")
         PINNED_ON.append(dt.datetime.now(dt.UTC).date())
         started = runner.invoke(
@@ -830,7 +835,7 @@ def _start(kind: str, studies: Path, *more: str) -> Any:
 
 
 def test_both_jobs_run_on_a_folder_that_is_not_the_standard_set_and_join_through_its_bounds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ontologies: Path
 ) -> None:
     """A fresh folder holds no pick, so a pass that names no units refuses and says how to name
     them. Then the four commands run in order with the default file names, and the reading job
@@ -839,7 +844,7 @@ def test_both_jobs_run_on_a_folder_that_is_not_the_standard_set_and_join_through
     file once written is never replaced, so it would keep an earlier pass's answer."""
     studies = tmp_path / "studies"
     studies.mkdir()
-    fake = _serve(monkeypatch, tmp_path)
+    fake = _serve(monkeypatch, tmp_path, ontologies)
     (tmp_path / "keys.txt").write_text("GSE10\n")
 
     unnamed = _start(bounding.KIND_NAME, studies)
@@ -870,7 +875,7 @@ def test_both_jobs_run_on_a_folder_that_is_not_the_standard_set_and_join_through
 
 
 def test_a_study_held_for_its_bounds_or_its_paper_store_is_named_with_the_reason_by_pass_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ontologies: Path
 ) -> None:
     """GSE10's bounds file names its paper, and no paper store is set up; GSE20 has no bounds file;
     GSE30's has three fields and no format number, which the format check rejects. Each study is
@@ -886,7 +891,7 @@ def test_a_study_held_for_its_bounds_or_its_paper_store_is_named_with_the_reason
     (studies / "GSE10" / "bounds.yaml").write_text(_bounds("GSE10"))
     three = {"study": "GSE30", "series": [{"id": "GSE30"}], "papers": []}
     (studies / "GSE30" / "bounds.yaml").write_text(yaml.safe_dump(three))
-    fake = _serve(monkeypatch, tmp_path)
+    fake = _serve(monkeypatch, tmp_path, ontologies)
 
     def no_store(root: Any = None) -> Any:
         raise StoreNotConfiguredError("no store is set up")
