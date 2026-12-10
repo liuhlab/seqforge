@@ -28,6 +28,11 @@
 # WHAT A RED HERE WOULD MEAN. `decide` = a plate of wells compiled as one bulk sample again, a
 # plausible and wrong gene-count matrix at exit 0. `refuse` with another code = the pipeline still
 # stopped, but the human was sent somewhere other than "author a spec for this chemistry".
+#
+# APPENDED 2026-12-10, after the pre-upload verification run against the locally built package
+# (1,127,549 bytes, pointed at through a `root_env` copy of this case). Nothing above is edited. The
+# run refused at exit 3 with UNSUPPORTED_TECHNOLOGY, naming SRR14730301_1.fastq.gz, and graded
+# correct. The package is not on HF yet, so until it is the networked tier skips this case.
 outcome: refuse
 description: >-
   Benchmark: GSE176150 (DRUG-seq, U2OS cells in 384-well plates), SRR14730301 run from its
