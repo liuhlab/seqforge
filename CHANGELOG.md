@@ -110,6 +110,13 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- `compose` no longer downloads an assembly this machine has not registered. Its dry run opened
+  the genome to look the index up, and liulab-genome fetched what it did not hold, so planning a
+  recipe for `rn7` pulled 859 MB from UCSC and left a half-registered assembly behind. Every mapping
+  module now asks liulab-genome whether the assembly is registered, which fetches nothing, and the
+  plan is refused naming the assembly and the annotation. `WORKFLOW_VERSION` is now 2026.12.0. The
+  wiring gate's reason also keeps the end of both output streams, where it used to drop stdout,
+  and with it snakemake's error, whenever stderr held anything else.
 - `manifest fill` no longer reports that a paper "claims a different study" when the records were
   fetched by BioProject and the paper names the deposit's own GEO series. `io records` now keeps the
   series accession the SRA study record carries, as the project's `geo_series`. That is the

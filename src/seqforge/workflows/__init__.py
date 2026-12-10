@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 
 #: CalVer YYYY.M.PATCH; bump when any shipped module's rules/params change.
 #: History: `docs/research/workflows-version-history-2026-11-25.md`.
-WORKFLOW_VERSION = "2026.8.25"
+WORKFLOW_VERSION = "2026.12.0"
 
 MODULES: dict[str, WorkflowModule] = {
     "map/starsolo": WorkflowModule(

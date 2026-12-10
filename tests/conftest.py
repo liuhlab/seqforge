@@ -615,6 +615,7 @@ class DryRun(Protocol):
         refused: bool = False,
         cores: int = DRY_RUN_CORES,
         argv: Sequence[str] = (),
+        stage: bool = True,
     ) -> str: ...
 
 
@@ -625,6 +626,7 @@ def snakemake_dry_run(
     refused: bool = False,
     cores: int = DRY_RUN_CORES,
     argv: Sequence[str] = (),
+    stage: bool = True,
 ) -> str:
     """``snakemake -n -p`` over a composed run directory, returning the PLAN TEXT.
 
@@ -645,7 +647,8 @@ def snakemake_dry_run(
     caller left it, for the tests that mutate ``units.tsv`` and stage their own inputs.
 
     Whichever it runs against, :func:`stage_reference` goes first: building a DAG now resolves the
-    genomeDir, so a plan needs the index its config names on disk.
+    genomeDir, so a plan needs the index its config names on disk. ``stage=False`` skips it, for a
+    plan whose subject is an assembly this machine has not registered.
 
     Pass ``refused=True`` for a directory a module is supposed to REFUSE to plan, and get the output
     back to assert the reason on. The exit code is asserted either way and in both directions: a
@@ -664,7 +667,8 @@ def snakemake_dry_run(
     from seqforge.compose.gates import _replica
 
     target = _replica(directory, plan) if plan is not None else directory
-    stage_reference(target)
+    if stage:
+        stage_reference(target)
     try:
         proc = _snakemake_in_this_worker(
             [
