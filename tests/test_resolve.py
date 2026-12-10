@@ -3857,6 +3857,28 @@ def test_barcode_absent_refusal_abstains_when_a_sibling_barcoded_leaf_hits() -> 
 TECH = "10x-3p-gex-v3"
 
 
+def _index_reads(shape: str, n: int, *, length: int = 8, seed: int = 0) -> list[str]:
+    """A real sample-index file's reads, which repeat: one oligo, or a handful, per sample.
+
+    ``near-constant`` is one oligo in all but ~0.5% of reads, the rest one substitution off it — the
+    share GSE229022's 10x I1 and I2 hold. ``four-oligo`` is a 10x-style set of four oligos that
+    carries each base once at every cycle, so probe calls it a ``random`` segment, not a constant one.
+    Random bases are no index at all: their reads do not repeat.
+    """
+    rng = random.Random(seed)
+    if shape == "four-oligo":
+        shifts = [rng.randrange(4) for _ in range(length)]
+        oligos = ["".join("ACGT"[(i + s) % 4] for s in shifts) for i in range(4)]
+        return [oligos[i % 4] for i in range(n)]
+    assert shape == "near-constant", shape
+    oligo = "".join(rng.choice("ACGT") for _ in range(length))
+    reads = [oligo] * n
+    for i in range(0, n, 200):  # one read in 200 carries a sequencing error
+        pos = rng.randrange(length)
+        reads[i] = oligo[:pos] + "ACGT"[("ACGT".index(oligo[pos]) + 1) % 4] + oligo[pos + 1 :]
+    return reads
+
+
 def _taxid(value: int) -> EvidencedTaxid:
     return EvidencedTaxid(value=value, basis="user_confirmed", rung=0)
 
@@ -3866,8 +3888,9 @@ def _reads(tmp_path: Path, *, extra: str | None) -> tuple[kb.Spec, OnlistRegistr
 
     Files use ``fasterq-dump --include-technical``'s numeric mate suffixes (``_1`` / ``_2`` / ``_3``),
     which is how the real GSE229022 index reads arrive (``SRR..._1``, ``SRR..._2``) and what groups
-    them into one run. ``extra="index"`` writes an 8 bp sample-index file; ``extra="cdna"`` writes a
-    second cDNA-length file (a stray that must NOT be mistaken for an index read).
+    them into one run. ``extra="index"`` writes an 8 bp sample-index file whose reads repeat, as a
+    real one's do; ``extra="cdna"`` writes a second cDNA-length file (a stray that must NOT be
+    mistaken for an index read).
     """
     spec = kb.load_spec(TECH)
     reg = registry_for(spec)
@@ -3879,7 +3902,7 @@ def _reads(tmp_path: Path, *, extra: str | None) -> tuple[kb.Spec, OnlistRegistr
         paths.append(p)
     if extra == "index":
         p = tmp_path / "SRXidx_3.fastq.gz"
-        write_fastq_gz(p, [r[:8] for r in reads["R1"]])  # 8 bp, well under INDEX_MAX_LEN
+        write_fastq_gz(p, _index_reads("near-constant", len(reads["R1"])))  # 8 bp
         paths.append(p)
     elif extra == "cdna":
         p = tmp_path / "SRXidx_3.fastq.gz"
@@ -3953,6 +3976,10 @@ def test_the_length_gate_tags_only_a_leftover_below_index_max_len(
     gate) and a 90 bp cDNA-length read are NOT tagged -- a stray full-length read is a DROPPED read, not
     a technical index -- so they stay leftovers with no role at all, which ``validate`` then blocks. The
     26 bp row is what pins INDEX_MAX_LEN below a barcode read.
+
+    Every row's reads repeat the way an index read's do, so read length alone decides. Random bases
+    were the fixture here once; they are no index at all, and the sample-index gate declines them
+    whatever their length.
     """
     spec = kb.load_spec(TECH)
     reg = registry_for(spec)
@@ -3963,10 +3990,7 @@ def test_the_length_gate_tags_only_a_leftover_below_index_max_len(
         write_fastq_gz(p, reads[k])
         paths.append(p)
     leftover = tmp_path / _INDEX_BASENAME  # the third-mate file, designation "3" -> never absorbed
-    rng = random.Random(0)
-    write_fastq_gz(
-        leftover, ["".join(rng.choice("ACGT") for _ in range(leftover_len)) for _ in range(600)]
-    )
+    write_fastq_gz(leftover, _index_reads("four-oligo", 600, length=leftover_len))
     paths.append(leftover)
 
     out = resolve_dataset(paths, registry=reg, use_cache=False)
@@ -4059,6 +4083,118 @@ def test_a_clean_two_file_run_carries_no_index_role(
     assert report.ok, [b.message for b in report.blockers]
 
 
+# ------------------------------------------------------------ a short read that does not repeat
+
+
+def _well_barcode_umi_reads(n: int, *, seed: int = 0) -> list[str]:
+    """GSE176150's 20 bp barcode read: a 10 bp well barcode from a 384-value pool, then a 10 bp UMI.
+
+    It is index-sized, but its reads do not repeat the way a sample index's do: the UMI makes nearly
+    every read distinct.
+    """
+    rng = random.Random(seed)
+    wells = ["".join(rng.choice("ACGT") for _ in range(10)) for _ in range(384)]
+    return [rng.choice(wells) + "".join(rng.choice("ACGT") for _ in range(10)) for _ in range(n)]
+
+
+def test_a_short_read_that_does_not_repeat_refuses_a_winner_with_no_barcode_role(
+    tmp_path: Path,
+) -> None:
+    """GSE176150's shape: a 20 bp well-barcode-plus-UMI read beside a 52 bp cDNA mate.
+
+    Bulk wins on its single-end read set and leaves the 20 bp file over. Setting that file aside as
+    a sample index compiled a 384-well plate as one sample at exit 0. Its reads do not repeat, so it
+    is not an index, and a winner with no barcode role cannot explain it: the resolver refuses and
+    names the file, so nothing reaches `manifest fill`.
+    """
+    rng = random.Random(1)
+    barcode = tmp_path / "SIM_1.fastq.gz"
+    cdna = tmp_path / "SIM_2.fastq.gz"
+    _write_fastq_gz(barcode, _well_barcode_umi_reads(600))
+    _write_fastq_gz(cdna, ["".join(rng.choice("ACGT") for _ in range(52)) for _ in range(600)])
+
+    out = resolve_dataset(
+        [barcode, cdna], registry=registry_for(kb.load_spec(TECH)), use_cache=False
+    )
+    assert out.exit_code() == 3
+    assert [b.code for b in out.result.blockers] == [BlockerCode.UNSUPPORTED_TECHNOLOGY]
+    blocker = out.result.blockers[0]
+    assert blocker.subject is not None
+    assert blocker.subject.ref == barcode.name
+    assert "seqforge-kb-author" in blocker.remedy
+    assert "drop" not in blocker.remedy
+    assert not out.result.candidates, "a refused run leaves `manifest fill` nothing to write"
+
+
+def test_a_short_read_that_does_not_repeat_stays_roleless_under_a_barcoded_winner(
+    tmp_path: Path,
+) -> None:
+    """A 10x run that leaves a short file whose reads do not repeat: a barcode read trimmed short.
+
+    The winner has a barcode role, so the resolver does not refuse; the file is not an index, so it
+    is not set aside either. It stays roleless and `validate` refuses it, and that refusal's remedy
+    points at the KB and at re-fetching the read. Dropping the file would discard the one read that
+    may carry the library's structure, so the remedy does not offer it.
+    """
+    spec = kb.load_spec(TECH)
+    reg = registry_for(spec)
+    reads = kb.generate_reads(spec, n=600, seed=0)
+    paths: list[Path] = []
+    for suffix, k in (("_1", "R1"), ("_2", "R2")):
+        p = tmp_path / f"SRXidx{suffix}.fastq.gz"
+        _write_fastq_gz(p, reads[k])
+        paths.append(p)
+    short = tmp_path / _INDEX_BASENAME
+    _write_fastq_gz(short, _well_barcode_umi_reads(600))
+    paths.append(short)
+
+    manifest = _filled_manifest(spec, reg, paths)
+    assert manifest.library.chemistry.value[0] in {TECH, "10x-3p-gex-v3.1"}
+    roleless = [f.basename for f in manifest.library.files if f.read_id is None]
+    assert roleless == [short.name]
+
+    report = validate_manifest(manifest)
+    assert exit_code_for_report(report) == 3
+    blocker = next(
+        b
+        for b in report.blockers
+        if b.code == BlockerCode.NO_VALID_ROLE_ASSIGNMENT
+        and b.subject is not None
+        and b.subject.ref == short.name
+    )
+    assert "seqforge-kb-author" in blocker.remedy
+    assert "drop" not in blocker.remedy
+
+
+@pytest.mark.parametrize("shape", ["near-constant", "four-oligo"])
+def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
+    shape: str,
+    reads_plain: tuple[kb.Spec, OnlistRegistry, list[Path]],
+    tmp_path: Path,
+) -> None:
+    """Real 10x I1/I2 reads repeat, so the sample-index gate still sets them aside.
+
+    Both shapes a sample index takes: a single oligo, which probe calls a ``constant`` segment, and
+    a four-oligo set, which it calls ``random`` with a distinct ratio near zero. The index file is
+    tagged ``index``, and the run's verdict and role assignment are the ones the same run gets
+    without it.
+    """
+    _spec, reg, plain = reads_plain
+    index = tmp_path / _INDEX_BASENAME
+    _write_fastq_gz(index, _index_reads(shape, 600))
+
+    before = resolve_dataset(plain, registry=reg, use_cache=False).result.candidates[0]
+    out = resolve_dataset([*plain, index], registry=reg, use_cache=False)
+    assert out.exit_code() == 0, out.result.blockers
+    winner = out.result.candidates[0]
+    assert winner.technology == before.technology
+    assert winner.role_assignment.assignment == before.role_assignment.assignment
+
+    roles = index_tagged_roles(winner, out.observations)
+    index_sha = next(o.file.sha256 for o in out.observations if o.file.basename == index.name)
+    assert roles[index_sha] == INDEX_ROLE
+
+
 # ------------------------------------------------------------ multi-lane / multi-flowcell absorption
 
 
@@ -4076,16 +4212,13 @@ def _multiflowcell_reads(
     spec = kb.load_spec(TECH)
     reg = registry_for(spec)
     reads = kb.generate_reads(spec, n=600, seed=0)
-    rng = random.Random(0)
     paths: list[Path] = []
     for fc in flowcells:
         for lane in range(1, lanes + 1):
             for mate, k in (("R1", "R1"), ("R2", "R2"), ("I1", None)):
                 p = tmp_path / f"SRR9000001_{fc}_S1_L{lane:03d}_{mate}_001.fastq.gz"
                 if k is None:
-                    write_fastq_gz(
-                        p, ["".join(rng.choice("ACGT") for _ in range(8)) for _ in range(600)]
-                    )
+                    write_fastq_gz(p, _index_reads("near-constant", 600))
                 else:
                     write_fastq_gz(p, list(reads[k]))
                 paths.append(p)
@@ -4212,15 +4345,12 @@ def _low_diversity_cdna_multilane(
     flat_cdna = [
         _FLAT_CDNA_HEAD + r[len(_FLAT_CDNA_HEAD) :] for r in reads["R2"]
     ]  # length preserved
-    rng = random.Random(0)
     paths: list[Path] = []
     for lane in range(1, lanes + 1):
         for mate, seqs in (("R1", reads["R1"]), ("R2", flat_cdna), ("I1", None)):
             p = tmp_path / f"SRR9000002_S1_L{lane:03d}_{mate}_001.fastq.gz"
             if seqs is None:
-                write_fastq_gz(
-                    p, ["".join(rng.choice("ACGT") for _ in range(8)) for _ in range(600)]
-                )
+                write_fastq_gz(p, _index_reads("near-constant", 600))
             else:
                 write_fastq_gz(p, list(seqs))
             paths.append(p)

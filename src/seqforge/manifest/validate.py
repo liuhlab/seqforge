@@ -25,6 +25,7 @@ from ..models.dataset import INDEX_ROLE, DatasetManifest, FileInventoryItem
 from ..models.processing import ProcessingManifest
 from ..models.resolve import ValidationReport
 from ..resolve.engine import LANE_LEN_TOL, read_designation
+from ..resolve.escalate import INDEX_MAX_LEN
 
 # Confidence below which a decided chemistry is flagged (non-blocking) as a close call. Rung-aware: a
 # rung-3 winner had an onlist positively participate (the barcode read matched a whitelist), so it is
@@ -39,12 +40,17 @@ _CHEM_CONF_FLOOR_GEOMETRY = 0.65
 
 
 #: The remedy for a roleless file that is nobody's sibling — one carrying no read designation, or one
-#: whose designation no layout role's representative shares. That file really may be a mis-grouped set
-#: of runs or a stray from another dataset, which is what this text has always said.
+#: whose designation no layout role's representative shares. Two shapes reach it: files of several
+#: runs resolved as one library, and a short read the resolver declined to set aside as a sample
+#: index because its reads do not repeat. ``validate`` holds no read length, so the text names both.
+#: It does not offer dropping the file: in the second shape that file may be the one read that
+#: carries the library's barcodes.
 _UNASSIGNED_REMEDY = (
-    "Usually this means the files were resolved as one library when they are several runs: use "
-    "`seqforge manifest fill` on the whole set (it groups by run and assigns roles per run), or drop "
-    "the file if it does not belong to this dataset."
+    "Either the files are several runs resolved as one library — run `seqforge manifest fill` on the "
+    "whole set, which groups by run and assigns roles per run — or the file is a short read (at most "
+    f"{INDEX_MAX_LEN} bp) whose reads do not repeat the way a sample index's do. Such a read is not "
+    "an index and may carry a barcode no knowledge-base technology describes: add one with "
+    "`seqforge-kb-author`, or re-fetch the read if it was trimmed, then re-probe."
 )
 
 
@@ -205,9 +211,10 @@ def validate_manifest(
     # only ever needed ONE file per role. Both directions are needed and only one existed.
     #
     # `read_id is None` still means *dropped*, and still blocks: a legitimately-ignored technical
-    # index read is tagged INDEX_ROLE (not None) by the resolver's length gate, so it never reaches
-    # here. The gate is why that stays honest — it only sets a leftover aside when the bytes say it is
-    # index-sized (<= 20 bp); a cDNA-length leftover keeps read_id=None and blocks loudly below.
+    # index read is tagged INDEX_ROLE (not None) by the resolver's sample-index gate, so it never
+    # reaches here. The gate is why that stays honest — it only sets a leftover aside when the bytes
+    # say it is index-sized (<= 20 bp) AND its reads repeat; a cDNA-length leftover, or a short one
+    # whose reads do not repeat, keeps read_id=None and blocks loudly below.
     #
     # The refusal is one; the way out of it is two, because ADR-0027 made a run lane-blind and so
     # created a roleless file that is nobody's mistake — see `_lane_surplus_remedy`. Which one a file
@@ -216,9 +223,9 @@ def validate_manifest(
     # INDEX_ROLE is excluded, and that is the branch's whole honesty. `index_tagged_roles` builds its
     # representatives from `role_assignment.assignment` alone, so an index-tagged file is not one a
     # surplus lane was ever compared against; and a roleless file designated `I1` is by construction
-    # LONGER than the length gate (<= 20 bp) that would have tagged it — a cDNA-length stray, which is
-    # exactly the shape the old text was written for. Admitting index files here would hand the lane
-    # remedy to that stray, and tell it its reads are depth STARsolo never reads.
+    # one the sample-index gate declined — a cDNA-length stray, or a short read whose reads do not
+    # repeat. Admitting index files here would hand the lane remedy to that file, and tell it its
+    # reads are depth STARsolo never reads.
     representatives: dict[str, FileInventoryItem] = {}
     for f in manifest.library.files:
         if f.read_id is None or f.read_id == INDEX_ROLE:
