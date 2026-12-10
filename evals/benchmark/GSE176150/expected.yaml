@@ -1,0 +1,48 @@
+# PRE-REGISTERED 2026-12-10, BEFORE any run of this case or its package on the code that adds the
+# sample-index predicate. Written from the SRA + BioSample record (records.json beside this file),
+# ENA's file report and the change's own diff, never from a value read out of a run on that code.
+# ADR-0016: only a prediction can be wrong.
+#
+# WHY THIS RUN. GSE176150 is DRUG-seq: cells lysed in 384-well plates, each well's RNA tagged with a
+# well barcode and a UMI on the first read, then pooled into one library. SRR14730301 is the lowest
+# run accession of the series' nine. ENA mirrors it as two files: `_1` is 20 bp, a 10 bp well barcode
+# then a 10 bp UMI, and `_2` is 52 bp of cDNA. No KB spec describes DRUG-seq.
+#
+# WHAT IT WAS BEFORE. On the first 2,000 reads of each file, `seqforge run --no-llm` decided
+# `bulk-rnaseq` at exit 0: bulk's single-end read set took the cDNA mate, and the 20 bp barcode read
+# was set aside as a sample index on its length alone. A whole plate compiled as one sample. That
+# observation is why this case exists; it is on the old code, and it is not this prediction.
+#
+# THE PREDICTION, AND WHY IT IS THIS.
+#   * `refuse`. A sample index repeats: one oligo, or a few, per sample. This read carries a UMI after
+#     the well barcode, so nearly every read is distinct, and the sample-index predicate rejects it.
+#     The winner, `bulk-rnaseq`, has no barcode role to seat it in, so the resolver refuses and names
+#     the file instead of compiling a plate as one sample.
+#   * `UNSUPPORTED_TECHNOLOGY`. It sends the human to author a KB entry, which is the remedy that
+#     applies: no spec explains these bytes, and nothing here proves a whitelist missing.
+#   * `library.chemistry: drugseq` records what the library IS (the series title, "DRUGseq U2OS cells
+#     treated with small molecules", and the experiment's construction protocol). It is not a KB id,
+#     on purpose: no shipped spec can be the right answer, so any decision grades as a false accept.
+#     Field checks do not run on a refusal, so on the expected path this value is never graded.
+#
+# WHAT A RED HERE WOULD MEAN. `decide` = a plate of wells compiled as one bulk sample again, a
+# plausible and wrong gene-count matrix at exit 0. `refuse` with another code = the pipeline still
+# stopped, but the human was sent somewhere other than "author a spec for this chemistry".
+outcome: refuse
+description: >-
+  Benchmark: GSE176150 (DRUG-seq, U2OS cells in 384-well plates), SRR14730301 run from its
+  fingerprint package. Its 20 bp first read is a well barcode and a UMI, index-sized but not an
+  index, and bulk RNA-seq wins on the 52 bp cDNA mate. Refusing is the job: deciding means a whole
+  plate compiled as one bulk sample. The real-data twin of the hermetic
+  `refusal/well-barcode-read-is-not-an-index` case.
+predicts:
+  seqforge: 2026.7.1
+  kb: 2026.8.8
+  workflow: 2026.12.0
+blockers:
+- UNSUPPORTED_TECHNOLOGY
+fields:
+  # What the library IS, not a KB id: no shipped spec describes DRUG-seq. The tier's well-formedness
+  # test requires every benchmark case to pin a chemistry. This value is graded only if the run
+  # decides or asks, and then no KB id can match it.
+  library.chemistry: drugseq
