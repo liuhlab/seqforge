@@ -115,6 +115,11 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   series accession the SRA study record carries, as the project's `geo_series`. That is the
   SubSeries, so a paper that names only its SuperSeries still conflicts. `IO_VERSION` is now
   2026.12.0; a record set fetched earlier lacks the field until it is fetched again.
+- `probe` no longer estimates a gzip FASTQ's read count from a size trailer that has wrapped past
+  4 GiB. The trailer holds the uncompressed size mod 2^32, so a 9.7 GB file was estimated at about
+  3 million reads. The trailer is now used only when it is at least the compressed size and the
+  sampled reads' compression ratio puts the file under 4 GiB; otherwise the estimate comes from that
+  ratio. `PROBE_VERSION` is now 2026.12.0, so cached observations are probed again.
 - `seqforge eval run --trials N` now asks the model for a fresh answer on each trial, by sending
   trial k as replicate k. Through the lab gateway, trials 2 to N used to get trial 1's cached reply,
   so stability always read 1. Needs `liulab-llms>=2026.11.10`; the compiler's own calls are

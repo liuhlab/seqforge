@@ -153,13 +153,26 @@ def _estimate_reads(
     Prefer the gzip ISIZE trailer (uncompressed size / average record size); fall back to the
     compressed-size ratio. If the whole (small) file was read, the sampled count is exact. ``isize``
     is read once by the caller (an O(1) seek) and shared with the content key.
+
+    ISIZE is the uncompressed size mod 2**32, and of the last member only, so it is not trusted
+    below the compressed size, since a FASTQ never shrinks when decompressed, nor when the head's
+    compression ratio projects the file past 2**32 bytes. That projection runs low:
+    ``compressed_bytes`` counts what the decompressor has buffered past the head, so a file a little
+    over 4 GiB can project under it, and a wrapped ISIZE at or above the compressed size still passes.
     """
     if n_reads == 0:
         return 0, "compressed_ratio"
     if not budget_exhausted:
         return n_reads, "isize"  # read to EOF: the count is exact
     avg_record = decompressed_bytes / n_reads
-    if isize is not None and avg_record > 0 and isize > decompressed_bytes:
+    projected = file_size * decompressed_bytes / compressed_bytes if compressed_bytes > 0 else 0
+    if (
+        isize is not None
+        and avg_record > 0
+        and isize > decompressed_bytes
+        and isize >= file_size
+        and projected < 2**32
+    ):
         return int(isize / avg_record), "isize"
     if compressed_bytes > 0:
         return int(file_size * n_reads / compressed_bytes), "compressed_ratio"
