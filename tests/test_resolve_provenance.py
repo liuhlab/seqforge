@@ -19,6 +19,7 @@ from pathlib import Path
 from conftest import write_fastq_gz
 from seqforge import kb
 from seqforge.cli.manifest import _dataset_document_texts, _fill_manifest_pipeline
+from seqforge.io import archive
 from seqforge.kb.loader import load_all_specs
 from seqforge.models.assertion import Assertion, ExtractorProvenance, SourceSpan
 from seqforge.models.records import ArchiveRecord, ArchiveRecordSet, FreeText, RecordAttribute
@@ -28,6 +29,7 @@ from seqforge.resolve.records import DocumentSubject
 _SPECS = load_all_specs()
 _EXTRACTOR = ExtractorProvenance(model_id="test", prompt_version="1")
 _PAPER = "d" * 64  # the staged dataset-scoped document's sha256
+_ARCHIVE_FIXTURES = Path(__file__).parent / "fixtures" / "archive"
 
 
 def _assert(field: str, value: str, *, doc: str = _PAPER) -> Assertion:
@@ -130,6 +132,27 @@ def test_a_paper_that_cites_related_work_is_not_a_mismatch() -> None:
             _PAPER: "Our data (PRJNA111111) extends the earlier atlas GSE888888 of Smith et al."
         },
     )
+    assert conflicts == []
+    assert blockers == []
+
+
+def test_a_paper_naming_the_geo_series_matches_records_fetched_by_bioproject() -> None:
+    """The archive's own GEO cross-reference counts as the dataset's accession.
+
+    The packages are a real `efetch db=sra` reply for GSE207085 / PRJNA853582.
+    """
+    packages = archive.parse_sra_package_set((_ARCHIVE_FIXTURES / "SRP383998.sra.xml").read_text())
+    records = ArchiveRecordSet(source="test", query="PRJNA853582", records=packages)
+
+    conflicts, blockers = check_provenance(
+        assertions=[],
+        subjects=_DATASET_SUBJECT,
+        records=records,
+        winning_techs=set(),
+        specs=_SPECS,
+        document_texts={_PAPER: "The data are deposited in GEO under accession GSE207085."},
+    )
+
     assert conflicts == []
     assert blockers == []
 

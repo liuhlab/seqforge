@@ -110,6 +110,11 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- `manifest fill` no longer reports that a paper "claims a different study" when the records were
+  fetched by BioProject and the paper names the deposit's own GEO series. `io records` now keeps the
+  series accession the SRA study record carries, as the project's `geo_series`. That is the
+  SubSeries, so a paper that names only its SuperSeries still conflicts. `IO_VERSION` is now
+  2026.12.0; a record set fetched earlier lacks the field until it is fetched again.
 - `probe` no longer estimates a gzip FASTQ's read count from a size trailer that has wrapped past
   4 GiB. The trailer holds the uncompressed size mod 2^32, so a 9.7 GB file was estimated at about
   3 million reads. The trailer is now used only when it is at least the compressed size and the
