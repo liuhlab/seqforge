@@ -38,10 +38,10 @@ from ..pipeline import CompiledPipeline
 if TYPE_CHECKING:  # pragma: no cover
     from .core import ComposePlan
 
-#: How much of a refused subprocess's stderr rides back on the verdict. A **tail**, because snakemake
-#: prints the plan before it prints what went wrong, so the last lines are the ones written for the
-#: person who hit it. Bounded at all because a `ComposeResult` is JSON on a machine's stdout and a
-#: subprocess's stderr has no ceiling.
+#: How much of a refused subprocess's output rides back on the verdict, split evenly between its two
+#: streams. A **tail**, because snakemake prints the plan before it prints what went wrong, so the
+#: last lines are the ones written for the person who hit it. Bounded at all because a
+#: `ComposeResult` is JSON on a machine's stdout and a subprocess's output has no ceiling.
 REASON_TAIL_LINES = 40
 
 #: The machine width this gate plans against, and it is **not optional any more**. A module may
@@ -63,9 +63,9 @@ def _have(binary: str) -> bool:
 
 
 def _tail(stream: str | None) -> list[str]:
-    """The last :data:`REASON_TAIL_LINES` non-empty lines of a subprocess stream."""
+    """The last half of :data:`REASON_TAIL_LINES` non-empty lines of one subprocess stream."""
     lines = [line for line in (stream or "").splitlines() if line.strip()]
-    return lines[-REASON_TAIL_LINES:]
+    return lines[-(REASON_TAIL_LINES // 2) :]
 
 
 def _replica(pipeline_dir: Path, plan: ComposePlan) -> Path:
@@ -142,8 +142,8 @@ def wiring_gate(pipeline_dir: Path, plan: ComposePlan) -> GateVerdict:
         if proc.returncode != 0:
             # BOTH streams, stderr first, and that order is measured rather than assumed: snakemake 8
             # reports an `InputFunctionException` raised while building the DAG on **stdout**, beneath
-            # the plan. Stderr is not empty then whenever something else wrote to it, such as a
-            # download's progress bar, so taking stdout only when stderr was empty lost the error.
+            # the plan. Stderr is not empty then whenever something else wrote to it, so taking stdout
+            # only when stderr was empty lost the error. Each stream keeps half the bound.
             return GateVerdict(
                 status="fail",
                 reason=[

@@ -520,14 +520,16 @@ def test_the_wiring_gate_fails_a_workflow_that_plans_nothing(
 def test_a_refused_plan_keeps_the_error_on_stdout_when_stderr_is_full(
     built_v3: Built, tmp_path: Path, real_wiring_gate: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The gate's reason carries the error whichever stream snakemake wrote it to.
+    """The gate's reason carries the error whichever stream snakemake wrote it to, and stays bounded.
 
-    A refused plan wrote 40 lines of a download's progress bar to stderr and its exception to stdout.
-    The reason took stderr alone whenever stderr was not empty, so the exception never reached the
-    person who hit it.
+    A refused plan wrote a download's progress bar to stderr and its exception to stdout. The reason
+    took stderr alone whenever stderr was not empty, so the exception never reached the person who
+    hit it. The process is canned, so nothing reads a reference and none is staged for it.
     """
+    import conftest
     from seqforge.compose import gates
 
+    monkeypatch.setattr(conftest, "stage_reference", lambda pipeline_dir: None)
     error = "InputFunctionException in rule star_align: assembly 'rn7' is not registered here"
     stderr = "\n".join(f"rn7.fa.gz: {pct}%|##########| 859M" for pct in range(100))
 
@@ -546,6 +548,7 @@ def test_a_refused_plan_keeps_the_error_on_stdout_when_stderr_is_full(
 
     assert verdict.status == "fail"
     assert error in verdict.reason
+    assert len(verdict.reason) <= gates.REASON_TAIL_LINES + 1
 
 
 def test_the_composed_pipeline_plans_the_h5ad_the_whitelist_and_the_command_star_receives(
@@ -1037,7 +1040,7 @@ def test_a_plan_refuses_an_unregistered_assembly_without_downloading_it(
     )
 
     assert attempts == []
-    assert "rn7" in out
+    assert "assembly 'rn7', annotation 'ensembl'" in out
     assert "not registered" in out
 
 

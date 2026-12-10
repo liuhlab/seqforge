@@ -150,6 +150,7 @@ def test_seqforge_only_calls_liulab_genome_methods_that_exist() -> None:
     """
     from genome import AnnotationRegistry, Genome
     from genome.assembly import metadata as genome_metadata
+    from genome.assembly import source as genome_source
 
     missing = sorted(name for name in _GENOME_API if not hasattr(Genome, name))
     assert not missing, (
@@ -179,6 +180,11 @@ def test_seqforge_only_calls_liulab_genome_methods_that_exist() -> None:
     # `None` with no branch in the policy.
     assert callable(getattr(genome_metadata, "assembly_metadata", None)), (
         "the processing policy resolves the recipe's genome taxid through this"
+    )
+    # Every mapping module asks this before it opens a `Genome`, because opening one fetches an
+    # assembly it does not hold: a module-level function too, so it is named here as well.
+    assert callable(getattr(genome_source, "is_prepared", None)), (
+        "every mapping module refuses an unregistered assembly through this, before opening it"
     )
     assert not hasattr(Genome, "resolve_star_index_please"), (
         "a name liulab-genome does not define must not resolve — else the guard proves nothing"

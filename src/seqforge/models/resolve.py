@@ -211,11 +211,11 @@ class GateVerdict(BaseModel):
     """
 
     status: Literal["pass", "fail", "skip"]
-    #: Why, in the words of whoever decided. For ``wiring`` that is snakemake's own stderr — the
+    #: Why, in the words of whoever decided. For ``wiring`` that is snakemake's own output — the
     #: module's `InputFunctionException` message is written to be read by the person who hit it, and
     #: discarding it turned a wiring failure into an unexplained refusal that a silent pass was hard to
     #: tell from. Bounded (:data:`~seqforge.compose.gates.REASON_TAIL_LINES`), because a result object
-    #: is a machine surface and a subprocess's stderr has no ceiling.
+    #: is a machine surface and a subprocess's output has no ceiling.
     reason: list[str] = Field(default_factory=list)
 
 

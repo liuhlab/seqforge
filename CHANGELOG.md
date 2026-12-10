@@ -114,7 +114,7 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   the genome to look the index up, and liulab-genome fetched what it did not hold, so planning a
   recipe for `rn7` pulled 859 MB from UCSC and left a half-registered assembly behind. Every mapping
   module now asks liulab-genome whether the assembly is registered, which fetches nothing, and the
-  plan is refused naming the assembly, the annotation and the command that prepares them. The
+  plan is refused naming the assembly and the annotation. `WORKFLOW_VERSION` is now 2026.12.0. The
   wiring gate's reason also keeps the end of both output streams, where it used to drop stdout,
   and with it snakemake's error, whenever stderr held anything else.
 - `seqforge eval run --trials N` now asks the model for a fresh answer on each trial, by sending

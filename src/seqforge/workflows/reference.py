@@ -2,8 +2,8 @@
 
 A module consumes liulab-genome's prebuilt index and never prepares one. Opening a ``Genome`` does
 prepare one: it fetches and registers an assembly it does not hold, so a dry run that only looked an
-index up downloaded a whole assembly. :func:`registered_genome` asks first, through
-``assembly_status``, which reads the assembly tree and fetches nothing.
+index up downloaded a whole assembly. :func:`registered_genome` asks first, through ``is_prepared``,
+which reads the assembly's completion record and fetches nothing.
 """
 
 from __future__ import annotations
@@ -17,18 +17,18 @@ if TYPE_CHECKING:  # pragma: no cover
 def registered_genome(assembly: str, annotation: str | None = None) -> Genome:
     """liulab-genome's ``Genome`` for ``assembly``, refused unless this machine has registered it.
 
-    An assembly whose registration never finished is not registered either, so a tree a failed
-    download left behind is refused here rather than read. ``annotation`` only names the recipe's
-    annotation in the refusal, for the modules that look an index up under one.
+    A directory with no completion record is not registered, so a tree a failed download left behind
+    is refused here rather than read. ``annotation`` only names the recipe's annotation in the
+    refusal, for the modules that look an index up under one.
     """
     from genome import Genome
-    from genome.assembly.status import assembly_status
+    from genome.assembly.source import is_prepared
 
-    if assembly not in assembly_status().registered:
-        recipe = f"assembly {assembly!r}" + (f", annotation {annotation!r}" if annotation else "")
+    if not is_prepared(assembly):
+        named = f"assembly {assembly!r}" + (f", annotation {annotation!r}" if annotation else "")
         raise LookupError(
-            f"{recipe}: {assembly!r} is not registered on this machine, and planning does not "
-            f"download one. Prepare it with liulab-genome first (`genome assembly register "
-            f"{assembly}`, then register the annotation and build the index), and plan again."
+            f"{named}: {assembly!r} is not registered on this machine (a registration that never "
+            "finished counts as none), and planning does not download one. Prepare it and its "
+            "index with liulab-genome, then plan again."
         )
     return Genome(assembly)
