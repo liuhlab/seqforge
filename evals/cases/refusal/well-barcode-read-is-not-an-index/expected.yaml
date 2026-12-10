@@ -1,0 +1,11 @@
+outcome: refuse
+description: >-
+  The hermetic twin of GSE176150 (DRUG-seq). Bulk wins on its single-end read set, seated on the cDNA
+  mate, and leaves the 20 bp barcode read over. That read is index-sized, so the length gate alone set
+  it aside as a sample index, and the whole plate compiled as one bulk sample at exit 0. Its reads do
+  not repeat the way a sample index's do, because the UMI makes nearly every one distinct, so it is
+  not an index, and a winner with no barcode role cannot explain it. Refusing is the job.
+  UNSUPPORTED_TECHNOLOGY is half the assertion: its remedy sends the human to author a KB entry, and
+  nothing here proved a whitelist missing.
+blockers:
+  - UNSUPPORTED_TECHNOLOGY
