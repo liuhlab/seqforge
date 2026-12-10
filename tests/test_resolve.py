@@ -4315,7 +4315,9 @@ def test_a_multifile_run_absorbs_every_lane_and_flowcell_into_its_role(
     multi = resolve_runs(paths, registry=reg, use_cache=False)
     assert not multi.blockers
     assert len(multi.runs) == 1  # one accession -> one run holding every file
-    assert multi.runs[0].winner in ({"10x-3p-gex-v3", "10x-3p-gex-v3.1"} if tech == TECH else {tech})
+    assert multi.runs[0].winner in (
+        {"10x-3p-gex-v3", "10x-3p-gex-v3.1"} if tech == TECH else {tech}
+    )
 
     role_of_sha = multi.role_of_sha()
     assert len(role_of_sha) == len(paths)  # every file placed -- nothing left to block
