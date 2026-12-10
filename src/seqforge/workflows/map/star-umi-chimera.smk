@@ -373,9 +373,9 @@ def star_index():
     `cache`d because a `params:` callable is expanded once per JOB: a 784-cell plate would otherwise
     reopen the same genome 784 times while the DAG is being built.
     """
-    from genome import Genome
+    from seqforge.workflows.reference import registered_genome
 
-    return Genome(ASSEMBLY).get_star_index(gtf=ANNOTATION)
+    return registered_genome(ASSEMBLY, ANNOTATION).get_star_index(gtf=ANNOTATION)
 
 
 rule all:

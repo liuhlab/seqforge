@@ -142,13 +142,14 @@ def wiring_gate(pipeline_dir: Path, plan: ComposePlan) -> GateVerdict:
         if proc.returncode != 0:
             # BOTH streams, stderr first, and that order is measured rather than assumed: snakemake 8
             # reports an `InputFunctionException` raised while building the DAG on **stdout**, beneath
-            # the plan, and leaves stderr empty. Reading only the stream an error "should" be on is how
-            # this gate would go on saying nothing while looking like it now says something.
+            # the plan. Stderr is not empty then whenever something else wrote to it, such as a
+            # download's progress bar, so taking stdout only when stderr was empty lost the error.
             return GateVerdict(
                 status="fail",
                 reason=[
                     f"`snakemake -n -p` exited {proc.returncode}",
-                    *(_tail(proc.stderr) or _tail(proc.stdout)),
+                    *_tail(proc.stderr),
+                    *_tail(proc.stdout),
                 ],
             )
         # A dry run that plans NOTHING exits 0 and says "Nothing to be done", which is exactly what a

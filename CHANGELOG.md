@@ -110,6 +110,13 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- `compose` no longer downloads an assembly this machine has not registered. Its dry run opened
+  the genome to look the index up, and liulab-genome fetched what it did not hold, so planning a
+  recipe for `rn7` pulled 859 MB from UCSC and left a half-registered assembly behind. Every mapping
+  module now asks liulab-genome whether the assembly is registered, which fetches nothing, and the
+  plan is refused naming the assembly, the annotation and the command that prepares them. The
+  wiring gate's reason also keeps the end of both output streams, where it used to drop stdout,
+  and with it snakemake's error, whenever stderr held anything else.
 - `seqforge eval run --trials N` now asks the model for a fresh answer on each trial, by sending
   trial k as replicate k. Through the lab gateway, trials 2 to N used to get trial 1's cached reply,
   so stability always read 1. Needs `liulab-llms>=2026.11.10`; the compiler's own calls are

@@ -517,6 +517,37 @@ def test_the_wiring_gate_fails_a_workflow_that_plans_nothing(
     )
 
 
+def test_a_refused_plan_keeps_the_error_on_stdout_when_stderr_is_full(
+    built_v3: Built, tmp_path: Path, real_wiring_gate: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The gate's reason carries the error whichever stream snakemake wrote it to.
+
+    A refused plan wrote 40 lines of a download's progress bar to stderr and its exception to stdout.
+    The reason took stderr alone whenever stderr was not empty, so the exception never reached the
+    person who hit it.
+    """
+    from seqforge.compose import gates
+
+    error = "InputFunctionException in rule star_align: assembly 'rn7' is not registered here"
+    stderr = "\n".join(f"rn7.fa.gz: {pct}%|##########| 859M" for pct in range(100))
+
+    def refused(args: object) -> subprocess.CompletedProcess[str]:
+        out = f"Building DAG of jobs...\n{error}\n"
+        return subprocess.CompletedProcess(["snakemake"], 1, stdout=out, stderr=stderr)
+
+    manifest, reg = built_v3
+    processing = _processing(manifest)
+    result = compose(manifest, processing, registry=reg, workspace=tmp_path, run_wiring_gate=False)
+    monkeypatch.setattr(gates, "run_snakemake", refused)
+
+    verdict = gates.wiring_gate(
+        (tmp_path / result.snakefile_path).parent, plan(manifest, processing, registry=reg)
+    )
+
+    assert verdict.status == "fail"
+    assert error in verdict.reason
+
+
 def test_the_composed_pipeline_plans_the_h5ad_the_whitelist_and_the_command_star_receives(
     built_v3: Built, tmp_path: Path, dry_run: DryRun
 ) -> None:
@@ -969,6 +1000,45 @@ def test_compose_bulk_selects_plain_star(synth_bulk_pe: SynthDataset, tmp_path: 
     assert config["bulk"]["quantMode"] == "GeneCounts"
     assert config["read_files_in"] == {"mate1": "R1", "mate2": "R2"}
     assert "solo" not in config
+
+
+def test_a_plan_refuses_an_unregistered_assembly_without_downloading_it(
+    synth_bulk_pe: SynthDataset,
+    tmp_path: Path,
+    dry_run: DryRun,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A dry run on a machine that has not prepared the assembly names it and fetches nothing.
+
+    Opening the genome to look its index up made liulab-genome download an assembly it did not have,
+    so a plan for `rn7` pulled 859 MB from UCSC and left a half-registered tree behind. The download
+    is replaced by a stand-in that records the attempt, so this test never reaches the network.
+    """
+    from genome.assembly.download import UCSCGenomeDownloader
+
+    attempts: list[str] = []
+
+    def no_download(self: object, *args: object, **kwargs: object) -> None:
+        attempts.append("download")
+        raise RuntimeError("a plan tried to download an assembly")
+
+    monkeypatch.setattr(UCSCGenomeDownloader, "fetch_genome", no_download)
+    monkeypatch.setattr(UCSCGenomeDownloader, "fetch_genome_from", no_download)
+    manifest, reg = synth_bulk_pe.manifest, synth_bulk_pe.registry
+    processing = _processing(manifest, assembly="rn7", annotation="ensembl")
+    result = compose(manifest, processing, registry=reg, workspace=tmp_path)
+    assert result.modules[0].name == "map/star"
+
+    out = dry_run(
+        (tmp_path / result.snakefile_path).parent,
+        core.plan(manifest, processing, registry=reg),
+        refused=True,
+        stage=False,
+    )
+
+    assert attempts == []
+    assert "rn7" in out
+    assert "not registered" in out
 
 
 def _one_mate(manifest: DatasetManifest) -> DatasetManifest:

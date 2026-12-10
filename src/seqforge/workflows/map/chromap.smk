@@ -86,9 +86,9 @@ def _reference():
     `cache`d because a `params:` callable is expanded once per JOB, and this one is read twice per
     job at that: a deposit would otherwise reopen the same genome twice per sample.
     """
-    from genome import Genome
+    from seqforge.workflows.reference import registered_genome
 
-    return Genome(ASSEMBLY)
+    return registered_genome(ASSEMBLY)
 
 
 def chromap_index():

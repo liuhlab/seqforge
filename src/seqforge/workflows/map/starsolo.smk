@@ -139,9 +139,10 @@ def star_index():
     `cache`d because a `params:` callable is expanded once per JOB: a deposit would otherwise reopen
     the same genome once per sample while the DAG is being built.
     """
-    from genome import Genome
+    from seqforge.workflows.reference import registered_genome
 
-    return Genome(ASSEMBLY).get_star_index(gtf=GENOME["annotation"])
+    annotation = GENOME["annotation"]
+    return registered_genome(ASSEMBLY, annotation).get_star_index(gtf=annotation)
 
 
 # STAR's command line -- geometry, clips, the anchored-bead adapter, the CellRanger-parity set and
