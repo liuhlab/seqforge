@@ -86,25 +86,37 @@ INDEX_MAX_LEN = 20
 #: for a read carrying a UMI, so a shallow head errs towards refusing rather than setting aside.
 _INDEX_DISTINCT_RATIO_MAX = 0.5
 
+#: The share of the head's reads a ``random`` segment must rest on before its distinct ratio can
+#: veto a sample index. A segment only a trace of longer reads reaches speaks for those reads, not
+#: for the file: two 10 bp reads beside 598 of one 8 bp oligo are two distinct values, a ratio of 1.
+#: It abstains only while another span speaks for the file; a short read trimmed until few reads
+#: reach the end of its one random segment is still heard, so it is not waved through as an index.
+_INDEX_VETO_MIN_SHARE = 0.05
 
-def is_sample_index(obs: Observation) -> bool:
+
+def is_sample_index(obs: Observation) -> bool | None:
     """Is this leftover a technical sample index: index-sized, with reads that repeat?
 
-    Every ``random`` segment must sit under :data:`_INDEX_DISTINCT_RATIO_MAX`; a ``constant`` one
-    passes by construction. A random segment with no measured ratio has not shown that it repeats.
+    ``None`` when the file is longer than :data:`INDEX_MAX_LEN`, so the question does not arise;
+    ``False`` when it is index-sized and its reads do not repeat. Every ``random`` segment must sit
+    under :data:`_INDEX_DISTINCT_RATIO_MAX`; a ``constant`` one passes by construction. A random
+    segment with no measured ratio has not shown that it repeats, and one resting on fewer than
+    :data:`_INDEX_VETO_MIN_SHARE` of the head's reads cannot veto while another segment speaks.
 
     **One predicate, two readers.** ``engine.index_tagged_roles`` sets a leftover aside only when
-    this holds, and :func:`_short_leftover_blockers` refuses a winner with no barcode role when it
-    does not, so the file the tagging declines is exactly the file the refusal names.
+    this is ``True``, and :func:`_short_leftover_blockers` refuses a winner with no barcode role when
+    it is ``False``, so among index-sized files the one the tagging declines is exactly the one the
+    refusal names.
     """
     if obs.read_length.mode > INDEX_MAX_LEN:
-        return False
-    ratios = {(w.start, w.end): w.distinct_ratio for w in obs.distinct_value_windows}
-    return all(
-        ratios.get((seg.start, seg.end), 1.0) < _INDEX_DISTINCT_RATIO_MAX
-        for seg in obs.segments
-        if seg.kind == "random"
-    )
+        return None
+    windows = {(w.start, w.end): w for w in obs.distinct_value_windows}
+    floor = _INDEX_VETO_MIN_SHARE * obs.probe.n_reads_sampled
+    voters = [windows.get((s.start, s.end)) for s in obs.segments if s.kind == "random"]
+    heard = [w for w in voters if w is None or w.n_sampled >= floor]
+    if heard or len(voters) < len(obs.segments):  # a trace abstains only beside another speaker
+        voters = heard
+    return all(w is not None and w.distinct_ratio < _INDEX_DISTINCT_RATIO_MAX for w in voters)
 
 
 @dataclass(frozen=True)
@@ -513,7 +525,7 @@ def _short_leftover_blockers(
     blockers: list[Blocker] = []
     for f in top.assignment.unassigned_files:
         obs = by_sha.get(top.file_shas[f])
-        if obs is None or obs.read_length.mode > INDEX_MAX_LEN or is_sample_index(obs):
+        if obs is None or is_sample_index(obs) is not False:  # an index, or too long to be one
             continue
         ref = obs.file.basename
         blockers.append(

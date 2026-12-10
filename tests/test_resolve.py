@@ -18,7 +18,7 @@ import random
 from collections import Counter
 from math import inf
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -3857,25 +3857,35 @@ def test_barcode_absent_refusal_abstains_when_a_sibling_barcoded_leaf_hits() -> 
 TECH = "10x-3p-gex-v3"
 
 
-def _index_reads(shape: str, n: int, *, length: int = 8, seed: int = 0) -> list[str]:
+def _index_reads(
+    shape: Literal["near-constant", "four-oligo", "longer-trace"],
+    n: int,
+    *,
+    length: int = 8,
+    seed: int = 0,
+) -> list[str]:
     """A real sample-index file's reads, which repeat: one oligo, or a handful, per sample.
 
     ``near-constant`` is one oligo in all but ~0.5% of reads, the rest one substitution off it — the
     share GSE229022's 10x I1 and I2 hold. ``four-oligo`` is a 10x-style set of four oligos that
     carries each base once at every cycle, so probe calls it a ``random`` segment, not a constant one.
-    Random bases are no index at all: their reads do not repeat.
+    ``longer-trace`` is ``near-constant`` with two reads two random bases longer, which probe cuts
+    into a ``random`` segment of its own resting on those two reads. Random bases are no index at
+    all: their reads do not repeat.
     """
     rng = random.Random(seed)
     if shape == "four-oligo":
         shifts = [rng.randrange(4) for _ in range(length)]
         oligos = ["".join("ACGT"[(i + s) % 4] for s in shifts) for i in range(4)]
         return [oligos[i % 4] for i in range(n)]
-    assert shape == "near-constant", shape
     oligo = "".join(rng.choice("ACGT") for _ in range(length))
     reads = [oligo] * n
     for i in range(0, n, 200):  # one read in 200 carries a sequencing error
         pos = rng.randrange(length)
         reads[i] = oligo[:pos] + "ACGT"[("ACGT".index(oligo[pos]) + 1) % 4] + oligo[pos + 1 :]
+    if shape == "longer-trace":
+        for i in (1, 2):
+            reads[i] += "".join(rng.choice("ACGT") for _ in range(2))
     return reads
 
 
@@ -4097,8 +4107,15 @@ def _well_barcode_umi_reads(n: int, *, seed: int = 0) -> list[str]:
     return [rng.choice(wells) + "".join(rng.choice("ACGT") for _ in range(10)) for _ in range(n)]
 
 
+@pytest.mark.parametrize(
+    "trimmed",
+    [
+        pytest.param(False, id="full-length"),
+        pytest.param(True, id="trimmed-until-few-reads-reach-its-end"),
+    ],
+)
 def test_a_short_read_that_does_not_repeat_refuses_a_winner_with_no_barcode_role(
-    tmp_path: Path,
+    trimmed: bool, tmp_path: Path
 ) -> None:
     """GSE176150's shape: a 20 bp well-barcode-plus-UMI read beside a 52 bp cDNA mate.
 
@@ -4106,11 +4123,18 @@ def test_a_short_read_that_does_not_repeat_refuses_a_winner_with_no_barcode_role
     a sample index compiled a 384-well plate as one sample at exit 0. Its reads do not repeat, so it
     is not an index, and a winner with no barcode role cannot explain it: the resolver refuses and
     names the file, so nothing reaches `manifest fill`.
+
+    The trimmed row cuts all but one read in forty to 12-19 bp, so the read's one random segment
+    rests on a trace of the head. A trace cannot veto when another span speaks for the file, but
+    here nothing else does, so it still refuses.
     """
     rng = random.Random(1)
     barcode = tmp_path / "SIM_1.fastq.gz"
     cdna = tmp_path / "SIM_2.fastq.gz"
-    _write_fastq_gz(barcode, _well_barcode_umi_reads(600))
+    reads = _well_barcode_umi_reads(600)
+    if trimmed:
+        reads = [r if i % 40 == 0 else r[: 12 + i % 8] for i, r in enumerate(reads)]
+    _write_fastq_gz(barcode, reads)
     _write_fastq_gz(cdna, ["".join(rng.choice("ACGT") for _ in range(52)) for _ in range(600)])
 
     out = resolve_dataset(
@@ -4166,10 +4190,18 @@ def test_a_short_read_that_does_not_repeat_stays_roleless_under_a_barcoded_winne
     assert "drop" not in blocker.remedy
 
 
-@pytest.mark.parametrize("shape", ["near-constant", "four-oligo"])
+@pytest.fixture(scope="module")
+def plain_winner(reads_plain: tuple[kb.Spec, OnlistRegistry, list[Path]]) -> m.Candidate:
+    """The plain two-file run's winner: what a run with a sample index beside it must still get."""
+    _spec, reg, plain = reads_plain
+    return resolve_dataset(plain, registry=reg, use_cache=False).result.candidates[0]
+
+
+@pytest.mark.parametrize("shape", ["near-constant", "four-oligo", "longer-trace"])
 def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
-    shape: str,
+    shape: Literal["near-constant", "four-oligo", "longer-trace"],
     reads_plain: tuple[kb.Spec, OnlistRegistry, list[Path]],
+    plain_winner: m.Candidate,
     tmp_path: Path,
 ) -> None:
     """Real 10x I1/I2 reads repeat, so the sample-index gate still sets them aside.
@@ -4177,13 +4209,14 @@ def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
     Both shapes a sample index takes: a single oligo, which probe calls a ``constant`` segment, and
     a four-oligo set, which it calls ``random`` with a distinct ratio near zero. The index file is
     tagged ``index``, and the run's verdict and role assignment are the ones the same run gets
-    without it.
+    without it. The third row is a trace of longer reads: two reads cannot speak for six hundred, so
+    the random segment they alone reach does not veto the index.
     """
     _spec, reg, plain = reads_plain
     index = tmp_path / _INDEX_BASENAME
     _write_fastq_gz(index, _index_reads(shape, 600))
 
-    before = resolve_dataset(plain, registry=reg, use_cache=False).result.candidates[0]
+    before = plain_winner
     out = resolve_dataset([*plain, index], registry=reg, use_cache=False)
     assert out.exit_code() == 0, out.result.blockers
     winner = out.result.candidates[0]
