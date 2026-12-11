@@ -4399,6 +4399,33 @@ def test_a_barcoded_winner_is_not_scanned_even_when_its_cdna_read_recurs(
     assert winner.evidence == []
 
 
+def test_a_winner_whose_sample_is_one_cell_is_not_scanned(tmp_path: Path) -> None:
+    """The bar was measured on bulk runs only, so a one-cell-per-file plate is never scanned.
+
+    A Smart-seq3 cell whose R2 carries 96 values at its start, compiled under a hypothesis naming
+    Smart-seq3. Were the cell scanned, the hypothesis would overrule the recurrence and leave an
+    asserted Conflict saying so; unscanned, the only Conflict is the one that settled the tie.
+    """
+    spec = kb.load_spec("smartseq3")
+    rng = random.Random(3)
+    wells = ["".join(rng.choice("ACGT") for _ in range(10)) for _ in range(96)]
+    reads = kb.generate_reads(spec, n=1000, seed=0)
+    r1, r2 = tmp_path / "CELL_R1_001.fastq.gz", tmp_path / "CELL_R2_001.fastq.gz"
+    _write_fastq_gz(r1, reads["R1"])
+    _write_fastq_gz(r2, [rng.choice(wells) + read[10:] for read in reads["R2"]])
+
+    out = resolve_dataset(
+        [r1, r2],
+        registry=registry_for(spec),
+        hypothesis=Hypothesis(value="smartseq3", id="t", confidence=0.9),
+        use_cache=False,
+    )
+
+    assert out.exit_code() == 0
+    assert out.result.candidates[0].technology == "smartseq3"
+    assert not [c for c in out.result.conflicts if "unexplained-recurrence" in c.id]
+
+
 # ------------------------------------------------------------ multi-lane / multi-flowcell absorption
 
 

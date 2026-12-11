@@ -338,8 +338,8 @@ def ask_on_unexplained_recurrence(
     UMI, and cDNA does not. So once such a winner stands with no Blocker and no open Conflict, each
     fixed window it declares cDNA is scanned over the head already in memory (``heads`` maps a file
     hash to its basename and reads). Strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more asks a
-    Question, and the compile stops at exit 4. A barcoded winner is never scanned, so its verdict
-    cannot move.
+    Question, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell,
+    is never scanned, so its verdict cannot move.
 
     A hypothesis that names the winner answers the question before it is asked: the chemistry is
     then settled at rung 0 on an ``asserted`` basis with a resolved Conflict, the way an assertion
@@ -355,7 +355,9 @@ def ask_on_unexplained_recurrence(
     ):
         return esc
     spec = specs[esc.winner]
-    if _barcode_read_id(spec) is not None:
+    # A winner whose sample is one cell is a plate already split by file, and the bar was measured
+    # on bulk runs only; scanning every cell of such a plate would also cost a scan per file.
+    if _barcode_read_id(spec) is not None or spec.identity.sample_is_cell:
         return esc
     top = next(c for c in esc.candidates if c.technology == esc.winner)
     reads = {r.id: r for r in spec.reads}
