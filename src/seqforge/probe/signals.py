@@ -537,11 +537,11 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
                 n_null_recurrent.tolist(),
                 strict=True,
             )
-            for s, (n, n_rec, n_top, n_pairs, n_null, n_null_rec) in zip(
+            for s, (n, rec, top, distinct, null_n, null_rec) in zip(
                 at.tolist(), counts, strict=True
             ):
-                shuffled = n_null_rec / n_null if n_null else None
-                windows.append(_window_recurrence(s, k, n, n_rec, n_top, n_pairs, shuffled))
+                shuffled = null_rec / null_n if null_n else None
+                windows.append(_window_recurrence(s, k, n, rec, top, distinct, shuffled))
     ranked = [(w.strength, w.k, -w.start, w) for w in windows if w.strength is not None]
     strongest = max(ranked, key=lambda r: r[:3])[3] if ranked else None
     return RecurrenceScan(
