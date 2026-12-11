@@ -1206,23 +1206,38 @@ def test_an_uncalled_base_leaves_the_window_and_errors_still_find_the_barcode() 
     assert at[(0, 10)].n_tested == len(reads) - uncalled
     assert at[(20, 10)].n_tested == len(reads)
     assert scan.strongest is not None
-    assert abs(scan.strongest.start - 0) <= 1, scan.strongest
+    # Inside the barcode, not necessarily all of it: ranked by strength, a narrower window can win,
+    # since every base a window holds is one more place for a substitution to make a value unique.
+    assert scan.strongest.start + scan.strongest.k <= 10 + 1, scan.strongest
 
 
-def test_a_head_too_thin_to_judge_says_so_rather_than_showing_no_recurrence() -> None:
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "few-reads",
+        # A run of 8-base reads (SRR23750319) crashed the scan: it cut widths wider than the reads.
+        "reads-shorter-than-a-window",
+    ],
+)
+def test_a_head_too_thin_to_judge_says_so_rather_than_showing_no_recurrence(shape: str) -> None:
     """Too few tested reads is undecidable, never evidence of a barcodeless library.
 
     The head here holds a plate barcode, so a scan that answered "nothing found" would be wrong, not
-    merely cautious. Every window is still measured and reported; none is ranked.
+    merely cautious. Every window is still measured and reported; none is ranked. Reads too short
+    for a window and its flank leave nothing to measure, which is as thin as a head gets.
     """
     from seqforge.probe.signals import RECURRENCE_MIN_TESTED, recurrence_scan
 
-    reads = _barcoded_head(random.Random(61), pool=96, width=10, at=0)[: RECURRENCE_MIN_TESTED - 1]
+    rng = random.Random(61)
+    if shape == "few-reads":
+        reads = _barcoded_head(rng, pool=96, width=10, at=0)[: RECURRENCE_MIN_TESTED - 1]
+    else:
+        reads = _barcoded_head(rng, pool=96, width=8, at=0, length=8)
 
     scan = recurrence_scan(reads, 0, 40)
 
     assert scan.too_thin
     assert scan.strongest is None
     assert scan.bounded is None
-    assert scan.windows
+    assert bool(scan.windows) == (shape == "few-reads")
     assert all(w.strength is None for w in scan.windows)

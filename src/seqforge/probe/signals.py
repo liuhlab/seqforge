@@ -425,6 +425,8 @@ RECURRENCE_MIN_TESTED = 500
 #: A neighbouring window keeps the strongest window's signal while it holds this share of its
 #: strength.
 RECURRENCE_HOLD_SHARE = 0.5
+#: The seed of the column shuffle that measures chance, fixed so that one head always scores the same.
+RECURRENCE_SHUFFLE_SEED = 0
 
 #: Base code per ASCII byte: ACGT are 0-3, anything uncalled is 4.
 _BASE_CODE = np.full(256, 4, dtype=np.int64)
@@ -450,8 +452,9 @@ class WindowRecurrence:
     top_share: float | None
     #: Distinct (value, flank) pairs per read, among the reads whose value repeats.
     flank_diversity: float | None
-    #: The recurrent share beyond what uniform random bases repeat at this depth, times the flank
-    #: diversity.
+    #: The recurrent share beyond chance, times the flank diversity. Chance is the higher of what
+    #: uniform random bases repeat at this depth and what the same head repeats here once each base
+    #: position is shuffled across reads.
     strength: float | None
 
 
@@ -460,8 +463,8 @@ class RecurrenceScan:
     """Every window a recurrence scan measured, and the one it names."""
 
     windows: tuple[WindowRecurrence, ...]
-    #: The window with the most recurrent bases, its strength times its width; ``None`` when no
-    #: window has a strength.
+    #: The window with the highest strength, the wider on a tie; ``None`` when no window has a
+    #: strength.
     strongest: WindowRecurrence | None
     #: Whether the strongest window's signal holds in a neighbouring window and falls away along
     #: the read; ``None`` when there is no strongest window.
@@ -483,23 +486,30 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
     window, or before it where the range ends first; a window with room for neither is not cut.
 
     Chance repeats narrow k-mers: at the default budget about two reads in five share a random
-    6-mer with another read. The strength subtracts that floor, so widths compare on one scale.
-    Every narrower window inside a barcode repeats at least as often as the barcode itself, so the
-    scan names the window with the most recurrent bases rather than the highest strength.
+    6-mer with another read. Real cDNA repeats more than uniform bases do, because its first bases
+    are biased, so chance is measured on the head itself: each base position is shuffled across the
+    reads that reach it, which keeps every position's composition and breaks every link between
+    positions. The strength subtracts the higher of that floor and the uniform one, and divides by
+    what the uniform floor leaves, so widths compare on one scale. The scan names the window with
+    the highest strength and, on a tie, the wider one, since a barcode's narrower windows repeat at
+    least as often as the barcode does.
 
     Role-free like its neighbours: what the range means is the caller's question. It returns
     numbers and coordinates only, never a read or a k-mer, and its coordinates are candidates.
     """
     lengths = np.fromiter((len(s) for s in seqs), dtype=np.int64, count=len(seqs))
     stop = min(end, int(lengths.max())) if seqs else start
+    # A window is cut only with room for its flank beside it, so a width that cannot fit is skipped.
+    widths = [k for k in RECURRENCE_WIDTHS if k + RECURRENCE_FLANK <= stop - start]
     windows: list[WindowRecurrence] = []
-    if stop - start >= min(RECURRENCE_WIDTHS):
+    if widths:
         codes = _BASE_CODE[_padded_to(seqs, stop)]
-        uncalled = np.zeros((len(seqs), stop + 1), dtype=np.int64)
-        uncalled[:, 1:] = np.cumsum(codes == 4, axis=1)
+        null = _column_shuffled(codes, lengths, start)
+        uncalled, null_uncalled = (_uncalled_before(c) for c in (codes, null))
         flanks = _rolling_codes(codes, RECURRENCE_FLANK, base=5)
-        for k in RECURRENCE_WIDTHS:
+        for k in widths:
             values = _rolling_codes(codes, k, base=4)
+            null_values = _rolling_codes(null, k, base=4)
             for s in range(start, stop - k + 1):
                 if s + k + RECURRENCE_FLANK <= stop:
                     flank_at = s + k
@@ -507,12 +517,19 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
                     flank_at = s - RECURRENCE_FLANK
                 else:
                     continue
-                reach = max(s + k, flank_at + RECURRENCE_FLANK)
-                tested = (lengths >= reach) & (uncalled[:, s + k] == uncalled[:, s])
+                reach = lengths >= max(s + k, flank_at + RECURRENCE_FLANK)
+                tested = reach & (uncalled[:, s + k] == uncalled[:, s])
+                null_tested = reach & (null_uncalled[:, s + k] == null_uncalled[:, s])
                 windows.append(
-                    _window_recurrence(s, k, values[tested, s], flanks[tested, flank_at])
+                    _window_recurrence(
+                        s,
+                        k,
+                        values[tested, s],
+                        flanks[tested, flank_at],
+                        _recurrent_share(null_values[null_tested, s]),
+                    )
                 )
-    ranked = [(w.strength * w.k, -w.start, w.k, w) for w in windows if w.strength is not None]
+    ranked = [(w.strength, w.k, -w.start, w) for w in windows if w.strength is not None]
     strongest = max(ranked, key=lambda r: r[:3])[3] if ranked else None
     return RecurrenceScan(
         windows=tuple(windows),
@@ -531,6 +548,35 @@ def _padded_to(seqs: list[str], width: int) -> np.ndarray:
     return arr
 
 
+def _column_shuffled(codes: np.ndarray, lengths: np.ndarray, start: int) -> np.ndarray:
+    """``codes`` with each column from ``start`` on permuted across the reads that reach it.
+
+    Every read keeps its length, every position its base composition, and no position its link to
+    another: what a window repeats here is what its composition alone repeats.
+    """
+    rng = np.random.default_rng(RECURRENCE_SHUFFLE_SEED)
+    out = codes.copy()
+    for col in range(start, codes.shape[1]):
+        rows = np.flatnonzero(lengths > col)
+        out[rows, col] = codes[rng.permutation(rows), col]
+    return out
+
+
+def _uncalled_before(codes: np.ndarray) -> np.ndarray:
+    """Uncalled bases before each position of each read, so a window's count is one subtraction."""
+    out = np.zeros((codes.shape[0], codes.shape[1] + 1), dtype=np.int64)
+    out[:, 1:] = np.cumsum(codes == 4, axis=1)
+    return out
+
+
+def _recurrent_share(values: np.ndarray) -> float | None:
+    """The share of ``values`` that occur at least twice; ``None`` when there are none."""
+    if values.size == 0:
+        return None
+    _, inverse, counts = np.unique(values, return_inverse=True, return_counts=True)
+    return int((counts[inverse] >= 2).sum()) / values.size
+
+
 def _rolling_codes(codes: np.ndarray, k: int, *, base: int) -> np.ndarray:
     """Each read's ``k`` bases from every start, packed into one integer per ``(read, start)``.
 
@@ -545,9 +591,12 @@ def _rolling_codes(codes: np.ndarray, k: int, *, base: int) -> np.ndarray:
 
 
 def _window_recurrence(
-    start: int, k: int, values: np.ndarray, flanks: np.ndarray
+    start: int, k: int, values: np.ndarray, flanks: np.ndarray, shuffled_share: float | None
 ) -> WindowRecurrence:
-    """The shares and the strength of one window, from its tested reads' values and flanks."""
+    """The shares and the strength of one window, from its tested reads' values and flanks.
+
+    ``shuffled_share`` is the recurrent share of the same window in the column-shuffled head.
+    """
     n = int(values.size)
     if n == 0:
         return WindowRecurrence(start, k, 0, None, None, None, None)
@@ -562,8 +611,10 @@ def _window_recurrence(
         diversity = int(np.unique(pairs).size) / n_recurrent
     strength = None
     if n >= RECURRENCE_MIN_TESTED and top <= RECURRENCE_CONSTANT_SHARE:
-        chance = 1.0 - (1.0 - 4.0**-k) ** (n - 1)
-        beyond = max(0.0, (recurrent - chance) / (1.0 - chance))
+        uniform = 1.0 - (1.0 - 4.0**-k) ** (n - 1)
+        # Divided by what the uniform floor leaves, not the shuffled one: over a window that is
+        # mostly constant spacer the shuffled floor nears one, and dividing by its rest blows up.
+        beyond = max(0.0, recurrent - max(uniform, shuffled_share or 0.0)) / (1.0 - uniform)
         strength = beyond * diversity if diversity is not None else 0.0
     return WindowRecurrence(start, k, n, recurrent, top, diversity, strength)
 
