@@ -16,6 +16,7 @@ RESOLVE_VERSION = "2026.12.1"
 
 from .cache import Cache, dataset_id  # noqa: E402
 from .engine import (  # noqa: E402
+    OPERATOR_HYPOTHESIS_ID,
     CellOutcome,
     DatasetResolution,
     Hypothesis,
@@ -35,6 +36,7 @@ from .scoring import Cell, TechEvaluation, build_tech_evaluation  # noqa: E402
 from .window import WindowProbe  # noqa: E402
 
 __all__ = [
+    "OPERATOR_HYPOTHESIS_ID",
     "RESOLVE_VERSION",
     "Cache",
     "Cell",

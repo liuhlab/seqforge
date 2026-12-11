@@ -4270,20 +4270,35 @@ def _plate_run(tmp_path: Path, n: int) -> tuple[Path, Path]:
     return barcode, cdna
 
 
+@pytest.mark.parametrize(
+    "hypothesis",
+    [
+        pytest.param(None, id="no-claim"),
+        # A paper that names "bulk RNA-seq" is prose a model read, not a person who looked at this
+        # library, and DRUG-seq papers name bulk RNA-seq often; only an operator's assertion answers.
+        pytest.param(
+            Hypothesis(value="bulk-rnaseq", id="harvest", confidence=0.9), id="harvested-bulk"
+        ),
+    ],
+)
 def test_unexplained_recurrence_in_a_cdna_window_asks_a_human_naming_the_file_and_window(
-    tmp_path: Path,
+    tmp_path: Path, hypothesis: Hypothesis | None
 ) -> None:
     """A plate barcode inside a read bulk calls cDNA stops the compile at exit 4.
 
     Bulk explains every byte of this run by geometry, so it wins with nothing blocking, and the plate
     would compile as one sample. Its R1 repeats 96 values at a fixed offset, each beside a different
     UMI, which no cDNA does. The Question names the file and a window inside the barcode, which a
-    human reviews; its numbers carry no read and no k-mer, so the question is safe to share.
+    human reviews; its numbers carry no read and no k-mer, so the question is safe to share. A
+    harvested claim that the library is bulk does not answer it.
     """
     barcode, cdna = _plate_run(tmp_path, 600)
 
     out = resolve_dataset(
-        [barcode, cdna], registry=registry_for(kb.load_spec(TECH)), use_cache=False
+        [barcode, cdna],
+        registry=registry_for(kb.load_spec(TECH)),
+        hypothesis=hypothesis,
+        use_cache=False,
     )
 
     assert out.exit_code() == 4

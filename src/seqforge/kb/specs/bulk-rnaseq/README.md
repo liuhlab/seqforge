@@ -46,7 +46,8 @@ of 0.8 or more on the first 2,000 reads, seqforge stops at exit 4 and asks you t
 library.
 
 - If the library is bulk, confirm it with `--assert-chemistry bulk-rnaseq`. The manifest then
-  records that a person decided, not the bytes.
+  records that a person decided, not the bytes. A paper or record that says "bulk RNA-seq" does
+  not answer the question, because plate-barcoded papers often say it too.
 - If the library is barcoded, add an entry for it with `seqforge-kb-author`. The window seqforge
   reports is a place to look, not a barcode position to copy into a spec.
 

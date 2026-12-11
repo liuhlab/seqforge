@@ -326,7 +326,7 @@ def ask_on_unexplained_recurrence(
     esc: Escalation,
     specs: dict[str, Spec],
     heads: dict[str, tuple[str, list[str]]],
-    hypothesis_value: str | None,
+    operator_value: str | None,
     hypothesis_confidence: float,
 ) -> Escalation:
     """Ask a human when a winner with no barcode role leaves recurrence in a read it calls cDNA.
@@ -340,9 +340,11 @@ def ask_on_unexplained_recurrence(
     Question, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell,
     is never scanned, so its verdict cannot move.
 
-    A hypothesis that names the winner answers the question before it is asked: the chemistry is
-    then settled at rung 0 on an ``asserted`` basis with a resolved Conflict, the way an assertion
-    that breaks a processing-divergent tie is recorded. A head too thin to judge refuses nothing; it
+    An operator's assertion that names the winner (``operator_value``) answers the question before
+    it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with a resolved
+    Conflict, the way an assertion that breaks a processing-divergent tie is recorded. A harvested
+    or recipe hypothesis does not answer it, because the question is for a person and prose naming
+    bulk RNA-seq is common in a plate-barcoded paper. A head too thin to judge refuses nothing; it
     is noted in the winner's evidence. The window reported is a candidate for review, and nothing
     copies it into a read layout, a recipe or a STARsolo parameter.
     """
@@ -385,7 +387,7 @@ def ask_on_unexplained_recurrence(
             return esc
         noted = top.model_copy(update={"evidence": [*top.evidence, *thin]})
         return replace(esc, candidates=[noted if c is top else c for c in esc.candidates])
-    if resolve_chemistry_id(hypothesis_value, specs) == esc.winner:
+    if resolve_chemistry_id(operator_value, specs) == esc.winner:
         settled = top.model_copy(update={"rung_resolved": {**top.rung_resolved, "chemistry": 0}})
         return replace(
             esc,

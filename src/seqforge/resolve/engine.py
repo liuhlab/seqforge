@@ -63,6 +63,12 @@ class Hypothesis:
     confidence: float = 0.8
 
 
+#: The id an operator's ``--assert-chemistry`` carries. A person who looked at the library stands
+#: behind it, where a harvested or recipe hypothesis is prose, so only it answers a question asked of
+#: a human, such as unexplained recurrence under a bulk winner.
+OPERATOR_HYPOTHESIS_ID = "operator"
+
+
 #: The archive-neutral key ``io/archive.py`` normalizes a deposit's library descriptor into. It is the
 #: NAME that is the contract here, never one archive's XML: an in-house record set built by hand may
 #: carry the same key, and a record set that carries nothing at all is the ordinary case.
@@ -357,7 +363,8 @@ def resolve_dataset(
     hconf = hypothesis.confidence if hypothesis else 0.0
     esc = escalate(evaluations, observations, kb_specs, hv, hid, hconf)
     heads = {wp.observation.file.sha256: (wp.observation.file.basename, wp.seqs) for wp in wps}
-    esc = ask_on_unexplained_recurrence(esc, kb_specs, heads, hv, hconf)
+    operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
+    esc = ask_on_unexplained_recurrence(esc, kb_specs, heads, operator_value, hconf)
 
     result = ResolveResult(
         dataset_id=ds_id,
