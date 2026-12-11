@@ -38,7 +38,7 @@ from .cache import Cache, dataset_id, resume_key
 # prevent the very conflict it is for. `_THETA` is taken for that reason too: a cell abstains when
 # the plate's chemistry is in the TIE SET its own bytes left, and a tie set measured against a second
 # threshold would be a different tie set from the one the escalator asked its question about.
-from .escalate import _THETA, _barcode_read_id, escalate
+from .escalate import _THETA, _barcode_read_id, escalate, is_sample_index
 from .geometry import length_feasible
 from .scoring import TechEvaluation, build_tech_evaluation
 from .window import WindowProbe
@@ -371,11 +371,6 @@ def resolve_dataset(
     return ResolveOutput(result=result, matrices=matrices, observations=observations)
 
 
-#: A read at or below this many bases is a technical sample index (10x I1/I2 are 8-10 bp), well under
-#: any CB+UMI read (>= 26 bp). The gate is a SAFETY, not decoration: a longer leftover — a stray
-#: cDNA-length file — stays unassigned so ``validate`` still blocks it loudly.
-INDEX_MAX_LEN = 20
-
 #: The read designation a demultiplexed FASTQ carries — the mate the sequencer assigned it. Illumina/
 #: bcl2fastq writes it as an ``R1``/``R2``/``I1``/``I2`` token between separators, before the trailing
 #: ``_001`` set number (``..._S1_L001_R1_001.fastq.gz`` -> ``R1``). This is the identity a surplus lane
@@ -429,8 +424,10 @@ def index_tagged_roles(winner: Candidate, observations: Iterable[Observation]) -
     The base map is ``assignment`` (role -> sha) inverted. Then, **only for a run the bytes actually
     decided** (a ``scored`` winner), each unassigned leftover is placed:
 
-    - read length index-sized (<= :data:`INDEX_MAX_LEN`) -> :data:`~seqforge.models.dataset.INDEX_ROLE`,
-      a 10x sample-index file STARsolo never consumes, set aside rather than left to block;
+    - a sample index, index-sized and with reads that repeat
+      (:func:`~seqforge.resolve.escalate.is_sample_index`) -> :data:`~seqforge.models.dataset.INDEX_ROLE`,
+      a 10x sample-index file STARsolo never consumes, set aside rather than left to block. A short
+      file whose reads do not repeat is not an index, and is placed by the rule below or not at all;
     - otherwise, if it carries the same **read designation** (R1/R2/…) as an assigned role's
       representative and matches its read length -> that role. An accession sequenced across 8 lanes of
       2 flowcells groups into one run holding 16 R1 + 16 R2 + 16 I1, but the injective assignment fills
@@ -458,7 +455,7 @@ def index_tagged_roles(winner: Candidate, observations: Iterable[Observation]) -
             if obs is None:
                 continue
             mode = obs.read_length.mode
-            if mode <= INDEX_MAX_LEN:
+            if is_sample_index(obs):
                 roles[sha] = INDEX_ROLE
                 continue
             designation = read_designation(obs.file.basename)
@@ -495,7 +492,7 @@ def role_of_sha_for(runs: Iterable[RunResolution]) -> dict[str, str]:
     A `RoleAssignment` maps role -> ONE sha, because it describes one library's reads. Six runs of one
     library have six R1s, so the dataset-level fact is the inverse map, and it only exists once each
     run has been assigned on its own bytes. A run's short leftovers (10x I1/I2 index files) are tagged
-    ``index`` — set aside, not dropped — gated on read length per run.
+    ``index`` — set aside, not dropped — gated on read length and repetition per run.
     """
     merged: dict[str, str] = {}
     for run in runs:
