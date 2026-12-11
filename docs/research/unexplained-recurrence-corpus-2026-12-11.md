@@ -399,7 +399,15 @@ because a wider window with a lower strength overtakes a narrow one.
 - **Constant sequence.** Every amplicon and most small-RNA files have no window under the 5%
   top-share bar, so the scan reports no strength for them at all.
 - **Bulk runs that score like positives.** Five bulk runs keep 0.4 or more under the shuffled floor.
-  One has a 28-base first read. None was checked by hand against its protocol.
+  Checked against ENA's `library_construction_protocol` on 2026-12-11, three are barcoded
+  single-cell libraries registered as plain RNA-Seq: SRR12103332 (10x Chromium 3' v3),
+  SRR5445416 (cells lysed in droplets, modified CEL-Seq) and SRR18184360 (Drop-seq, the 28-base
+  first read). SRR35323188 is 3' tag-based RNA-seq, a bulk library with a fixed spacer, and
+  SRR35225765 states no protocol. Neither of the last two reaches 0.8 under any variant with the
+  shuffled floor. The tables above keep the archive's labels.
+- **A hard negative that is a positive.** SRR10326544, sampled as a BAM-derived deposit, states
+  the Microwell-seq protocol, a barcoded single-cell method. It is the one hard negative at 0.8
+  or more when the shuffled floor ranks by strength.
 - **A scan failure.** `recurrence_scan` raised on SRR23750319, whose reads are 8 bases long: a
   head whose longest read is 6 to 11 bases breaks the rolling cut. The run is counted with no
   strength.
