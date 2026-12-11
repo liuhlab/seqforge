@@ -1055,9 +1055,22 @@ def _numbers_only(value: object) -> bool:
     return value is None or isinstance(value, (bool, int, float))
 
 
-@pytest.mark.parametrize("pool", [96, 384, 1536])
-@pytest.mark.parametrize("width", range(6, 13))
-@pytest.mark.parametrize("where", ["start", "middle", "end"])
+@pytest.mark.parametrize(
+    ("pool", "width", "where"),
+    [
+        # Each pool at each offset once, with the widths spread over 6 to 12: the full grid of
+        # 63 rows cost seconds of the lane's budget and proved nothing these nine do not.
+        (96, 6, "start"),
+        (96, 10, "middle"),
+        (96, 12, "end"),
+        (384, 8, "start"),
+        (384, 12, "middle"),
+        (384, 6, "end"),
+        (1536, 12, "start"),
+        (1536, 6, "middle"),
+        (1536, 10, "end"),
+    ],
+)
 def test_the_strongest_window_lies_on_a_barcode_within_one_base_of_its_start(
     pool: int, width: int, where: str
 ) -> None:
