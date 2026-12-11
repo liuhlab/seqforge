@@ -420,9 +420,14 @@ beside this page. The seed is 20261211, in `seed.txt` there and in the script. T
 `scripts/research/unexplained_recurrence_corpus.py`. It lives under `scripts/`, not beside this
 page, because every tracked Python file must sit inside the type checker's scope.
 
+The scan has changed since this measurement, so run the script from the commit it was measured on.
+`W` is an empty scratch folder; any path works.
+
 ```bash
+git worktree add /tmp/recurrence-5e45a19 5e45a19
+cd /tmp/recurrence-5e45a19
 D=docs/research/unexplained-recurrence-corpus-2026-12-11
-W=<an empty scratch folder>
+W=/tmp/recurrence-scratch
 pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py fetch \
   --accessions $D/accessions.tsv --heads $W/heads --ledger $W/ledger.jsonl
 pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py measure \

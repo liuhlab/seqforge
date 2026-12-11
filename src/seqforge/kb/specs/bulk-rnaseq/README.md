@@ -56,6 +56,8 @@ it:
 - **A large barcode pool.** At 2,000 reads, a pool of more than a few thousand values barely
   repeats.
 - **A barcode at a floating position.** The check reads fixed positions only.
+- **A barcode read that is also a long cDNA read.** On a 2x150 layout the barcode is a small part
+  of the read, and the strength can stay far below the bar.
 - **A barcode read that was never deposited.** seqforge can't read what is not in the files. If
   the archive record or the paper names a single-cell chemistry, seqforge refuses for the missing
   read instead.

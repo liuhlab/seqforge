@@ -95,10 +95,9 @@ _INDEX_DISTINCT_RATIO_MAX = 0.5
 _INDEX_VETO_MIN_SHARE = 0.05
 
 
-#: The strength at which **Unexplained recurrence** in a window a barcodeless winner declares cDNA
-#: asks a human, on the default 2,000-read head. Measured 2026-12-11 on 150 bulk RNA-seq runs, none
-#: of which reached it (a 95% upper bound of 2%), against 10 of 31 plate-barcoded runs. Chance is
-#: the column-shuffled floor the scan subtracts; a move of the read budget re-measures this bar.
+#: The strength at which **Unexplained recurrence** in a window a bulk winner declares cDNA asks a
+#: human, on the default 2,000-read head. ADR-0058 records the measurement that set it; a move of
+#: the read budget re-measures this bar.
 UNEXPLAINED_RECURRENCE_BAR = 0.8
 
 
