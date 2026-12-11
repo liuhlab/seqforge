@@ -508,27 +508,40 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
         uncalled, null_uncalled = (_uncalled_before(c) for c in (codes, null))
         flanks = _rolling_codes(codes, RECURRENCE_FLANK, base=5)
         for k in widths:
-            values = _rolling_codes(codes, k, base=4)
-            null_values = _rolling_codes(null, k, base=4)
-            for s in range(start, stop - k + 1):
-                if s + k + RECURRENCE_FLANK <= stop:
-                    flank_at = s + k
-                elif s - RECURRENCE_FLANK >= start:
-                    flank_at = s - RECURRENCE_FLANK
-                else:
-                    continue
-                reach = lengths >= max(s + k, flank_at + RECURRENCE_FLANK)
-                tested = reach & (uncalled[:, s + k] == uncalled[:, s])
-                null_tested = reach & (null_uncalled[:, s + k] == null_uncalled[:, s])
-                windows.append(
-                    _window_recurrence(
-                        s,
-                        k,
-                        values[tested, s],
-                        flanks[tested, flank_at],
-                        _recurrent_share(null_values[null_tested, s]),
-                    )
-                )
+            # The flank follows the window, or precedes it where the range ends first.
+            cut = [
+                (s, s + k if s + k + RECURRENCE_FLANK <= stop else s - RECURRENCE_FLANK)
+                for s in range(start, stop - k + 1)
+                if s + k + RECURRENCE_FLANK <= stop or s - RECURRENCE_FLANK >= start
+            ]
+            at = np.array([s for s, _ in cut])
+            flank_at = np.array([f for _, f in cut])
+            reach = lengths[:, None] >= np.maximum(at + k, flank_at + RECURRENCE_FLANK)
+            tested = reach & (uncalled[:, at + k] == uncalled[:, at])
+            null_tested = reach & (null_uncalled[:, at + k] == null_uncalled[:, at])
+            values = _rolling_codes(codes, k, base=4)[:, at]
+            n_tested = tested.sum(axis=0)
+            n_recurrent, n_top = _repeats(values, tested)
+            # A value that does not repeat holds exactly one (value, flank) pair of its own, so the
+            # pairs among repeating values are all the distinct pairs less one per such value.
+            pairs = values * 5**RECURRENCE_FLANK + flanks[:, flank_at]
+            n_pairs = _distinct(pairs, tested) - (n_tested - n_recurrent)
+            n_null = null_tested.sum(axis=0)
+            n_null_recurrent, _ = _repeats(_rolling_codes(null, k, base=4)[:, at], null_tested)
+            counts = zip(
+                n_tested.tolist(),
+                n_recurrent.tolist(),
+                n_top.tolist(),
+                n_pairs.tolist(),
+                n_null.tolist(),
+                n_null_recurrent.tolist(),
+                strict=True,
+            )
+            for s, (n, n_rec, n_top, n_pairs, n_null, n_null_rec) in zip(
+                at.tolist(), counts, strict=True
+            ):
+                shuffled = n_null_rec / n_null if n_null else None
+                windows.append(_window_recurrence(s, k, n, n_rec, n_top, n_pairs, shuffled))
     ranked = [(w.strength, w.k, -w.start, w) for w in windows if w.strength is not None]
     strongest = max(ranked, key=lambda r: r[:3])[3] if ranked else None
     return RecurrenceScan(
@@ -569,12 +582,31 @@ def _uncalled_before(codes: np.ndarray) -> np.ndarray:
     return out
 
 
-def _recurrent_share(values: np.ndarray) -> float | None:
-    """The share of ``values`` that occur at least twice; ``None`` when there are none."""
-    if values.size == 0:
-        return None
-    _, inverse, counts = np.unique(values, return_inverse=True, return_counts=True)
-    return int((counts[inverse] >= 2).sum()) / values.size
+def _repeats(values: np.ndarray, tested: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per column, the tested entries whose value another tested entry repeats, and the top count.
+
+    The top count is how often the commonest tested value occurs. One sort per column replaces a
+    set count per window. An untested entry takes a negative value of its own, so it never repeats
+    and no tested value can equal it.
+    """
+    n, width = values.shape
+    ordered = np.sort(np.where(tested, values, -1 - np.arange(n)[:, None]).T, axis=1)
+    same = ordered[:, 1:] == ordered[:, :-1]
+    in_run = np.zeros((width, n), dtype=bool)
+    in_run[:, 1:] |= same
+    in_run[:, :-1] |= same
+    run = np.cumsum(np.hstack([np.ones((width, 1), dtype=bool), ~same]), axis=1)
+    run += np.arange(width)[:, None] * (n + 1)
+    top = np.bincount(run.ravel(), minlength=width * (n + 1)).reshape(width, n + 1).max(axis=1)
+    return in_run.sum(axis=1), top
+
+
+def _distinct(values: np.ndarray, keep: np.ndarray) -> np.ndarray:
+    """Per column, how many distinct values the kept entries hold."""
+    ordered = np.sort(np.where(keep, values, -1).T, axis=1)
+    new = (ordered[:, 1:] != ordered[:, :-1]) & (ordered[:, 1:] >= 0)
+    counts: np.ndarray = new.sum(axis=1) + (ordered[:, 0] >= 0)
+    return counts
 
 
 def _rolling_codes(codes: np.ndarray, k: int, *, base: int) -> np.ndarray:
@@ -591,24 +623,25 @@ def _rolling_codes(codes: np.ndarray, k: int, *, base: int) -> np.ndarray:
 
 
 def _window_recurrence(
-    start: int, k: int, values: np.ndarray, flanks: np.ndarray, shuffled_share: float | None
+    start: int,
+    k: int,
+    n: int,
+    n_recurrent: int,
+    n_top: int,
+    n_pairs: int,
+    shuffled_share: float | None,
 ) -> WindowRecurrence:
-    """The shares and the strength of one window, from its tested reads' values and flanks.
+    """The shares and the strength of one window, from counts over its ``n`` tested reads.
 
-    ``shuffled_share`` is the recurrent share of the same window in the column-shuffled head.
+    ``n_top`` reads hold the commonest value, ``n_pairs`` distinct (value, flank) pairs sit among
+    the ``n_recurrent`` reads whose value repeats, and ``shuffled_share`` is the recurrent share of
+    the same window in the column-shuffled head.
     """
-    n = int(values.size)
     if n == 0:
         return WindowRecurrence(start, k, 0, None, None, None, None)
-    _, inverse, counts = np.unique(values, return_inverse=True, return_counts=True)
-    repeats = counts[inverse] >= 2
-    n_recurrent = int(repeats.sum())
     recurrent = n_recurrent / n
-    top = int(counts.max()) / n
-    diversity = None
-    if n_recurrent:
-        pairs = values[repeats] * 5**RECURRENCE_FLANK + flanks[repeats]
-        diversity = int(np.unique(pairs).size) / n_recurrent
+    top = n_top / n
+    diversity = n_pairs / n_recurrent if n_recurrent else None
     strength = None
     if n >= RECURRENCE_MIN_TESTED and top <= RECURRENCE_CONSTANT_SHARE:
         uniform = 1.0 - (1.0 - 4.0**-k) ** (n - 1)

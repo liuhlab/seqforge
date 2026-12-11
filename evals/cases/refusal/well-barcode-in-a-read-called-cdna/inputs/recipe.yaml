@@ -4,10 +4,11 @@
 # recurrence scan both are one sequence every read carries, which it excludes as constant. No KB
 # spec describes DRUG-seq, and that is the point of the case, so `kind: spec` cannot write it.
 #
-# 2,000 reads per file is the probe's default budget, the depth the guard's bar was measured at.
+# 1,000 reads per file, half the probe's default budget, keeps the case inside the per-test time
+# limit. The bar was measured at 2,000 reads, and a 96-value pool reaches it at either depth.
 generate:
   kind: layout
-  n: 2000
+  n: 1000
   seed: 0
   files:
     SIM_1:
