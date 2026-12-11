@@ -115,7 +115,7 @@ its `expected.yaml` at any depth, so groups never change a case's identity):
 | `spec/` | one dataset per KB **leaf chemistry**; bytes alone must decide (the coverage tier) |
 | `prose/` | the **harvest / LLM** path — extract a stated fact, stay silent on an unstated one |
 | `steering/` | a metadata **hypothesis meets the bytes** — overridden (→ decide) or surfaced as a conflict (→ ask) |
-| `refusal/` | negatives that must **block**, with the right blocker code |
+| `refusal/` | negatives that must **stop**: block with the right blocker code, or ask the right question |
 | `grouping/` | which files are **one run**, and so one sample, from names alone — the record-less deposit shapes (ADR-0027) |
 | `real/` | a **real local dataset**, resolved from an env var (data out of git) — the pilot's pre-registration |
 
@@ -141,7 +141,7 @@ case is diffable, a KB spec edit *moves its inputs with it*, and no FASTQ ever e
 ```yaml
 # inputs/recipe.yaml
 generate:
-  kind: spec              # spec | random | local | fingerprint
+  kind: spec              # spec | random | layout | local | fingerprint
   spec: 10x-3p-gex-v3
   n: 3000
   seed: 0
@@ -159,6 +159,10 @@ archive's read space at all. It withholds a **file**, never a molecule: the read
 byte-identical to the ones a full deposit writes, because the generator draws them all from one seeded
 stream and the filter runs after it. Pair it with `hypothesis:` and the deposit is a declared
 single-cell library with no barcode read — `refusal/barcode-read-never-deposited`.
+
+`kind: layout` writes a library no KB spec describes, span by span: each file is a list of spans,
+and a span with `pool:` repeats one of that many fixed values, the way a well barcode does. The
+DRUG-seq deposit in `refusal/well-barcode-read-is-not-an-index` is built this way.
 
 ```yaml
 # expected.yaml

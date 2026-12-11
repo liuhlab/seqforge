@@ -26,7 +26,7 @@ than disagreeing with it (``narrows_to``, ADR-0020).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..kb.match import resolve_chemistry_id
 from ..kb.schema import FULL_READ_SET, Read, SegmentLength, Spec
@@ -40,6 +40,7 @@ from ..models.blocker import (
 from ..models.conflict import Conflict, ConflictPosition, Resolution
 from ..models.observation import Observation
 from ..models.resolve import Candidate, Question, RoleAssignment
+from ..probe.signals import RECURRENCE_MIN_TESTED, WindowRecurrence, recurrence_scan
 from .confuse import (
     is_processing_equivalent,
     narrows_to,
@@ -73,6 +74,56 @@ _THETA = 0.02  # tie threshold: candidates within θ of the top are a "tie set"
 #: mistake: a trimmed read's barcode misses the whitelist and its cell drops, so a minority costs
 #: yield, while refusing costs the dataset.
 _MODE_SHARE_MIN = 0.5
+
+#: A read at or below this many bases is a technical sample index (10x I1/I2 are 8-10 bp), well under
+#: any CB+UMI read (>= 26 bp). The gate is a SAFETY, not decoration: a longer leftover — a stray
+#: cDNA-length file — stays unassigned so ``validate`` still blocks it loudly.
+INDEX_MAX_LEN = 20
+
+#: The majority bar on a sample index's distinct ratio. A sample index is one oligo, or a handful,
+#: per sample, so most of its reads repeat a value another read carries. Measured on the first 2,000
+#: reads: GSE229022's real 10x I1 and I2 sit at 0.0025 and 0.0040, and GSE176150's 20 bp well
+#: barcode followed by a UMI sits at 0.98. The ratio falls with depth for an index and stays near 1
+#: for a read carrying a UMI, so a shallow head errs towards refusing rather than setting aside.
+_INDEX_DISTINCT_RATIO_MAX = 0.5
+
+#: The share of the head's reads a ``random`` segment must rest on before its distinct ratio can
+#: veto a sample index. A segment only a trace of longer reads reaches speaks for those reads, not
+#: for the file: two 10 bp reads beside 598 of one 8 bp oligo are two distinct values, a ratio of 1.
+#: It abstains only while another span speaks for the file; a short read trimmed until few reads
+#: reach the end of its one random segment is still heard, so it is not waved through as an index.
+_INDEX_VETO_MIN_SHARE = 0.05
+
+
+#: The strength at which **Unexplained recurrence** in a window a bulk winner declares cDNA asks a
+#: human, on the default 2,000-read head. ADR-0058 records the measurement that set it; a move of
+#: the read budget re-measures this bar.
+UNEXPLAINED_RECURRENCE_BAR = 0.8
+
+
+def is_sample_index(obs: Observation) -> bool | None:
+    """Is this leftover a technical sample index: index-sized, with reads that repeat?
+
+    ``None`` when the file is longer than :data:`INDEX_MAX_LEN`, so the question does not arise;
+    ``False`` when it is index-sized and its reads do not repeat. Every ``random`` segment must sit
+    under :data:`_INDEX_DISTINCT_RATIO_MAX`; a ``constant`` one passes by construction. A random
+    segment with no measured ratio has not shown that it repeats, and one resting on fewer than
+    :data:`_INDEX_VETO_MIN_SHARE` of the head's reads cannot veto while another segment speaks.
+
+    **One predicate, two readers.** ``engine.index_tagged_roles`` sets a leftover aside only when
+    this is ``True``, and :func:`_short_leftover_blockers` refuses a winner with no barcode role when
+    it is ``False``, so among index-sized files the one the tagging declines is exactly the one the
+    refusal names.
+    """
+    if obs.read_length.mode > INDEX_MAX_LEN:
+        return None
+    windows = {(w.start, w.end): w for w in obs.distinct_value_windows}
+    floor = _INDEX_VETO_MIN_SHARE * obs.probe.n_reads_sampled
+    voters = [windows.get((s.start, s.end)) for s in obs.segments if s.kind == "random"]
+    heard = [w for w in voters if w is None or w.n_sampled >= floor]
+    if heard or len(voters) < len(obs.segments):  # a trace abstains only beside another speaker
+        voters = heard
+    return all(w is not None and w.distinct_ratio < _INDEX_DISTINCT_RATIO_MAX for w in voters)
 
 
 @dataclass(frozen=True)
@@ -209,6 +260,11 @@ def escalate(
         return Escalation(
             candidates=[], blockers=[never_deposited], conflicts=conflicts, rung_reached=rung
         )
+    unexplained = _short_leftover_blockers(top, top_spec, observations)
+    if unexplained:
+        return Escalation(
+            candidates=[], blockers=unexplained, conflicts=conflicts, rung_reached=rung
+        )
     equiv_members = sorted(set(top.equivalence_members) | {e.tech for e in equivalent_ties})
 
     if not divergent_ties:
@@ -263,6 +319,160 @@ def escalate(
         questions=[question],
         rung_reached=7,
         winner=None,
+    )
+
+
+def ask_on_unexplained_recurrence(
+    esc: Escalation,
+    specs: dict[str, Spec],
+    heads: dict[str, tuple[str, list[str]]],
+    operator_value: str | None,
+    hypothesis_confidence: float,
+) -> Escalation:
+    """Ask a human when a winner with no barcode role leaves recurrence in a read it calls cDNA.
+
+    A DRUG-seq plate sequenced 2x150 is two long reads to the bulk fallback, which explains every
+    byte by geometry and wins with nothing standing against it; the plate then compiles as one
+    sample. Its well barcode repeats a pool of values at a fixed offset, each beside a different
+    UMI, and cDNA does not. So once such a winner stands with no Blocker and no open Conflict, each
+    fixed window it declares cDNA is scanned over the head already in memory (``heads`` maps a file
+    hash to its basename and reads). Strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more asks a
+    Question, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell,
+    is never scanned, so its verdict cannot move.
+
+    An operator's assertion that names the winner (``operator_value``) answers the question before
+    it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with a resolved
+    Conflict, the way an assertion that breaks a processing-divergent tie is recorded. A harvested
+    or recipe hypothesis does not answer it, because the question is for a person and prose naming
+    bulk RNA-seq is common in a plate-barcoded paper. A head too thin to judge refuses nothing; it
+    is noted in the winner's evidence. The window reported is a candidate for review, and nothing
+    copies it into a read layout, a recipe or a STARsolo parameter.
+    """
+    if (
+        esc.winner is None
+        or esc.blockers
+        or esc.questions
+        or any(c.status == "open" for c in esc.conflicts)
+    ):
+        return esc
+    spec = specs[esc.winner]
+    # A winner whose sample is one cell is a plate already split by file, and the bar was measured
+    # on bulk runs only; scanning every cell of such a plate would also cost a scan per file.
+    if _barcode_read_id(spec) is not None or spec.identity.sample_is_cell:
+        return esc
+    top = next(c for c in esc.candidates if c.technology == esc.winner)
+    reads = {r.id: r for r in spec.reads}
+    strong: list[tuple[str, str, WindowRecurrence]] = []
+    thin: list[str] = []
+    for role, sha in sorted(top.role_assignment.assignment.items()):
+        if sha not in heads or role not in reads:
+            continue
+        basename, head = heads[sha]
+        read = reads[role]
+        for el in read.elements:
+            if el.type != "cdna" or el.start is None:  # a floating element is out of reach
+                continue
+            end = el.end or read.max_len or max((len(s) for s in head), default=0)
+            scan = recurrence_scan(head, el.start, end)
+            best = scan.strongest
+            if scan.too_thin:
+                thin.append(
+                    f"unexplained recurrence not judged in {basename} [{el.start},{end}): no "
+                    f"window had {RECURRENCE_MIN_TESTED} reads to test, so the head is too thin"
+                )
+            elif best is not None and (best.strength or 0.0) >= UNEXPLAINED_RECURRENCE_BAR:
+                strong.append((basename, sha, best))
+    if not strong:
+        if not thin:
+            return esc
+        noted = top.model_copy(update={"evidence": [*top.evidence, *thin]})
+        return replace(esc, candidates=[noted if c is top else c for c in esc.candidates])
+    if resolve_chemistry_id(operator_value, specs) == esc.winner:
+        settled = top.model_copy(update={"rung_resolved": {**top.rung_resolved, "chemistry": 0}})
+        return replace(
+            esc,
+            candidates=[settled if c is top else c for c in esc.candidates],
+            conflicts=[
+                *esc.conflicts,
+                _recurrence_settled_conflict(top, strong, hypothesis_confidence),
+            ],
+            rung_reached=0,
+        )
+    return replace(
+        esc,
+        questions=[_recurrence_question(esc.winner, strong)],
+        rung_reached=7,
+        winner=None,
+    )
+
+
+def _recurrence_evidence(basename: str, w: WindowRecurrence) -> str:
+    """One window's numbers, which carry no read and no k-mer."""
+    return (
+        f"{basename} at [{w.start},{w.start + w.k}): {w.n_tested} reads tested, "
+        f"{w.recurrent_share or 0.0:.2f} of them share their value with another read, the most "
+        f"common value holds {w.top_share or 0.0:.3f}, flank diversity "
+        f"{w.flank_diversity or 0.0:.2f}, strength {w.strength or 0.0:.2f}"
+    )
+
+
+def _recurrence_question(winner: str, strong: list[tuple[str, str, WindowRecurrence]]) -> Question:
+    evidence = "; ".join(_recurrence_evidence(name, w) for name, _sha, w in strong)
+    return Question(
+        id="q-unexplained-recurrence",
+        field="library.chemistry",
+        prompt=(
+            f"Unexplained recurrence: {evidence} (the bar is {UNEXPLAINED_RECURRENCE_BAR:.2f}). "
+            f"{winner} calls this read cDNA, and no validated read layout or whitelist explains "
+            "values that repeat at a fixed offset, so a human must review the library before it "
+            f"compiles as {winner}. The window is a candidate for review, not a coordinate for a "
+            "read layout or a STARsolo parameter. If the library is barcoded, add a KB entry with "
+            "`seqforge-kb-author`: a spec needs the barcode and UMI coordinates, the whitelist and "
+            f"the barcode-to-well map. If it is {winner}, confirm it with "
+            f"`--assert-chemistry {winner}`."
+        ),
+        options=[winner],
+        decidable_by=["user"],
+        rung=7,
+    )
+
+
+def _recurrence_settled_conflict(
+    top: Candidate, strong: list[tuple[str, str, WindowRecurrence]], confidence: float
+) -> Conflict:
+    """The recurrence a hypothesis naming the winner overruled, kept so the artifact says who did."""
+    name, sha, w = max(strong, key=lambda s: s[2].strength or 0.0)
+    return Conflict(
+        id=f"conflict-unexplained-recurrence-asserted-{top.technology}",
+        field="library.chemistry",
+        positions=[
+            ConflictPosition(
+                value=top.technology,
+                basis="asserted",
+                evidence=sorted(top.role_assignment.assignment.values()),
+                confidence=confidence,
+            ),
+            ConflictPosition(
+                value=f"unexplained recurrence in {name} at [{w.start},{w.start + w.k})",
+                basis="observed",
+                evidence=[sha],
+                confidence=min(w.strength or 0.0, 1.0),
+            ),
+        ],
+        kind="other",
+        decidable_by=["user"],
+        status="resolved",
+        resolution=Resolution(
+            chosen_value=top.technology,
+            basis="asserted",
+            rung=0,
+            decided_by="code",
+            note=(
+                "a window the winner declares cDNA repeats beyond chance and nothing in the KB "
+                "explains it; an assertion named the winner, so it stands on that assertion at "
+                "rung 0 and not on the bytes"
+            ),
+        ),
     )
 
 
@@ -453,6 +663,53 @@ def _barcodeless_subset_blocker(
         return None  # the fallback explained the whole deposit — the collapse conflict's case
     hyp_tech = _asserted_barcode_role_unfillable(evaluations, hypothesis_value, specs)
     return None if hyp_tech is None else _missing_technical_read(hyp_tech)
+
+
+def _short_leftover_blockers(
+    top: TechEvaluation, top_spec: Spec, observations: list[Observation]
+) -> list[Blocker]:
+    """A winner with no barcode role left an index-sized file over that is not a sample index.
+
+    GSE176150 is the shape: bulk wins on its single-end read set, seated on the cDNA mate, and the
+    20 bp read beside it holds a well barcode and a UMI. When read length alone decided, that file
+    was set aside as a sample index and the plate compiled as one sample at exit 0. Its reads do not
+    repeat, so :func:`is_sample_index` declines it, and a winner with no barcode role has nowhere to
+    seat it.
+
+    ``UNSUPPORTED_TECHNOLOGY`` and not a whitelist miss: nothing here proves a whitelist is absent,
+    only that this chemistry does not explain the read. A barcoded winner abstains, because its
+    roleless file reaches ``validate``'s refusal instead.
+    """
+    if _barcode_read_id(top_spec) is not None:
+        return []
+    by_sha = {o.file.sha256: o for o in observations}
+    blockers: list[Blocker] = []
+    for f in top.assignment.unassigned_files:
+        obs = by_sha.get(top.file_shas[f])
+        if obs is None or is_sample_index(obs) is not False:  # an index, or too long to be one
+            continue
+        ref = obs.file.basename
+        blockers.append(
+            Blocker(
+                id=f"blk-short-leftover-{obs.file.sha256[:8]}",
+                code=BlockerCode.UNSUPPORTED_TECHNOLOGY,
+                message=(
+                    f"{ref}: its reads are {obs.read_length.mode} bp, short enough for a sample "
+                    f"index, but they do not repeat the way a sample index's do. {top.tech} has no "
+                    "barcode role to seat this read, so nothing explains it: it may carry a well "
+                    "or cell barcode that no knowledge-base technology describes."
+                ),
+                remedy=(
+                    "If the library is barcoded, add a KB entry for it with `seqforge-kb-author`: "
+                    "a spec needs the barcode and UMI coordinates, the whitelist and the "
+                    "barcode-to-well map. If the read was trimmed or truncated on its way here, "
+                    "re-fetch it and re-probe."
+                ),
+                subject=BlockerSubject(kind="file", ref=ref),
+                evidence=[obs.file.sha256],
+            )
+        )
+    return blockers
 
 
 def _asserted_barcode_role_unfillable(

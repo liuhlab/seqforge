@@ -147,7 +147,8 @@ class FileInventoryItem(BaseModel):
 #: CB+UMI and cDNA reads, so an 8/10 bp index file is a leftover of an *already-decided* run — set
 #: aside under this role rather than left unassigned (which blocks) or forced into a layout (which
 #: would demand an index file of every clean sample). It is not a layout read and never becomes a
-#: unit; the length gate that assigns it lives in ``resolve/engine.py`` (:func:`index_tagged_roles`).
+#: unit; the gate that assigns it, index-sized reads that repeat, lives in ``resolve/escalate.py``
+#: (:func:`is_sample_index`) and is applied in ``resolve/engine.py`` (:func:`index_tagged_roles`).
 INDEX_ROLE = "index"
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+import dataclasses
 import gc
 import gzip
 import hashlib
@@ -1012,3 +1013,231 @@ def test_consensus_match_rate_has_no_answer_for_nothing() -> None:
 
     assert consensus_match_rate([], 1) is None
     assert consensus_match_rate(["", ""], 1) is None
+
+
+# ================================================================================================
+# recurrence_scan — fixed-position recurrence inside a window, the measurement under the bulk guard
+# ================================================================================================
+#: Synthetic heads at the default budget's depth, because every share the scan reports depends on
+#: depth. Reads are short so each case stays well inside the per-test limit.
+
+
+def _pool(rng: random.Random, size: int, width: int) -> list[str]:
+    """``size`` distinct random values of ``width`` bases, in a fixed order."""
+    values: set[str] = set()
+    while len(values) < size:
+        values.add("".join(rng.choices(BASES, k=width)))
+    return sorted(values)
+
+
+def _barcoded_head(
+    rng: random.Random, *, pool: int, width: int, at: int, length: int = 40
+) -> list[str]:
+    """Uniform random reads with one value of a ``pool``-sized barcode set cut in at ``at``.
+
+    The random bases after the barcode play its UMI: a UMI is random by construction.
+    """
+    barcodes = _pool(rng, pool, width)
+    reads = []
+    for _ in range(DEFAULT_MAX_READS):
+        read = rng.choices(BASES, k=length)
+        read[at : at + width] = rng.choice(barcodes)
+        reads.append("".join(read))
+    return reads
+
+
+def _numbers_only(value: object) -> bool:
+    """True when ``value`` holds only numbers, flags and absences, at any depth."""
+    if dataclasses.is_dataclass(value):
+        return all(_numbers_only(getattr(value, f.name)) for f in dataclasses.fields(value))
+    if isinstance(value, tuple):
+        return all(_numbers_only(v) for v in value)
+    return value is None or isinstance(value, (bool, int, float))
+
+
+@pytest.mark.parametrize(
+    ("pool", "width", "where"),
+    [
+        # Each pool at each offset once, with the widths spread over 6 to 12: the full grid of
+        # 63 rows cost seconds of the lane's budget and proved nothing these nine do not.
+        (96, 6, "start"),
+        (96, 10, "middle"),
+        (96, 12, "end"),
+        (384, 8, "start"),
+        (384, 12, "middle"),
+        (384, 6, "end"),
+        (1536, 12, "start"),
+        (1536, 6, "middle"),
+        (1536, 10, "end"),
+    ],
+)
+def test_the_strongest_window_lies_on_a_barcode_within_one_base_of_its_start(
+    pool: int, width: int, where: str
+) -> None:
+    """A plate barcode is found where it sits, whatever its pool, width or offset in the read.
+
+    The scan's coordinates are candidates a human reviews, so one base of slack is the contract: a
+    small pool blurs the edge, because a barcode plus one random base still takes few values. The
+    result carries numbers and coordinates only, so a report built from it never holds a read.
+    """
+    from seqforge.probe.signals import recurrence_scan
+
+    length = 40
+    at = {"start": 0, "middle": (length - width) // 2, "end": length - width}[where]
+    reads = _barcoded_head(random.Random(pool * 100 + width), pool=pool, width=width, at=at)
+
+    scan = recurrence_scan(reads, 0, length)
+
+    assert not scan.too_thin
+    assert scan.strongest is not None
+    assert abs(scan.strongest.start - at) <= 1, scan.strongest
+    assert _numbers_only(scan)
+
+
+@pytest.mark.parametrize(
+    ("layout", "constant"),
+    [
+        # a DRUG-seq-shaped read: well barcode, UMI, then the polyT that primed it
+        (["bc:384:10", "random:10", "T" * 30], (20, 50)),
+        # a split-pool-shaped read: two barcodes either side of a fixed linker, then a UMI
+        (["bc:96:8", W1_LINKER, "bc:96:8", "random:22"], (8, 30)),
+    ],
+    ids=["polyT", "linker"],
+)
+def test_constant_sequence_is_excluded_and_never_the_strongest_window(
+    layout: list[str], constant: tuple[int, int]
+) -> None:
+    """A linker or a polyT repeats in every read, and that is not a pool of values.
+
+    Constant sequence is excluded by its top-value share, so a window inside it is measured, never
+    ranked, and the scan never names it as unexplained structure.
+    """
+    from seqforge.probe.signals import RECURRENCE_CONSTANT_SHARE, recurrence_scan
+
+    rng = random.Random(29)
+    pools = {
+        p: _pool(rng, int(p.split(":")[1]), int(p.split(":")[2]))
+        for p in layout
+        if p.startswith("bc:")
+    }
+    reads = []
+    for _ in range(DEFAULT_MAX_READS):
+        parts: list[str] = []
+        for p in layout:
+            if p.startswith("bc:"):
+                parts.append(rng.choice(pools[p]))
+            elif p.startswith("random:"):
+                parts.append("".join(rng.choices(BASES, k=int(p.split(":")[1]))))
+            else:
+                parts.append(p)
+        reads.append("".join(parts))
+    lo, hi = constant
+
+    scan = recurrence_scan(reads, 0, len(reads[0]))
+
+    inside = [w for w in scan.windows if lo <= w.start and w.start + w.k <= hi]
+    assert inside
+    assert all(w.strength is None for w in inside)
+    assert all((w.top_share or 0.0) > RECURRENCE_CONSTANT_SHARE for w in inside)
+    assert scan.strongest is not None
+    assert scan.strongest not in inside
+
+
+@pytest.mark.parametrize(
+    ("highly_expressed", "copies"), [(0.0, 1), (0.3, 3)], ids=["bulk", "high-duplicate"]
+)
+def test_bulk_cdna_scores_below_half_a_barcode_at_the_same_depth(
+    highly_expressed: float, copies: int
+) -> None:
+    """cDNA repeats too, through duplicates and abundant transcripts, but not as a pool of values.
+
+    Two reads that start at the same base of one transcript share their neighbouring bases, so their
+    flank diversity is low. In the high-duplicate head a few transcripts supply 30% of the
+    molecules and PCR read every molecule three times, so nearly every read repeats. A plate
+    barcode at the same depth carries a different UMI beside every copy.
+    """
+    from seqforge.probe.signals import recurrence_scan
+
+    rng = random.Random(41)
+    length = 60
+    transcripts = ["".join(rng.choices(BASES, k=1000)) for _ in range(400)]
+    abundant = ["".join(rng.choices(BASES, k=400)) for _ in range(3)]
+    reads: list[str] = []
+    while len(reads) < DEFAULT_MAX_READS:
+        source = rng.choice(abundant if rng.random() < highly_expressed else transcripts)
+        at = rng.randrange(len(source) - length + 1)
+        reads.extend([source[at : at + length]] * copies)
+    rng.shuffle(reads)
+    reads = reads[:DEFAULT_MAX_READS]
+    barcoded = _barcoded_head(rng, pool=384, width=10, at=0, length=length)
+
+    bulk = recurrence_scan(reads, 0, length).strongest
+    plate = recurrence_scan(barcoded, 0, length).strongest
+
+    assert bulk is not None
+    assert plate is not None
+    assert bulk.strength is not None
+    assert plate.strength is not None
+    assert bulk.strength < 0.5 * plate.strength, (bulk, plate)
+
+
+def test_an_uncalled_base_leaves_the_window_and_errors_still_find_the_barcode() -> None:
+    """A read with N in a window is not tested there, and 1% substitutions do not hide a barcode.
+
+    The denominator is the reads whose window is all called bases, the onlist hit rate's policy, so
+    an uncalled cycle lowers ``n_tested`` where it falls and changes nothing elsewhere.
+    """
+    from seqforge.probe.signals import recurrence_scan
+
+    rng = random.Random(53)
+    reads = []
+    for read in _barcoded_head(rng, pool=384, width=10, at=0):
+        reads.append(
+            "".join(rng.choice(BASES.replace(b, "")) if rng.random() < 0.01 else b for b in read)
+        )
+    uncalled = 0
+    for i in range(0, len(reads), 10):
+        reads[i] = reads[i][:3] + "N" + reads[i][4:]
+        uncalled += 1
+
+    scan = recurrence_scan(reads, 0, 40)
+
+    at = {(w.start, w.k): w for w in scan.windows}
+    assert at[(0, 10)].n_tested == len(reads) - uncalled
+    assert at[(20, 10)].n_tested == len(reads)
+    assert scan.strongest is not None
+    # Inside the barcode, not necessarily all of it: ranked by strength, a narrower window can win,
+    # since every base a window holds is one more place for a substitution to make a value unique.
+    assert scan.strongest.start + scan.strongest.k <= 10 + 1, scan.strongest
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "few-reads",
+        # A run of 8-base reads (SRR23750319) crashed the scan: it cut widths wider than the reads.
+        "reads-shorter-than-a-window",
+    ],
+)
+def test_a_head_too_thin_to_judge_says_so_rather_than_showing_no_recurrence(shape: str) -> None:
+    """Too few tested reads is undecidable, never evidence of a barcodeless library.
+
+    The head here holds a plate barcode, so a scan that answered "nothing found" would be wrong, not
+    merely cautious. Every window is still measured and reported; none is ranked. Reads too short
+    for a window and its flank leave nothing to measure, which is as thin as a head gets.
+    """
+    from seqforge.probe.signals import RECURRENCE_MIN_TESTED, recurrence_scan
+
+    rng = random.Random(61)
+    if shape == "few-reads":
+        reads = _barcoded_head(rng, pool=96, width=10, at=0)[: RECURRENCE_MIN_TESTED - 1]
+    else:
+        reads = _barcoded_head(rng, pool=96, width=8, at=0, length=8)
+
+    scan = recurrence_scan(reads, 0, 40)
+
+    assert scan.too_thin
+    assert scan.strongest is None
+    assert scan.bounded is None
+    assert bool(scan.windows) == (shape == "few-reads")
+    assert all(w.strength is None for w in scan.windows)
