@@ -35,6 +35,31 @@ first, cheap checks. seqforge then settles each case on firmer evidence:
 
 So seqforge never quietly treats a single-cell library as bulk.
 
+## A barcode in a read it calls cDNA
+
+Bulk wins whenever no kit in the knowledge base explains a library better. So a plate-barcoded
+library the knowledge base lacks, such as DRUG-seq, can win as bulk. After bulk wins, seqforge
+checks each read it calls cDNA for values that repeat at a fixed position, each beside different
+bases, the way a well barcode does. Real cDNA starts are biased, so chance is measured on the same
+reads with each position shuffled across reads. If a window repeats far beyond chance, at a strength
+of 0.8 or more on the first 2,000 reads, seqforge stops at exit 4 and asks you to review the
+library.
+
+- If the library is bulk, confirm it with `--assert-chemistry bulk-rnaseq`. The manifest then
+  records that a person decided, not the bytes.
+- If the library is barcoded, add an entry for it with `seqforge-kb-author`. The window seqforge
+  reports is a place to look, not a barcode position to copy into a spec.
+
+This check prompts a review. It does not find every library the knowledge base lacks. These pass
+it:
+
+- **A large barcode pool.** At 2,000 reads, a pool of more than a few thousand values barely
+  repeats.
+- **A barcode at a floating position.** The check reads fixed positions only.
+- **A barcode read that was never deposited.** seqforge can't read what is not in the files. If
+  the archive record or the paper names a single-cell chemistry, seqforge refuses for the missing
+  read instead.
+
 ## Coverage note
 
 This entry is for poly(A)-selected libraries. seqforge does not model a strand protocol for bulk

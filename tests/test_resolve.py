@@ -15,6 +15,7 @@ import dataclasses
 import json
 import os
 import random
+import re
 from collections import Counter
 from math import inf
 from pathlib import Path
@@ -4244,6 +4245,158 @@ def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
     roles = index_tagged_roles(winner, out.observations)
     index_sha = next(o.file.sha256 for o in out.observations if o.file.basename == index.name)
     assert roles[index_sha] == INDEX_ROLE
+
+
+# ------------------------------------------------------------ unexplained recurrence in cDNA
+
+
+def _plate_run(tmp_path: Path, n: int) -> tuple[Path, Path]:
+    """A DRUG-seq run sequenced 2x150, which no KB spec describes, so bulk wins on geometry.
+
+    R1 is a 10 bp well barcode from 96 values, a 10 bp UMI, polyT and then cDNA; R2 is cDNA. Random
+    bases stand in for cDNA.
+    """
+    rng = random.Random(7)
+
+    def bases(k: int) -> str:
+        return "".join(rng.choice("ACGT") for _ in range(k))
+
+    wells = [bases(10) for _ in range(96)]
+    barcode, cdna = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
+    _write_fastq_gz(
+        barcode, [rng.choice(wells) + bases(10) + "T" * 30 + bases(100) for _ in range(n)]
+    )
+    _write_fastq_gz(cdna, [bases(150) for _ in range(n)])
+    return barcode, cdna
+
+
+def test_unexplained_recurrence_in_a_cdna_window_asks_a_human_naming_the_file_and_window(
+    tmp_path: Path,
+) -> None:
+    """A plate barcode inside a read bulk calls cDNA stops the compile at exit 4.
+
+    Bulk explains every byte of this run by geometry, so it wins with nothing blocking, and the plate
+    would compile as one sample. Its R1 repeats 96 values at a fixed offset, each beside a different
+    UMI, which no cDNA does. The Question names the file and a window inside the barcode, which a
+    human reviews; its numbers carry no read and no k-mer, so the question is safe to share.
+    """
+    barcode, cdna = _plate_run(tmp_path, 600)
+
+    out = resolve_dataset(
+        [barcode, cdna], registry=registry_for(kb.load_spec(TECH)), use_cache=False
+    )
+
+    assert out.exit_code() == 4
+    assert not out.result.blockers
+    [question] = out.result.questions
+    assert question.field == "library.chemistry"
+    assert question.options == ["bulk-rnaseq"]
+    named = re.search(rf"{re.escape(barcode.name)} at \[(\d+),(\d+)\)", question.prompt)
+    assert named is not None, question.prompt
+    assert int(named[2]) <= 10 + 1, "the window lies on the barcode, within one base"
+    assert cdna.name not in question.prompt
+    assert re.search(r"[ACGTN]{6,}", question.prompt) is None, "no read or k-mer in the evidence"
+    assert "seqforge-kb-author" in question.prompt
+    assert "--assert-chemistry bulk-rnaseq" in question.prompt
+
+
+def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_asserted(
+    tmp_path: Path,
+) -> None:
+    """A human who confirms bulk compiles it, and the manifest says a human decided, not the bytes.
+
+    The guard is a review trigger and will sometimes fire on a real bulk library, so confirming
+    with `--assert-chemistry bulk-rnaseq` has to be a way forward. The bytes still score bulk; only
+    the rung and the basis move, to rung 0 and ``asserted``, beside a resolved Conflict that keeps
+    the recurrence the assertion overruled.
+    """
+    barcode, cdna = _plate_run(tmp_path, 600)
+    spec = kb.load_spec("bulk-rnaseq")
+    reg = registry_for(kb.load_spec(TECH))
+
+    out = resolve_dataset(
+        [barcode, cdna],
+        registry=reg,
+        hypothesis=Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+        use_cache=False,
+    )
+
+    assert out.exit_code() == 0
+    assert not out.result.questions
+    winner = out.result.candidates[0]
+    assert winner.technology == "bulk-rnaseq"
+    assert winner.rung_resolved["chemistry"] == 0
+    [kept] = [c for c in out.result.conflicts if c.status == "resolved"]
+    assert kept.resolution is not None
+    assert kept.resolution.basis == "asserted"
+    manifest = fill_manifest(
+        result=out.result,
+        spec=spec,
+        observations=out.observations,
+        registry=reg,
+        experiment=ExperimentInputs(
+            organism=_taxid(9606),
+            accessions=[],
+            samples=[SampleGroup(sample_id="s1", file_uris=[barcode.name, cdna.name])],
+        ),
+        seqforge_version=__version__,
+    )
+    assert manifest.library.chemistry.value == ["bulk-rnaseq"]
+    assert manifest.library.chemistry.basis == "asserted"
+    assert manifest.library.chemistry.rung == 0
+
+
+def test_a_head_too_thin_to_judge_recurrence_is_noted_and_decides_as_before(
+    tmp_path: Path,
+) -> None:
+    """Missing evidence is not proof of a barcodeless library, and not a reason to refuse either.
+
+    The same plate with fewer reads than a window needs: the scan cannot judge, so the guard asks
+    nothing and bulk decides on the bytes as it did before the guard, at its byte rung. The winner's
+    evidence says which file was too thin, so nobody reads the silence as a clean bill.
+    """
+    barcode, cdna = _plate_run(tmp_path, 400)
+
+    out = resolve_dataset(
+        [barcode, cdna], registry=registry_for(kb.load_spec(TECH)), use_cache=False
+    )
+
+    assert out.exit_code() == 0
+    assert not out.result.questions
+    winner = out.result.candidates[0]
+    assert winner.technology == "bulk-rnaseq"
+    assert winner.rung_resolved["chemistry"] == 2
+    assert any(barcode.name in note and "too thin" in note for note in winner.evidence)
+
+
+def test_a_barcoded_winner_is_not_scanned_even_when_its_cdna_read_recurs(
+    reads_plain: tuple[kb.Spec, OnlistRegistry, list[Path]],
+    plain_winner: m.Candidate,
+    tmp_path: Path,
+) -> None:
+    """A chemistry the KB explains pays nothing: its verdict does not move.
+
+    The 10x run's cDNA read carries 96 values at its start here, which would ask a human under a
+    winner with no barcode role. Under 10x, whose whitelist hit, nothing is scanned: the winner, its
+    rung and its read set are the ones the plain run gets, with no question and nothing noted.
+    """
+    spec, reg, plain = reads_plain
+    rng = random.Random(11)
+    wells = ["".join(rng.choice("ACGT") for _ in range(10)) for _ in range(96)]
+    cdna = tmp_path / "SRXidx_2.fastq.gz"
+    plain_cdna = kb.generate_reads(spec, n=600, seed=0)["R2"]
+    _write_fastq_gz(cdna, [rng.choice(wells) + read[10:] for read in plain_cdna])
+
+    out = resolve_dataset([plain[0], cdna], registry=reg, use_cache=False)
+
+    assert out.exit_code() == 0
+    assert not out.result.questions
+    assert not out.result.conflicts
+    winner = out.result.candidates[0]
+    assert winner.technology == plain_winner.technology
+    assert winner.read_set == plain_winner.read_set
+    assert winner.rung_resolved == plain_winner.rung_resolved
+    assert winner.evidence == []
 
 
 # ------------------------------------------------------------ multi-lane / multi-flowcell absorption
