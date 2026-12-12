@@ -393,9 +393,11 @@ because a wider window with a lower strength overtakes a narrow one.
   or only the cDNA read. Their score is a cDNA score: PRJNA1368764, PRJNA577156, PRJNA818188,
   PRJNA762488 and PRJNA821828 among them.
 - **A barcode read that is the cDNA read's mate.** Where the barcode sits in a short first read,
-  the shipped rule finds it (0.69 to 0.95). On a 2×150 layout the barcode read also carries cDNA,
-  and the score depends on the floor: PRJNA1518169 scores 0.71 shipped and 0.16 with the shuffled
-  floor.
+  the shipped rule finds it (0.69 to 0.95). No public run here has a barcode pool in a 2×150
+  read, so that layout is not measured. PRJNA1518169 was first listed as one. A recheck of its
+  heads on 2026-12-12 found otherwise: its second read opens with the constant `CCTAAA` in 94% of
+  reads, so its file holds one sample and no pool. Its 0.71 and 0.16 come from windows in the first
+  read, where cDNA starts are biased.
 - **Constant sequence.** Every amplicon and most small-RNA files have no window under the 5%
   top-share bar, so the scan reports no strength for them at all.
 - **Bulk runs that score like positives.** Five bulk runs keep 0.4 or more under the shuffled floor.
