@@ -643,8 +643,10 @@ def _window_recurrence(
     top = n_top / n
     diversity = n_pairs / n_recurrent if n_recurrent else None
     strength = None
-    if n >= RECURRENCE_MIN_TESTED and top <= RECURRENCE_CONSTANT_SHARE:
-        uniform = 1.0 - (1.0 - 4.0**-k) ** (n - 1)
+    uniform = 1.0 - (1.0 - 4.0**-k) ** (n - 1)
+    # A head deep enough that uniform bases repeat every value of the window leaves nothing beyond
+    # chance to measure: the floor rounds to one, and the window gets no strength.
+    if n >= RECURRENCE_MIN_TESTED and top <= RECURRENCE_CONSTANT_SHARE and uniform < 1.0:
         # Divided by what the uniform floor leaves, not the shuffled one: over a window that is
         # mostly constant spacer the shuffled floor nears one, and dividing by its rest blows up.
         beyond = max(0.0, recurrent - max(uniform, shuffled_share or 0.0)) / (1.0 - uniform)
