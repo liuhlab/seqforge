@@ -1210,6 +1210,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-barcode-in-a-read-it-calls-cdna" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A barcode in a read it calls cDNA
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#coverage-note" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1312,6 +1323,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-barcode-in-a-read-it-calls-cdna" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A barcode in a read it calls cDNA
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#coverage-note" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1404,6 +1426,31 @@ first, cheap checks. seqforge then settles each case on firmer evidence:</p>
 </tbody>
 </table>
 <p>So seqforge never quietly treats a single-cell library as bulk.</p>
+<h2 id="a-barcode-in-a-read-it-calls-cdna">A barcode in a read it calls cDNA<a class="headerlink" href="#a-barcode-in-a-read-it-calls-cdna" title="Permanent link">&para;</a></h2>
+<p>Bulk wins whenever no kit in the knowledge base explains a library better. So a plate-barcoded
+library the knowledge base lacks, such as DRUG-seq, can win as bulk. After bulk wins, seqforge
+checks each read it calls cDNA for values that repeat at a fixed position, each beside different
+bases, the way a well barcode does. Real cDNA starts are biased, so chance is measured on the same
+reads with each position shuffled across reads. If a window repeats far beyond chance, at a strength
+of 0.8 or more on the first 2,000 reads, seqforge stops at exit 4 and asks you to review the
+library.</p>
+<ul>
+<li>If the library is bulk, confirm it with <code>--assert-chemistry bulk-rnaseq</code>. The manifest then
+  records that a person decided, not the bytes. A paper or record that says "bulk RNA-seq" does
+  not answer the question, because plate-barcoded papers often say it too.</li>
+<li>If the library is barcoded, add an entry for it with <code>seqforge-kb-author</code>. The window seqforge
+  reports is a place to look, not a barcode position to copy into a spec.</li>
+</ul>
+<p>This check prompts a review. It does not find every library the knowledge base lacks. These pass
+it:</p>
+<ul>
+<li><strong>A large barcode pool.</strong> At 2,000 reads, a pool of more than a few thousand values barely
+  repeats.</li>
+<li><strong>A barcode at a floating position.</strong> The check reads fixed positions only.</li>
+<li><strong>A barcode read that was never deposited.</strong> seqforge can't read what is not in the files. If
+  the archive record or the paper names a single-cell chemistry, seqforge refuses for the missing
+  read instead.</li>
+</ul>
 <h2 id="coverage-note">Coverage note<a class="headerlink" href="#coverage-note" title="Permanent link">&para;</a></h2>
 <p>This entry is for poly(A)-selected libraries. seqforge does not model a strand protocol for bulk
 data yet.</p>
