@@ -187,7 +187,12 @@ def _fill_one_assay(
     except FillError as exc:
         return _StageOut(str(exc), 3, err=True)
 
-    report = validate_manifest(manifest, conflicts=conflicts, warnings=warnings)
+    report = validate_manifest(
+        manifest,
+        conflicts=conflicts,
+        warnings=warnings,
+        read_lengths={o.file.sha256: o.read_length.mode for o in observations},
+    )
     state.mkdir(parents=True, exist_ok=True)
     payload = yaml.safe_dump(manifest.model_dump(mode="json"), sort_keys=True)
     # manifest.yaml exists only if it validated clean; otherwise it stays a draft (see _write_manifest).

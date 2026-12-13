@@ -569,23 +569,25 @@ def test_a_freshly_fetched_record_set_carries_the_version_that_wrote_it(
 
 
 def test_a_record_set_written_before_submitted_files_loads_and_reads_as_unstamped() -> None:
-    """Every committed benchmark transcript predates the writer stamp, and still reads as unstamped.
+    """The benchmark transcripts written before the writer stamp still read as unstamped.
 
     They were migrated to `submitted_files` in the same change that introduced it — the legacy key is
     deliberately not accepted on input — so what they prove is the *stamp* half and not the rename:
     the absence of `io_version` survives a round trip, which is what a resolver refusing a stale cache
     has to be able to see. Their names arriving is the migration's own guarantee, held one test up.
+    A transcript fetched after the stamp landed carries it, and is not this test's fixture.
     """
     benchmark = Path(__file__).resolve().parents[1] / "evals" / "benchmark"
     committed = sorted(benchmark.glob("*/records.json"))
-    assert committed, "the committed transcripts are the fixture here"
+    unstamped = [
+        record_set
+        for record_set in (ArchiveRecordSet.model_validate_json(p.read_text()) for p in committed)
+        if record_set.io_version is None
+    ]
+    assert unstamped, "the committed transcripts that predate the stamp are the fixture here"
 
-    declared: list[str] = []
-    for path in committed:
-        record_set = ArchiveRecordSet.model_validate_json(path.read_text())
-        assert record_set.io_version is None, f"{path.parent.name} predates the stamp"
-        declared.extend(name for run in record_set.at("run") for name in run.filenames)
-    assert declared, "no committed transcript declares a filename, so nothing was proven"
+    declared = [name for rs in unstamped for run in rs.at("run") for name in run.filenames]
+    assert declared, "no unstamped transcript declares a filename, so nothing was proven"
 
 
 def test_efetch_adds_the_ncbi_api_key_only_when_the_environment_sets_one(

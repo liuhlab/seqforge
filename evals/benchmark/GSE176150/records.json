@@ -1,0 +1,143 @@
+{
+  "source": "ncbi-sra",
+  "query": "SRR14730301",
+  "records": [
+    {
+      "level": "project",
+      "accession": "PRJNA735181",
+      "parent": null,
+      "attributes": [
+        {
+          "name": "center_name",
+          "value": "GEO"
+        },
+        {
+          "name": "geo_series",
+          "value": "GSE176150"
+        },
+        {
+          "name": "data_type",
+          "value": "Transcriptome or Gene expression"
+        },
+        {
+          "name": "submission_date",
+          "value": "2021-06-04"
+        }
+      ],
+      "free_text": [
+        {
+          "label": "study_title",
+          "text": "DRUGseq U2OS cells treated with small molecules"
+        },
+        {
+          "label": "study_abstract",
+          "text": "We report the transcriptional changes associated with treatment of U2OS osteosarcoma cell line with DMSO, ND-09-QY33, CA-90-VK59, JC-68-AL90, MB-03-IE36, JC-43-ZO95, PA-33-CK45, KA-73-NB69, QC-05-UB63, SE-15-AV21, NV-67-DX31, DB-85-YA47, NA-37-JQ34, VA-76-OV33, & LD-22-SA99 Overall design: U2OS cells were treated with 3.18nM, 10.04nM, 31.74nM, 100.29nM, 316.91nM, 1001.44nM, 3164.56nM, and 10000nM of DMSO, ND-09-QY33, CA-90-VK59, JC-68-AL90, MB-03-IE36, JC-43-ZO95, PA-33-CK45, KA-73-NB69, QC-05-UB63, SE-15-AV21, NV-67-DX31, DB-85-YA47, NA-37-JQ34, VA-76-OV33, & LD-22-SA99 for 24 hrs and subjected to DRUGseq Please note that a github repository has been created to assist in all downstream analysis: https://github.com/Novartis/DRUG-seq"
+        }
+      ],
+      "submitted_files": []
+    },
+    {
+      "level": "sample",
+      "accession": "SAMN19570146",
+      "parent": "PRJNA735181",
+      "attributes": [
+        {
+          "name": "taxonomy_id",
+          "value": "9606"
+        },
+        {
+          "name": "cell line",
+          "value": "U2OS"
+        },
+        {
+          "name": "cell type",
+          "value": "osteosarcoma cell line"
+        },
+        {
+          "name": "source_name",
+          "value": "U2OS"
+        },
+        {
+          "name": "treatment",
+          "value": "DMSO, ND-09-QY33, CA-90-VK59, JC-68-AL90, MB-03-IE36, JC-43-ZO95, PA-33-CK45, KA-73-NB69, QC-05-UB63, SE-15-AV21, NV-67-DX31, DB-85-YA47, NA-37-JQ34, VA-76-OV33, & LD-22-SA99 for 24 hrs"
+        }
+      ],
+      "free_text": [
+        {
+          "label": "sample_title",
+          "text": "VH02001612_S9"
+        },
+        {
+          "label": "sample_alias",
+          "text": "GSM5357044"
+        }
+      ],
+      "submitted_files": []
+    },
+    {
+      "level": "experiment",
+      "accession": "SRX11067310",
+      "parent": "SAMN19570146",
+      "attributes": [
+        {
+          "name": "library_strategy",
+          "value": "RNA-Seq"
+        },
+        {
+          "name": "library_source",
+          "value": "TRANSCRIPTOMIC"
+        },
+        {
+          "name": "library_selection",
+          "value": "cDNA"
+        },
+        {
+          "name": "instrument_model",
+          "value": "Illumina HiSeq 4000"
+        }
+      ],
+      "free_text": [
+        {
+          "label": "experiment_title",
+          "text": "GSM5357044: VH02001612_S9; Homo sapiens; RNA-Seq"
+        },
+        {
+          "label": "experiment_alias",
+          "text": "GSM5357044"
+        },
+        {
+          "label": "library_construction_protocol",
+          "text": "direct cell lysis was performed using custom-made 1x DRUGseq lysis buffer (containing 1M Tris-HCl, 2M KCl, 20% of 20% Ficoll PM-400, Triton-100, RNase Inhibitor) DRUGseq library construction protocol using reagents from Illumina Tagment DNA TDE1 Enzyme and Buffer Kit and Illumina Nextera XT DNA Library Preparation Kit"
+        }
+      ],
+      "submitted_files": []
+    },
+    {
+      "level": "run",
+      "accession": "SRR14730301",
+      "parent": "SRX11067310",
+      "attributes": [],
+      "free_text": [
+        {
+          "label": "run_alias",
+          "text": "GSM5357044_r1"
+        }
+      ],
+      "submitted_files": [
+        {
+          "filename": "VH02001612_S9_R1_001.fastq.gz",
+          "md5": "de84fd0e96d44f8a4462c5d6d2eb5642",
+          "size_bytes": 9080976015,
+          "uri": "s3://sra-pub-src-17/SRR14730301/VH02001612_S9_R1_001.fastq.gz.1"
+        },
+        {
+          "filename": "VH02001612_S9_R2_001.fastq.gz",
+          "md5": "b298b370235763cb33cb70fba0fb6e5b",
+          "size_bytes": 21965808547,
+          "uri": "s3://sra-pub-src-17/SRR14730301/VH02001612_S9_R2_001.fastq.gz.1"
+        }
+      ]
+    }
+  ],
+  "io_version": "2026.12.0"
+}

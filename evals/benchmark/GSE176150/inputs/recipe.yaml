@@ -1,0 +1,14 @@
+# Real benchmark dataset, run from its byte-light fingerprint package on the public HF repo.
+# Pulled anonymously (pooch-cached, no token) only by the opt-in benchmark job; unreachable => skip.
+#
+# SRR14730301 (GSM5357044, SRX11067310) is the lowest run accession of GSE176150's nine, all DRUG-seq
+# plates of U2OS cells sequenced on a HiSeq 4000. ENA mirrors each run as two files: `_1` is 20 bp,
+# a 10 bp well barcode followed by a 10 bp UMI, and `_2` is 52 bp of cDNA. The package is built from
+# the first 20,000 records of each ENA file, range-read and never downloaded whole:
+#   seqforge preflight SRR14730301_1.fastq.gz SRR14730301_2.fastq.gz -n 20000 --name GSE176150 -C <dir>
+# Built from local heads, so the package pins the 20,000-read head's identity, not the whole
+# deposit's. A refusal writes no manifest, so that is enough here; if this case ever expects
+# `decide`, rebuild it with `--accession SRR14730301` before its manifest hash means anything.
+generate:
+  kind: fingerprint
+  hf: packages/GSE176150.fingerprint.tar.gz

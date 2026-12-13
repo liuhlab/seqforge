@@ -1,0 +1,16 @@
+# GSE176150's deposit, without the network: a DRUG-seq run (cells in 384-well plates) dumped as two
+# files. `SIM_1` is the 20 bp barcode read, a 10 bp well barcode drawn from 384 values and then a
+# 10 bp UMI. `SIM_2` is 52 bp of cDNA, which random bases stand in for. No KB spec describes
+# DRUG-seq, and that is the point of the case, so `kind: spec` cannot write it.
+#
+# 2,000 reads per file is the probe's default budget, the depth GSE176150's own heads were read at.
+generate:
+  kind: layout
+  n: 2000
+  seed: 0
+  files:
+    SIM_1:
+      - {length: 10, pool: 384}
+      - {length: 10}
+    SIM_2:
+      - {length: 52}

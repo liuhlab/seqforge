@@ -13,6 +13,8 @@ the rule most expensive to get wrong, so it is enforced twice.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from ..models.blocker import (
     MISSING_TECHNICAL_READ_REMEDY,
     Blocker,
@@ -25,6 +27,7 @@ from ..models.dataset import INDEX_ROLE, DatasetManifest, FileInventoryItem
 from ..models.processing import ProcessingManifest
 from ..models.resolve import ValidationReport
 from ..resolve.engine import LANE_LEN_TOL, read_designation
+from ..resolve.escalate import INDEX_MAX_LEN
 
 # Confidence below which a decided chemistry is flagged (non-blocking) as a close call. Rung-aware: a
 # rung-3 winner had an onlist positively participate (the barcode read matched a whitelist), so it is
@@ -46,6 +49,24 @@ _UNASSIGNED_REMEDY = (
     "`seqforge manifest fill` on the whole set (it groups by run and assigns roles per run), or drop "
     "the file if it does not belong to this dataset."
 )
+
+#: The remedy for a roleless file short enough to be a sample index: the resolver declined to set it
+#: aside as one, because its reads do not repeat. It does not offer dropping the file, which may be
+#: the one read that carries the library's barcodes.
+_SHORT_UNASSIGNED_REMEDY = (
+    f"Its reads are at most {INDEX_MAX_LEN} bp, short enough for a sample index, but it was not set "
+    "aside as one: that needs reads that repeat the way a sample index's do. A short read that does "
+    "not repeat may carry a barcode no knowledge-base technology describes: add one with "
+    "`seqforge-kb-author`, or re-fetch the read if it was trimmed, then re-probe."
+)
+
+
+def _unassigned_remedy(f: FileInventoryItem, read_lengths: Mapping[str, int] | None) -> str:
+    """Which remedy a roleless file gets, by its read length. Unmeasured, it gets both."""
+    length = None if read_lengths is None else read_lengths.get(f.sha256)
+    if length is None:
+        return f"{_UNASSIGNED_REMEDY} If instead its reads are short: {_SHORT_UNASSIGNED_REMEDY}"
+    return _SHORT_UNASSIGNED_REMEDY if length <= INDEX_MAX_LEN else _UNASSIGNED_REMEDY
 
 
 def _lane_surplus_remedy(
@@ -92,11 +113,14 @@ def validate_manifest(
     *,
     conflicts: list[Conflict] | None = None,
     warnings: list[ValidationWarning] | None = None,
+    read_lengths: Mapping[str, int] | None = None,
 ) -> ValidationReport:
     """Validate a manifest's cross-section integrity. Any Blocker => not compilable.
 
     ``warnings`` seeds the report's advisory notes — the metadata resolver's notes on the join of
     files to samples arrive here — and never touch ``ok``.
+    ``read_lengths`` maps a file's sha256 to its modal read length, from the probes a caller holds.
+    The manifest carries none, and only a roleless file's remedy reads it.
     Only an ``open`` conflict or a Blocker makes a manifest non-compilable.
     """
     blockers: list[Blocker] = []
@@ -205,9 +229,10 @@ def validate_manifest(
     # only ever needed ONE file per role. Both directions are needed and only one existed.
     #
     # `read_id is None` still means *dropped*, and still blocks: a legitimately-ignored technical
-    # index read is tagged INDEX_ROLE (not None) by the resolver's length gate, so it never reaches
-    # here. The gate is why that stays honest — it only sets a leftover aside when the bytes say it is
-    # index-sized (<= 20 bp); a cDNA-length leftover keeps read_id=None and blocks loudly below.
+    # index read is tagged INDEX_ROLE (not None) by the resolver's sample-index gate, so it never
+    # reaches here. The gate is why that stays honest — it only sets a leftover aside when the bytes
+    # say it is index-sized (<= 20 bp) AND its reads repeat; a cDNA-length leftover, or a short one
+    # whose reads do not repeat, keeps read_id=None and blocks loudly below.
     #
     # The refusal is one; the way out of it is two, because ADR-0027 made a run lane-blind and so
     # created a roleless file that is nobody's mistake — see `_lane_surplus_remedy`. Which one a file
@@ -216,9 +241,9 @@ def validate_manifest(
     # INDEX_ROLE is excluded, and that is the branch's whole honesty. `index_tagged_roles` builds its
     # representatives from `role_assignment.assignment` alone, so an index-tagged file is not one a
     # surplus lane was ever compared against; and a roleless file designated `I1` is by construction
-    # LONGER than the length gate (<= 20 bp) that would have tagged it — a cDNA-length stray, which is
-    # exactly the shape the old text was written for. Admitting index files here would hand the lane
-    # remedy to that stray, and tell it its reads are depth STARsolo never reads.
+    # one the sample-index gate declined — a cDNA-length stray, or a short read whose reads do not
+    # repeat. Admitting index files here would hand the lane remedy to that file, and tell it its
+    # reads are depth STARsolo never reads.
     representatives: dict[str, FileInventoryItem] = {}
     for f in manifest.library.files:
         if f.read_id is None or f.read_id == INDEX_ROLE:
@@ -242,7 +267,7 @@ def validate_manifest(
                     remedy=(
                         _lane_surplus_remedy(f, sibling, designation)
                         if designation is not None and sibling is not None
-                        else _UNASSIGNED_REMEDY
+                        else _unassigned_remedy(f, read_lengths)
                     ),
                     subject=BlockerSubject(kind="file", ref=f.basename),
                 )

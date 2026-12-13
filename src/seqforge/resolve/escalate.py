@@ -74,6 +74,50 @@ _THETA = 0.02  # tie threshold: candidates within θ of the top are a "tie set"
 #: yield, while refusing costs the dataset.
 _MODE_SHARE_MIN = 0.5
 
+#: A read at or below this many bases is a technical sample index (10x I1/I2 are 8-10 bp), well under
+#: any CB+UMI read (>= 26 bp). The gate is a SAFETY, not decoration: a longer leftover — a stray
+#: cDNA-length file — stays unassigned so ``validate`` still blocks it loudly.
+INDEX_MAX_LEN = 20
+
+#: The majority bar on a sample index's distinct ratio. A sample index is one oligo, or a handful,
+#: per sample, so most of its reads repeat a value another read carries. Measured on the first 2,000
+#: reads: GSE229022's real 10x I1 and I2 sit at 0.0025 and 0.0040, and GSE176150's 20 bp well
+#: barcode followed by a UMI sits at 0.98. The ratio falls with depth for an index and stays near 1
+#: for a read carrying a UMI, so a shallow head errs towards refusing rather than setting aside.
+_INDEX_DISTINCT_RATIO_MAX = 0.5
+
+#: The share of the head's reads a ``random`` segment must rest on before its distinct ratio can
+#: veto a sample index. A segment only a trace of longer reads reaches speaks for those reads, not
+#: for the file: two 10 bp reads beside 598 of one 8 bp oligo are two distinct values, a ratio of 1.
+#: It abstains only while another span speaks for the file; a short read trimmed until few reads
+#: reach the end of its one random segment is still heard, so it is not waved through as an index.
+_INDEX_VETO_MIN_SHARE = 0.05
+
+
+def is_sample_index(obs: Observation) -> bool | None:
+    """Is this leftover a technical sample index: index-sized, with reads that repeat?
+
+    ``None`` when the file is longer than :data:`INDEX_MAX_LEN`, so the question does not arise;
+    ``False`` when it is index-sized and its reads do not repeat. Every ``random`` segment must sit
+    under :data:`_INDEX_DISTINCT_RATIO_MAX`; a ``constant`` one passes by construction. A random
+    segment with no measured ratio has not shown that it repeats, and one resting on fewer than
+    :data:`_INDEX_VETO_MIN_SHARE` of the head's reads cannot veto while another segment speaks.
+
+    **One predicate, two readers.** ``engine.index_tagged_roles`` sets a leftover aside only when
+    this is ``True``, and :func:`_short_leftover_blockers` refuses a winner with no barcode role when
+    it is ``False``, so among index-sized files the one the tagging declines is exactly the one the
+    refusal names.
+    """
+    if obs.read_length.mode > INDEX_MAX_LEN:
+        return None
+    windows = {(w.start, w.end): w for w in obs.distinct_value_windows}
+    floor = _INDEX_VETO_MIN_SHARE * obs.probe.n_reads_sampled
+    voters = [windows.get((s.start, s.end)) for s in obs.segments if s.kind == "random"]
+    heard = [w for w in voters if w is None or w.n_sampled >= floor]
+    if heard or len(voters) < len(obs.segments):  # a trace abstains only beside another speaker
+        voters = heard
+    return all(w is not None and w.distinct_ratio < _INDEX_DISTINCT_RATIO_MAX for w in voters)
+
 
 @dataclass(frozen=True)
 class Escalation:
@@ -208,6 +252,11 @@ def escalate(
     if never_deposited is not None:
         return Escalation(
             candidates=[], blockers=[never_deposited], conflicts=conflicts, rung_reached=rung
+        )
+    unexplained = _short_leftover_blockers(top, top_spec, observations)
+    if unexplained:
+        return Escalation(
+            candidates=[], blockers=unexplained, conflicts=conflicts, rung_reached=rung
         )
     equiv_members = sorted(set(top.equivalence_members) | {e.tech for e in equivalent_ties})
 
@@ -453,6 +502,53 @@ def _barcodeless_subset_blocker(
         return None  # the fallback explained the whole deposit — the collapse conflict's case
     hyp_tech = _asserted_barcode_role_unfillable(evaluations, hypothesis_value, specs)
     return None if hyp_tech is None else _missing_technical_read(hyp_tech)
+
+
+def _short_leftover_blockers(
+    top: TechEvaluation, top_spec: Spec, observations: list[Observation]
+) -> list[Blocker]:
+    """A winner with no barcode role left an index-sized file over that is not a sample index.
+
+    GSE176150 is the shape: bulk wins on its single-end read set, seated on the cDNA mate, and the
+    20 bp read beside it holds a well barcode and a UMI. When read length alone decided, that file
+    was set aside as a sample index and the plate compiled as one sample at exit 0. Its reads do not
+    repeat, so :func:`is_sample_index` declines it, and a winner with no barcode role has nowhere to
+    seat it.
+
+    ``UNSUPPORTED_TECHNOLOGY`` and not a whitelist miss: nothing here proves a whitelist is absent,
+    only that this chemistry does not explain the read. A barcoded winner abstains, because its
+    roleless file reaches ``validate``'s refusal instead.
+    """
+    if _barcode_read_id(top_spec) is not None:
+        return []
+    by_sha = {o.file.sha256: o for o in observations}
+    blockers: list[Blocker] = []
+    for f in top.assignment.unassigned_files:
+        obs = by_sha.get(top.file_shas[f])
+        if obs is None or is_sample_index(obs) is not False:  # an index, or too long to be one
+            continue
+        ref = obs.file.basename
+        blockers.append(
+            Blocker(
+                id=f"blk-short-leftover-{obs.file.sha256[:8]}",
+                code=BlockerCode.UNSUPPORTED_TECHNOLOGY,
+                message=(
+                    f"{ref}: its reads are {obs.read_length.mode} bp, short enough for a sample "
+                    f"index, but they do not repeat the way a sample index's do. {top.tech} has no "
+                    "barcode role to seat this read, so nothing explains it: it may carry a well "
+                    "or cell barcode that no knowledge-base technology describes."
+                ),
+                remedy=(
+                    "If the library is barcoded, add a KB entry for it with `seqforge-kb-author`: "
+                    "a spec needs the barcode and UMI coordinates, the whitelist and the "
+                    "barcode-to-well map. If the read was trimmed or truncated on its way here, "
+                    "re-fetch it and re-probe."
+                ),
+                subject=BlockerSubject(kind="file", ref=ref),
+                evidence=[obs.file.sha256],
+            )
+        )
+    return blockers
 
 
 def _asserted_barcode_role_unfillable(

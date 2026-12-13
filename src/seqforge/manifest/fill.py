@@ -564,7 +564,7 @@ def _build_files(
     if uris is None:
         uris = dataset_uris(observations)
     if role_of_sha is None:
-        # Single-run fill: build the map here, tagging index-sized leftovers the same way the
+        # Single-run fill: build the map here, tagging sample-index leftovers the same way the
         # dataset-level path does, so a stray 10x I1/I2 is set aside rather than left to block.
         from ..resolve.engine import index_tagged_roles
 

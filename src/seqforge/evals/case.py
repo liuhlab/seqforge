@@ -222,6 +222,35 @@ class RandomRecipe(BaseModel):
     seed: int = 0
 
 
+class LayoutSpan(BaseModel):
+    """One span of a generated read: fresh random bases, or one value of a fixed random pool."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    length: int = Field(gt=0)
+    #: Draw the span from this many fixed random values, the way a well barcode repeats across a
+    #: plate's reads. ``None`` draws fresh bases for every read: a UMI, or cDNA.
+    pool: int | None = Field(default=None, gt=0)
+
+
+class LayoutRecipe(BaseModel):
+    """Reads built span by span from a declared layout, for a library no KB spec generates.
+
+    GSE176150 (DRUG-seq) is the shape that needs it: a 20 bp read of a well barcode and a UMI beside
+    a cDNA mate. A refusal case of a chemistry the KB lacks cannot come from ``kind: spec``, and
+    committing its bytes is what a recipe exists to avoid.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["layout"] = "layout"
+    #: Reads per file.
+    n: int = Field(default=2000, gt=0)
+    seed: int = 0
+    #: File stem -> its spans, in read order. The stems name one run's mates (``SIM_1``, ``SIM_2``).
+    files: dict[str, list[LayoutSpan]] = Field(min_length=1)
+
+
 class LocalRecipe(BaseModel):
     """Real files at a path this repo does not contain.
 
@@ -293,7 +322,7 @@ class Recipe(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    generate: SpecRecipe | RandomRecipe | LocalRecipe | FingerprintRecipe = Field(
+    generate: SpecRecipe | RandomRecipe | LayoutRecipe | LocalRecipe | FingerprintRecipe = Field(
         discriminator="kind"
     )
     #: A metadata claim entering resolve as a hypothesis WITHOUT an LLM, so conflict/steering cases
@@ -580,6 +609,8 @@ def materialize(case: Case, dest: Path) -> Materialized:
         built = _materialize_fingerprint(gen, case.root, dest)
     elif isinstance(gen, RandomRecipe):
         built = _materialize_random(gen, dest)
+    elif isinstance(gen, LayoutRecipe):
+        built = _materialize_layout(gen, dest)
     else:
         built = _materialize_spec(gen, dest)
     records = case.records
@@ -712,6 +743,30 @@ def _materialize_random(gen: RandomRecipe, dest: Path) -> Materialized:
     path = dest / f"{gen.name}.fastq.gz"
     _write_fastq_gz(path, seqs)
     return Materialized(paths=[path], registry=None, labels={path.name: gen.name})
+
+
+def _materialize_layout(gen: LayoutRecipe, dest: Path) -> Materialized:
+    rng = random.Random(gen.seed)
+
+    def bases(length: int) -> str:
+        return "".join(rng.choice("ACGT") for _ in range(length))
+
+    paths: list[Path] = []
+    for stem, spans in gen.files.items():
+        pools = [
+            None if s.pool is None else [bases(s.length) for _ in range(s.pool)] for s in spans
+        ]
+        seqs = [
+            "".join(
+                bases(s.length) if pool is None else rng.choice(pool)
+                for s, pool in zip(spans, pools, strict=True)
+            )
+            for _ in range(gen.n)
+        ]
+        path = dest / f"{stem}.fastq.gz"
+        _write_fastq_gz(path, seqs)
+        paths.append(path)
+    return Materialized(paths=paths, registry=None, labels={p.name: _label(p.name) for p in paths})
 
 
 #: The run accession stand-in every generated case deposits its files under. A case built from one KB
