@@ -115,7 +115,7 @@ its `expected.yaml` at any depth, so groups never change a case's identity):
 | `spec/` | one dataset per KB **leaf chemistry**; bytes alone must decide (the coverage tier) |
 | `prose/` | the **harvest / LLM** path — extract a stated fact, stay silent on an unstated one |
 | `steering/` | a metadata **hypothesis meets the bytes** — overridden (→ decide) or surfaced as a conflict (→ ask) |
-| `refusal/` | negatives that must **block**, with the right blocker code |
+| `refusal/` | negatives that must **stop**: block with the right blocker code, or ask the right question |
 | `grouping/` | which files are **one run**, and so one sample, from names alone — the record-less deposit shapes (ADR-0027) |
 | `real/` | a **real local dataset**, resolved from an env var (data out of git) — the pilot's pre-registration |
 

@@ -29,6 +29,7 @@ from ..manifest import (
 from ..models.assertion import Assertion
 from ..probe import DEFAULT_MAX_BYTES, DEFAULT_MAX_READS
 from ..resolve import (
+    OPERATOR_HYPOTHESIS_ID,
     Cache,
     Hypothesis,
     chemistry_hypothesis,
@@ -276,7 +277,7 @@ def _fill_manifest_pipeline(
     # written apart: a deposit declaring a single-cell library may withhold a *hint* the prose offered,
     # and a human's override is not a hint. Nothing states that rule — this call graph is it.
     hypothesis = (
-        Hypothesis(value=chemistry_override, id="operator", confidence=1.0)
+        Hypothesis(value=chemistry_override, id=OPERATOR_HYPOTHESIS_ID, confidence=1.0)
         if chemistry_override is not None
         else chemistry_hypothesis(parsed, records=records.records if records is not None else None)
     )

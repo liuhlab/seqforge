@@ -111,6 +111,12 @@ that set, so an unfilled role is an invalid assignment and never a tolerated gap
 decision, the other half being **Chemistry**.
 _Avoid_: mapping, pairing, demultiplexing, layout (a layout is the KB's declared structure)
 
+**Unexplained recurrence**:
+**Recurrence** at a fixed position inside a **Window** the winning **Chemistry** declares cDNA. It is
+evidence that the library holds structure no shipped **Spec** describes, such as a well barcode, and
+never proof that it is one.
+_Avoid_: barcode-like structure, unknown barcode, hidden barcode
+
 **Rung**:
 The escalation-ladder step `0..7` that settled one field, from metadata at 0 to a human at 7.
 Recorded per field — which rung paid is provenance and an eval signal.

@@ -1,0 +1,211 @@
+study	run	role	class	stratum	layout	mean_len	instrument	kit	depth_curve	found_by
+PRJNA735181	SRR14730301	positive	drug-seq	PE|≤50|HiSeq 3000/4000/X	PE	36	Illumina HiSeq 4000	Illumina other	yes	the spec's reproduction
+PRJNA1086904	SRR28305582	hard-negative	umi-bulk	PE|≤50|NextSeq	PE	39	NextSeq 500	Lexogen	yes	"ENA: library_construction_protocol=""*CORALL*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA1174708	SRR31038631	hard-negative	umi-bulk	SE|51–75|NextSeq	SE	74	NextSeq 500	Lexogen	no	"ENA: library_construction_protocol=""*CORALL*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA1455953	SRR38202933	hard-negative	umi-bulk	PE|101–150|other	PE	150	Element AVITI	other	no	"ENA: library_construction_protocol=""*CORALL*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA1438609	SRR37659112	hard-negative	umi-bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq 6000	Lexogen	no	"ENA: library_construction_protocol=""*CORALL*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA1111414	SRR29016676	hard-negative	umi-bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq 6000	SMART	yes	"ENA: library_construction_protocol=""*Pico*"" AND library_construction_protocol=""*v3*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA543123	SRR9062715	hard-negative	umi-bulk	SE|≤50|HiSeq 2000/2500	SE	35	Illumina HiSeq 2000	KAPA	no	"ENA: library_construction_protocol=""*Pico*"" AND library_construction_protocol=""*v3*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA471910	SRR7180895	hard-negative	umi-bulk	PE|101–150|HiSeq 2000/2500	PE	122	Illumina HiSeq 2500	TruSeq	no	"ENA: library_construction_protocol=""*Pico*"" AND library_construction_protocol=""*v3*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJEB98207	ERR15652098	hard-negative	umi-bulk	PE|51–75|NextSeq	PE	76	NextSeq 2000	other	no	"ENA: library_construction_protocol=""*Pico*"" AND library_construction_protocol=""*v3*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA512203	SRR8380071	hard-negative	amplicon	SE|101–150|other	SE	112	Ion Torrent Proton	other	yes	"ENA: library_construction_protocol=""*AmpliSeq*"" AND library_strategy=""RNA-Seq"""
+PRJNA526214	SRR8699531	hard-negative	amplicon	SE|101–150|other	SE	111	Ion Torrent Proton	other	no	"ENA: library_construction_protocol=""*AmpliSeq*"" AND library_strategy=""RNA-Seq"""
+PRJNA563652	SRR10059761	hard-negative	amplicon	SE|101–150|other	SE	120	Ion Torrent Proton	other	no	"ENA: library_construction_protocol=""*AmpliSeq*"" AND library_strategy=""RNA-Seq"""
+PRJNA573616	SRR10162366	hard-negative	amplicon	SE|101–150|other	SE	115	Ion Torrent S5 XL	other	no	"ENA: library_construction_protocol=""*AmpliSeq*"" AND library_strategy=""RNA-Seq"""
+PRJNA1089208	SRR28379577	hard-negative	amplicon	SE|101–150|other	SE	114	Ion Torrent S5 XL	other	no	"ENA: library_construction_protocol=""*AmpliSeq*"" AND library_strategy=""RNA-Seq"""
+PRJEB3266	ERR171555	hard-negative	high-duplicate	SE|≤50|other	SE	50	AB SOLiD 4 System	unstated	yes	"ENA: library_strategy=""miRNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA754796	SRR15462528	hard-negative	high-duplicate	SE|≤50|HiSeq 2000/2500	SE	50	Illumina HiSeq 2500	NEBNext	no	"ENA: library_strategy=""miRNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA851188	SRR19792095	hard-negative	high-duplicate	PE|101–150|NovaSeq	PE	101	Illumina NovaSeq 6000	unstated	no	"ENA: library_strategy=""miRNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA853343	SRR19868607	hard-negative	high-duplicate	SE|≤50|HiSeq 2000/2500	SE	22	Illumina HiSeq 2500	TruSeq	no	"ENA: library_strategy=""miRNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJEB113198	ERR17349168	hard-negative	high-duplicate	SE|≤50|NovaSeq	SE	50	Illumina NovaSeq 6000	unstated	no	"ENA: library_strategy=""miRNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA1072566	SRR27843604	hard-negative	adaptase	PE|>150|NextSeq	PE	151	NextSeq 2000	Illumina other	yes	"ENA: library_construction_protocol=""*Adaptase*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA517073	SRR8486306	hard-negative	adaptase	PE|101–150|HiSeq 3000/4000/X	PE	150	HiSeq X Ten	Illumina other	no	"ENA: library_construction_protocol=""*Adaptase*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA1068029	SRR31357434	hard-negative	adaptase	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	other	no	"ENA: library_construction_protocol=""*Adaptase*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA925130	SRR28470431	hard-negative	adaptase	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	other	no	"ENA: library_construction_protocol=""*Adaptase*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA1245333	SRR32960603	hard-negative	adaptase	PE|101–150|HiSeq 3000/4000/X	PE	150	Illumina HiSeq 4000	TruSeq	no	"ENA: library_construction_protocol=""*Adaptase*"" AND library_source=""TRANSCRIPTOMIC"""
+PRJEB12299	ERR1199490	hard-negative	bam-derived	PE|101–150|HiSeq 2000/2500	PE	119	Illumina HiSeq 2500	unstated	yes	"ENA: submitted_format=""BAM"" AND library_strategy=""RNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA541288	SRR10326544	hard-negative	bam-derived	PE|>150|HiSeq 3000/4000/X	PE	151	HiSeq X Ten	other	no	"ENA: submitted_format=""BAM"" AND library_strategy=""RNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA731132	SRR14597018	hard-negative	bam-derived	PE|>150|HiSeq 3000/4000/X	PE	151	Illumina HiSeq 4000	unstated	no	"ENA: submitted_format=""BAM"" AND library_strategy=""RNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJEB76148	ERR13245224	hard-negative	bam-derived	SE|>150|other	SE	604	Sequel II	unstated	no	"ENA: submitted_format=""BAM"" AND library_strategy=""RNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJEB1500	ERR1939878	hard-negative	bam-derived	PE|≤50|HiSeq 2000/2500	PE	38	Illumina HiSeq 2500	other	no	"ENA: submitted_format=""BAM"" AND library_strategy=""RNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJEB4193	ERR303420	hard-negative	bam-derived	SE|≤50|other	SE	48	AB 5500xl Genetic Analyzer	unstated	no	"ENA: submitted_format=""BAM"" AND library_strategy=""RNA-Seq"" AND library_source=""TRANSCRIPTOMIC"""
+PRJNA1265730	SRR33645511	positive	drug-seq	PE|51–75|NovaSeq	PE	59	Illumina NovaSeq X Plus	other	yes	"GEO GSE297703: ""DRUG-seq"" OR ""DRUGseq"""
+PRJNA995437	SRR25302512	positive	drug-seq	PE|≤50|NovaSeq	PE	50	Illumina NovaSeq 6000	other	no	"GEO GSE237485: ""DRUG-seq"" OR ""DRUGseq"""
+PRJNA1241214	SRR32835298	positive	drug-seq	PE|76–100|NovaSeq	PE	91	Illumina NovaSeq 6000	Illumina other	no	"GEO GSE292759: ""DRUG-seq"" OR ""DRUGseq"""
+PRJNA887803	SRR21832107	positive	drug-seq	PE|51–75|NextSeq	PE	51	NextSeq 2000	Illumina other	no	"GEO GSE214965: ""DRUG-seq"" OR ""DRUGseq"""
+PRJNA762488	SRR15853483	positive	drug-seq	SE|76–100|NextSeq	SE	82	NextSeq 2000	other	no	"GEO GSE183954: ""DRUG-seq"" OR ""DRUGseq"""
+PRJNA1121248	SRR29319974	positive	drug-seq	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	TruSeq	no	"GEO GSE269343: ""DRUG-seq"" OR ""DRUGseq"""
+PRJNA817544	SRR18365260	positive	drug-seq	PE|≤50|NextSeq	PE	38	NextSeq 500	other	no	"GEO GSE198942: ""DRUG-seq"" OR ""DRUGseq"""
+PRJNA1518169	SRR40332761	positive	drug-seq	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	other	no	"GEO GSE345009: ""DRUG-seq"" OR ""DRUGseq"""
+PRJNA1373139	SRR36289576	positive	brb-seq	PE|51–75|NovaSeq	PE	54	Illumina NovaSeq 6000	Illumina other	yes	"GEO GSE312349: ""BRB-seq"""
+PRJNA1368764	SRR36176767	positive	brb-seq	SE|76–100|NovaSeq	SE	90	Illumina NovaSeq 6000	other	no	"GEO GSE311169: ""BRB-seq"""
+PRJNA1168516	SRR30873068	positive	brb-seq	PE|≤50|NovaSeq	PE	50	Illumina NovaSeq 6000	other	no	"GEO GSE278717: ""BRB-seq"""
+PRJNA1011883	SRR25870949	positive	brb-seq	PE|76–100|HiSeq 3000/4000/X	PE	100	Illumina HiSeq 4000	Illumina other	no	"GEO GSE242162: ""BRB-seq"""
+PRJNA706656	SRR12906073	positive	brb-seq	PE|≤50|NovaSeq	PE	49	Illumina NovaSeq 6000	Illumina other	no	"GEO GSE168238: ""BRB-seq"""
+PRJNA1256485	SRR33343703	positive	brb-seq	PE|76–100|NovaSeq	PE	92	Illumina NovaSeq 6000	KAPA	no	"GEO GSE295851: ""BRB-seq"""
+PRJNA818188	SRR18396199	positive	brb-seq	SE|51–75|NextSeq	SE	58	NextSeq 500	other	no	"GEO GSE199046: ""BRB-seq"""
+PRJNA577156	SRR10270099	positive	brb-seq	SE|76–100|HiSeq 2000/2500	SE	77	Illumina HiSeq 2000	other	no	"GEO GSE138801: ""BRB-seq"""
+PRJNA750065	SRR15262439	positive	plate-seq	SE|51–75|NextSeq	SE	58	NextSeq 500	SMART	yes	"GEO GSE180913: ""PLATE-seq"""
+PRJNA1026607	SRR26341902	positive	plate-seq	PE|101–150|HiSeq 2000/2500	PE	150	Illumina HiSeq 2500	TruSeq	no	"GEO GSE245006: ""PLATE-seq"""
+PRJNA740299	SRR14890373	positive	plate-seq	PE|76–100|NextSeq	PE	76	NextSeq 500	SMART	no	"GEO GSE178758: ""PLATE-seq"""
+PRJNA1101034	SRR28708315	positive	plate-seq	PE|76–100|NextSeq	PE	100	NextSeq 500	other	no	"GEO GSE264130: ""PLATE-seq"""
+PRJNA821828	SRR18558286	positive	plate-seq	SE|51–75|HiSeq 2000/2500	SE	65	Illumina HiSeq 2000	other	no	"GEO GSE199855: ""PLATE-seq"""
+PRJNA741223	SRR14904723	positive	plate-seq	PE|≤50|NovaSeq	PE	42	Illumina NovaSeq 6000	other	no	"GEO GSE178837: ""PLATE-seq"""
+PRJNA866485	SRR20921676	positive	prime-seq	PE|51–75|NextSeq	PE	59	NextSeq 2000	NEBNext	yes	"GEO GSE210610: ""prime-seq"""
+PRJNA1198939	SRR31734507	positive	prime-seq	PE|51–75|NextSeq	PE	61	NextSeq 2000	other	no	"GEO GSE284395: ""prime-seq"""
+PRJNA1208984	SRR31954769	positive	prime-seq	PE|51–75|NextSeq	PE	60	NextSeq 2000	other	no	"GEO GSE286365: ""prime-seq"""
+PRJNA1192301	SRR31555846	positive	prime-seq	SE|≤50|HiSeq 2000/2500	SE	50	Illumina HiSeq 1500	other	no	"GEO GSE283191: ""prime-seq"""
+PRJNA868948	SRR21023817	positive	prime-seq	PE|≤50|NextSeq	PE	38	NextSeq 500	other	no	"GEO GSE211113: ""prime-seq"""
+PRJNA1294227	SRR34631331	positive	mac-seq	PE|≤50|NextSeq	PE	46	NextSeq 500	KAPA	yes	"GEO GSE303134: ""MAC-seq"""
+PRJNA768765	SRR16203722	positive	mac-seq	SE|51–75|NextSeq	SE	75	NextSeq 500	Lexogen	no	"GEO GSE185326: ""MAC-seq"""
+PRJNA1387236	SRR36466997	positive	mac-seq	PE|51–75|NextSeq	PE	60	NextSeq 500	Illumina other	no	"GEO GSE313916: ""MAC-seq"""
+PRJNA1188504	SRR31411717	bulk	bulk	PE|101–150|DNBSEQ	PE	150	DNBSEQ-G400	other	no	control pool, bulk-only
+PRJNA1214981	SRR32120167	bulk	bulk	PE|101–150|DNBSEQ	PE	150	DNBSEQ-T7	unstated	yes	control pool, bulk-only
+PRJNA1171307	SRR30941793	bulk	bulk	PE|101–150|HiSeq 2000/2500	PE	150	Illumina HiSeq 2000	other	no	control pool, bulk-only
+PRJNA648164	SRR12315087	bulk	bulk	PE|101–150|HiSeq 2000/2500	PE	101	Illumina HiSeq 2500	Illumina other	no	control pool, bulk-only
+PRJNA1067726	SRR27686866	bulk	bulk	PE|101–150|HiSeq 2000/2500	PE	150	Illumina HiSeq 2500	TruSeq	no	control pool, bulk-only
+PRJNA753516	SRR15409603	bulk	bulk	PE|101–150|HiSeq 2000/2500	PE	101	Illumina HiSeq 2500	KAPA	no	control pool, bulk-only
+PRJNA1285340	SRR34345682	bulk	bulk	PE|101–150|HiSeq 2000/2500	PE	101	Illumina HiSeq 2500	SMART	no	control pool, bulk-only
+PRJNA1000743	SRR25471670	bulk	bulk	PE|101–150|HiSeq 2000/2500	PE	150	Illumina HiSeq 2500	unstated	no	control pool, bulk-only
+PRJNA758256	SRR15650221	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	150	HiSeq X Ten	Illumina other	no	control pool, bulk-only
+PRJNA648757	SRR12327353	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	150	Illumina HiSeq 4000	other	no	control pool, bulk-only
+PRJNA719235	SRR14131450	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	150	Illumina HiSeq 4000	NEBNext	no	control pool, bulk-only
+PRJNA1373567	SRR36306137	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	150	Illumina HiSeq 4000	unstated	no	control pool, bulk-only
+PRJNA752274	SRR15347463	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	150	HiSeq X Ten	TruSeq	no	control pool, bulk-only
+PRJNA812041	SRR18207934	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	101	Illumina HiSeq 4000	KAPA	no	control pool, bulk-only
+PRJNA851754	SRR19783027	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	150	Illumina HiSeq 4000	Illumina other	no	control pool, bulk-only
+PRJNA555592	SRR9718626	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	150	HiSeq X Ten	other	no	control pool, bulk-only
+PRJNA1183828	SRR31285017	bulk	bulk	PE|101–150|HiSeq 3000/4000/X	PE	150	Illumina HiSeq 4000	NEBNext	no	control pool, bulk-only
+PRJNA434723	SRR6754134	bulk	bulk	PE|101–150|NextSeq	PE	150	NextSeq 500	SMART	no	control pool, bulk-only
+PRJNA1036557	SRR26700302	bulk	bulk	PE|101–150|NextSeq	PE	139	NextSeq 500	TruSeq	no	control pool, bulk-only
+PRJNA1118780	SRR29250739	bulk	bulk	PE|101–150|NextSeq	PE	150	NextSeq 500	NEBNext	no	control pool, bulk-only
+PRJNA776888	SRR16681981	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	TruSeq	no	control pool, bulk-only
+PRJNA1143562	SRR30117009	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	other	no	control pool, bulk-only
+PRJNA922898	SRR23048694	bulk	bulk	PE|101–150|NovaSeq	PE	101	Illumina NovaSeq 6000	KAPA	no	control pool, bulk-only
+PRJNA1304383	SRR34954094	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA1169357	SRR30893523	bulk	bulk	PE|101–150|NovaSeq	PE	101	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJNA1314207	SRR35225765	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	unstated	yes	control pool, bulk-only
+PRJNA770889	SRR16312651	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	Illumina other	no	control pool, bulk-only
+PRJNA1377437	SRR36353513	bulk	bulk	PE|101–150|NovaSeq	PE	139	Illumina NovaSeq 6000	TruSeq	no	control pool, bulk-only
+PRJNA1492619	SRR39551269	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq X Plus	other	no	control pool, bulk-only
+PRJNA820016	SRR18487308	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	KAPA	no	control pool, bulk-only
+PRJNA636774	SRR11908300	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA1237503	SRR32905320	bulk	bulk	PE|101–150|NovaSeq	PE	101	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJNA1378537	SRR36390062	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq X Plus	unstated	no	control pool, bulk-only
+PRJNA1309573	SRR35103022	bulk	bulk	PE|101–150|NovaSeq	PE	148	Illumina NovaSeq X Plus	Illumina other	no	control pool, bulk-only
+PRJNA1425071	SRR37267924	bulk	bulk	PE|101–150|NovaSeq	PE	101	Illumina NovaSeq X Plus	TruSeq	no	control pool, bulk-only
+PRJNA1423802	SRR37238176	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	other	yes	control pool, bulk-only
+PRJNA962565	SRR24326971	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	KAPA	no	control pool, bulk-only
+PRJNA1332745	SRR35564979	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA1174673	SRR31037780	bulk	bulk	PE|101–150|NovaSeq	PE	101	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJDB36936	DRR726530	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	unstated	no	control pool, bulk-only
+PRJDB40747	DRR931747	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	Illumina other	no	control pool, bulk-only
+PRJNA994437	SRR25257536	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	TruSeq	no	control pool, bulk-only
+PRJNA1261791	SRR33536132	bulk	bulk	PE|101–150|NovaSeq	PE	139	Illumina NovaSeq 6000	other	no	control pool, bulk-only
+PRJNA1106841	SRR28867450	bulk	bulk	PE|101–150|NovaSeq	PE	101	Illumina NovaSeq 6000	KAPA	no	control pool, bulk-only
+PRJNA1045302	SRR26949952	bulk	bulk	PE|101–150|NovaSeq	PE	150	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA1075323	SRR27937512	bulk	bulk	PE|101–150|NovaSeq	PE	101	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJNA1178826	SRR31144972	bulk	bulk	PE|101–150|NovaSeq	PE	148	Illumina NovaSeq 6000	unstated	no	control pool, bulk-only
+PRJNA1312077	SRR35175789	bulk	bulk	PE|101–150|NovaSeq	PE	143	Illumina NovaSeq 6000	Illumina other	no	control pool, bulk-only
+PRJNA1419572	SRR37140246	bulk	bulk	PE|101–150|NovaSeq	PE	108	Illumina NovaSeq X	TruSeq	no	control pool, bulk-only
+PRJNA1336267	SRR35672134	bulk	bulk	PE|51–75|DNBSEQ	PE	75	DNBSEQ-G400	other	no	control pool, bulk-only
+PRJNA311724	SRR3162400	bulk	bulk	PE|51–75|HiSeq 2000/2500	PE	75	Illumina HiSeq 2500	TruSeq	no	control pool, bulk-only
+PRJEB106614	ERR16112008	bulk	bulk	PE|51–75|HiSeq 3000/4000/X	PE	75	Illumina HiSeq 4000	TruSeq	no	control pool, bulk-only
+PRJNA749774	SRR15249985	bulk	bulk	PE|51–75|HiSeq 3000/4000/X	PE	51	Illumina HiSeq 4000	SMART	no	control pool, bulk-only
+PRJNA1438197	SRR37646509	bulk	bulk	PE|51–75|NextSeq	PE	51	NextSeq 2000	other	no	control pool, bulk-only
+PRJNA352039	SRR4778533	bulk	bulk	PE|51–75|NextSeq	PE	75	NextSeq 500	Illumina other	yes	control pool, bulk-only
+PRJNA675351	SRR13005742	bulk	bulk	PE|51–75|NextSeq	PE	74	NextSeq 500	TruSeq	no	control pool, bulk-only
+PRJNA604501	SRR11003443	bulk	bulk	PE|51–75|NextSeq	PE	75	NextSeq 500	unstated	no	control pool, bulk-only
+PRJNA1496757	SRR39680797	bulk	bulk	PE|51–75|NovaSeq	PE	75	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJEB84384	ERR14127164	bulk	bulk	PE|51–75|NovaSeq	PE	72	Illumina NovaSeq 6000	other	no	control pool, bulk-only
+PRJNA1113626	SRR29090171	bulk	bulk	PE|51–75|NovaSeq	PE	51	Illumina NovaSeq 6000	TruSeq	no	control pool, bulk-only
+PRJNA637575	SRR11933730	bulk	bulk	PE|51–75|NovaSeq	PE	75	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJNA674511	SRR12983016	bulk	bulk	PE|51–75|NovaSeq	PE	51	Illumina NovaSeq 6000	unstated	no	control pool, bulk-only
+PRJEB58896	ERR10773111	bulk	bulk	PE|51–75|NovaSeq	PE	76	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA1073933	SRR27891876	bulk	bulk	PE|76–100|DNBSEQ	PE	100	BGISEQ-500	other	no	control pool, bulk-only
+PRJNA1232811	SRR32600331	bulk	bulk	PE|76–100|DNBSEQ	PE	100	DNBSEQ-G400	SMART	no	control pool, bulk-only
+PRJNA1222442	SRR32312776	bulk	bulk	PE|76–100|DNBSEQ	PE	100	MGISEQ-2000RS	Illumina other	no	control pool, bulk-only
+PRJNA915071	SRR22868606	bulk	bulk	PE|76–100|HiSeq 2000/2500	PE	100	Illumina HiSeq 2000	Lexogen	no	control pool, bulk-only
+PRJNA754151	SRR15427738	bulk	bulk	PE|76–100|HiSeq 2000/2500	PE	100	Illumina HiSeq 2000	KAPA	no	control pool, bulk-only
+PRJNA1282645	SRR34222455	bulk	bulk	PE|76–100|HiSeq 3000/4000/X	PE	100	Illumina HiSeq 4000	other	no	control pool, bulk-only
+PRJNA916476	SRR22906132	bulk	bulk	PE|76–100|NextSeq	PE	99	NextSeq 2000	TruSeq	no	control pool, bulk-only
+PRJNA596473	SRR10733923	bulk	bulk	PE|76–100|NextSeq	PE	76	NextSeq 500	NEBNext	no	control pool, bulk-only
+PRJNA1412558	SRR36949649	bulk	bulk	PE|76–100|NextSeq	PE	80	NextSeq 550	unstated	no	control pool, bulk-only
+PRJNA811580	SRR18184360	bulk	bulk	PE|76–100|NovaSeq	PE	89	Illumina NovaSeq 6000	other	no	control pool, bulk-only
+PRJNA1208459	SRR31940877	bulk	bulk	PE|76–100|NovaSeq	PE	100	Illumina NovaSeq X	SMART	no	control pool, bulk-only
+PRJNA1365012	SRR36036607	bulk	bulk	PE|76–100|NovaSeq	PE	100	Illumina NovaSeq X	Illumina other	no	control pool, bulk-only
+PRJNA1405456	SRR36892591	bulk	bulk	PE|76–100|other	PE	78	Illumina MiniSeq	SMART	no	control pool, bulk-only
+PRJNA345263	SRR4343832	bulk	bulk	PE|>150|HiSeq 2000/2500	PE	201	Illumina HiSeq 2500	unstated	no	control pool, bulk-only
+PRJNA868595	SRR21011792	bulk	bulk	PE|>150|HiSeq 2000/2500	PE	151	Illumina HiSeq 2000	Illumina other	no	control pool, bulk-only
+PRJNA642415	SRR12103332	bulk	bulk	PE|>150|HiSeq 3000/4000/X	PE	151	HiSeq X Ten	Illumina other	no	control pool, bulk-only
+PRJNA976292	SRR24742223	bulk	bulk	PE|>150|HiSeq 3000/4000/X	PE	151	Illumina HiSeq 4000	TruSeq	no	control pool, bulk-only
+PRJNA1298364	SRR34768135	bulk	bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA1451864	SRR38047656	bulk	bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq 6000	other	no	control pool, bulk-only
+PRJNA902008	SRR22304199	bulk	bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq 6000	TruSeq	no	control pool, bulk-only
+PRJNA1278787	SRR34016615	bulk	bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq X Plus	Illumina other	no	control pool, bulk-only
+PRJNA917717	SRR22963611	bulk	bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJNA1334380	SRR35625897	bulk	bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq X	KAPA	no	control pool, bulk-only
+PRJNA1281079	SRR34129660	bulk	bulk	PE|>150|NovaSeq	PE	151	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA609705	SRR11214504	bulk	bulk	PE|>150|other	PE	151	Illumina MiSeq	Illumina other	no	control pool, bulk-only
+PRJNA1249052	SRR33096682	bulk	bulk	PE|≤50|HiSeq 2000/2500	PE	50	Illumina HiSeq 2500	TruSeq	yes	control pool, bulk-only
+PRJEB43610	ERR5455757	bulk	bulk	PE|≤50|HiSeq 2000/2500	PE	26	Illumina HiSeq 2500	SMART	no	control pool, bulk-only
+PRJNA1015691	SRR26044720	bulk	bulk	PE|≤50|NextSeq	PE	42	NextSeq 500	KAPA	no	control pool, bulk-only
+PRJNA382743	SRR5445416	bulk	bulk	PE|≤50|NextSeq	PE	42	NextSeq 500	other	no	control pool, bulk-only
+PRJNA932235	SRR23360215	bulk	bulk	PE|≤50|NextSeq	PE	36	NextSeq 2000	SMART	no	control pool, bulk-only
+PRJEB75773	ERR13110465	bulk	bulk	PE|≤50|NextSeq	PE	38	NextSeq 500	TruSeq	no	control pool, bulk-only
+PRJEB113618	ERR17328268	bulk	bulk	PE|≤50|NextSeq	PE	30	NextSeq 2000	NEBNext	no	control pool, bulk-only
+PRJNA1055489	SRR27321672	bulk	bulk	PE|≤50|NextSeq	PE	40	NextSeq 500	Illumina other	no	control pool, bulk-only
+PRJNA1327417	SRR35356240	bulk	bulk	PE|≤50|NovaSeq	PE	38	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJNA879131	SRR21524678	bulk	bulk	PE|≤50|NovaSeq	PE	50	Illumina NovaSeq 6000	KAPA	no	control pool, bulk-only
+PRJNA769591	SRR16248369	bulk	bulk	SE|101–150|DNBSEQ	SE	150	DNBSEQ-G400	NEBNext	no	control pool, bulk-only
+PRJNA436922	SRR6806252	bulk	bulk	SE|101–150|HiSeq 2000/2500	SE	101	Illumina HiSeq 2500	TruSeq	no	control pool, bulk-only
+PRJNA704410	SRR13772550	bulk	bulk	SE|101–150|HiSeq 2000/2500	SE	125	Illumina HiSeq 2500	Illumina other	no	control pool, bulk-only
+PRJEB46437	ERR6324765	bulk	bulk	SE|101–150|HiSeq 3000/4000/X	SE	101	Illumina HiSeq 4000	SMART	no	control pool, bulk-only
+PRJNA1065313	SRR27561578	bulk	bulk	SE|101–150|NextSeq	SE	120	NextSeq 2000	NEBNext	no	control pool, bulk-only
+PRJNA818507	SRR18428197	bulk	bulk	SE|101–150|NovaSeq	SE	101	Illumina NovaSeq 6000	TruSeq	no	control pool, bulk-only
+PRJNA1322350	SRR35323188	bulk	bulk	SE|101–150|NovaSeq	SE	101	Illumina NovaSeq 6000	other	no	control pool, bulk-only
+PRJNA950973	SRR24036857	bulk	bulk	SE|101–150|NovaSeq	SE	150	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA1142611	SRR30058610	bulk	bulk	SE|101–150|NovaSeq	SE	150	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJNA772976	SRR16497711	bulk	bulk	SE|51–75|HiSeq 2000/2500	SE	75	Illumina HiSeq 2500	Illumina other	no	control pool, bulk-only
+PRJNA487456	SRR7741303	bulk	bulk	SE|51–75|HiSeq 2000/2500	SE	51	Illumina HiSeq 1000	other	no	control pool, bulk-only
+PRJNA732134	SRR14632889	bulk	bulk	SE|51–75|HiSeq 2000/2500	SE	51	Illumina HiSeq 2500	unstated	no	control pool, bulk-only
+PRJNA881290	SRR21604355	bulk	bulk	SE|51–75|HiSeq 3000/4000/X	SE	51	Illumina HiSeq 4000	Illumina other	yes	control pool, bulk-only
+PRJNA1194046	SRR31602936	bulk	bulk	SE|51–75|HiSeq 3000/4000/X	SE	51	Illumina HiSeq 4000	unstated	no	control pool, bulk-only
+PRJNA1223010	SRR32330692	bulk	bulk	SE|51–75|NextSeq	SE	75	NextSeq 500	NEBNext	no	control pool, bulk-only
+PRJNA913133	SRR22766652	bulk	bulk	SE|51–75|NextSeq	SE	73	NextSeq 500	Lexogen	no	control pool, bulk-only
+PRJNA761760	SRR15824036	bulk	bulk	SE|51–75|NextSeq	SE	51	NextSeq 500	other	no	control pool, bulk-only
+PRJNA661234	SRR12581649	bulk	bulk	SE|51–75|NextSeq	SE	75	NextSeq 500	TruSeq	no	control pool, bulk-only
+PRJNA1031238	SRR26481291	bulk	bulk	SE|51–75|NextSeq	SE	73	NextSeq 500	Illumina other	no	control pool, bulk-only
+PRJEB23065	ERR2174639	bulk	bulk	SE|51–75|NextSeq	SE	75	NextSeq 500	SMART	no	control pool, bulk-only
+PRJNA1110758	SRR29003403	bulk	bulk	SE|51–75|NextSeq	SE	60	NextSeq 500	KAPA	no	control pool, bulk-only
+PRJNA1025903	SRR26321416	bulk	bulk	SE|51–75|NextSeq	SE	75	NextSeq 500	unstated	no	control pool, bulk-only
+PRJNA923235	SRR23060638	bulk	bulk	SE|51–75|NovaSeq	SE	67	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA878813	SRR21504322	bulk	bulk	SE|51–75|NovaSeq	SE	75	Illumina NovaSeq 6000	TruSeq	no	control pool, bulk-only
+PRJNA208733	SRR902918	bulk	bulk	SE|51–75|other	SE	68	Ion Torrent Proton	other	no	control pool, bulk-only
+PRJNA753480	SRR15404287	bulk	bulk	SE|76–100|DNBSEQ	SE	100	DNBSEQ-G400	other	no	control pool, bulk-only
+PRJNA325325	SRR3657721	bulk	bulk	SE|76–100|HiSeq 2000/2500	SE	100	Illumina HiSeq 2000	TruSeq	no	control pool, bulk-only
+PRJNA550425	SRR9591164	bulk	bulk	SE|76–100|HiSeq 2000/2500	SE	100	Illumina HiSeq 2500	NEBNext	yes	control pool, bulk-only
+PRJNA1010748	SRR25794809	bulk	bulk	SE|76–100|HiSeq 3000/4000/X	SE	99	Illumina HiSeq 4000	TruSeq	no	control pool, bulk-only
+PRJNA577725	SRR10287069	bulk	bulk	SE|76–100|HiSeq 3000/4000/X	SE	76	Illumina HiSeq 4000	other	no	control pool, bulk-only
+PRJNA1111507	SRR29021951	bulk	bulk	SE|76–100|NextSeq	SE	76	NextSeq 500	NEBNext	no	control pool, bulk-only
+PRJNA768402	SRR16192408	bulk	bulk	SE|76–100|NextSeq	SE	76	NextSeq 500	Lexogen	no	control pool, bulk-only
+PRJEB50345	ERR8093194	bulk	bulk	SE|76–100|NextSeq	SE	76	NextSeq 500	unstated	no	control pool, bulk-only
+PRJNA765577	SRR16020785	bulk	bulk	SE|76–100|NextSeq	SE	76	NextSeq 500	SMART	yes	control pool, bulk-only
+PRJNA958247	SRR24258270	bulk	bulk	SE|76–100|NextSeq	SE	76	NextSeq 500	Illumina other	no	control pool, bulk-only
+PRJNA1179315	SRR31146552	bulk	bulk	SE|76–100|NovaSeq	SE	100	Illumina NovaSeq 6000	other	no	control pool, bulk-only
+PRJNA646069	SRR12214767	bulk	bulk	SE|76–100|NovaSeq	SE	100	Illumina NovaSeq 6000	SMART	no	control pool, bulk-only
+PRJNA1395093	SRR36625235	bulk	bulk	SE|76–100|NovaSeq	SE	99	Illumina NovaSeq X Plus	Illumina other	no	control pool, bulk-only
+PRJNA1434365	SRR37532232	bulk	bulk	SE|76–100|other	SE	76	Element AVITI	NEBNext	no	control pool, bulk-only
+PRJNA613258	SRR11344386	bulk	bulk	SE|76–100|other	SE	80	Ion Torrent Proton	other	no	control pool, bulk-only
+PRJNA828542	SRR22489947	bulk	bulk	SE|>150|HiSeq 2000/2500	SE	151	Illumina HiSeq 2500	other	no	control pool, bulk-only
+PRJNA1158494	SRR30595096	bulk	bulk	SE|≤50|DNBSEQ	SE	50	BGISEQ-50	unstated	no	control pool, bulk-only
+PRJNA1489543	SRR39450673	bulk	bulk	SE|≤50|DNBSEQ	SE	50	BGISEQ-500	other	no	control pool, bulk-only
+PRJNA414619	SRR6182229	bulk	bulk	SE|≤50|HiSeq 2000/2500	SE	50	Illumina HiSeq 2000	TruSeq	no	control pool, bulk-only
+PRJNA335858	SRR3987612	bulk	bulk	SE|≤50|HiSeq 2000/2500	SE	50	Illumina HiSeq 2500	Illumina other	no	control pool, bulk-only
+PRJNA477352	SRR7407820	bulk	bulk	SE|≤50|HiSeq 2000/2500	SE	50	Illumina HiSeq 2500	TruSeq	no	control pool, bulk-only
+PRJNA576801	SRR10257232	bulk	bulk	SE|≤50|HiSeq 3000/4000/X	SE	50	Illumina HiSeq 3000	SMART	no	control pool, bulk-only
+PRJNA1093429	SRR28497209	bulk	bulk	SE|≤50|HiSeq 3000/4000/X	SE	50	Illumina HiSeq 4000	TruSeq	no	control pool, bulk-only
+PRJNA1212513	SRR32043630	bulk	bulk	SE|≤50|HiSeq 3000/4000/X	SE	50	Illumina HiSeq 4000	NEBNext	no	control pool, bulk-only
+PRJNA656205	SRR12419557	bulk	bulk	SE|≤50|NextSeq	SE	50	NextSeq 500	Illumina other	no	control pool, bulk-only
+PRJNA942288	SRR23750319	bulk	bulk	SE|≤50|NovaSeq	SE	8	Illumina NovaSeq 6000	NEBNext	no	control pool, bulk-only
+PRJNA1071577	SRR27806161	bulk	bulk	SE|≤50|NovaSeq	SE	50	Illumina NovaSeq 6000	Illumina other	no	control pool, bulk-only

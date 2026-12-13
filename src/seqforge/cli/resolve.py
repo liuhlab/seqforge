@@ -8,7 +8,7 @@ from pathlib import Path
 import typer
 
 from ..probe import DEFAULT_MAX_BYTES, DEFAULT_MAX_READS
-from ..resolve import Hypothesis, resolve_dataset
+from ..resolve import OPERATOR_HYPOTHESIS_ID, Hypothesis, resolve_dataset
 from ._common import _auto_cpus
 from .root import resolve_app
 
@@ -39,7 +39,11 @@ def resolve_score(
     ),
 ) -> None:
     """Score FASTQ bytes + KB into a ResolveResult. Exit 3 on a Blocker, 4 on an open Conflict/question."""
-    hypothesis = Hypothesis(value=assert_chemistry) if assert_chemistry else None
+    hypothesis = (
+        Hypothesis(value=assert_chemistry, id=OPERATOR_HYPOTHESIS_ID, confidence=1.0)
+        if assert_chemistry
+        else None
+    )
     output = resolve_dataset(
         [str(f) for f in files],
         hypothesis=hypothesis,

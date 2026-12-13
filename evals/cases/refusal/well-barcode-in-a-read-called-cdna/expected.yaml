@@ -1,0 +1,12 @@
+outcome: ask
+description: >-
+  The 2x150 twin of GSE176150 (DRUG-seq). Both reads are long, so the bulk fallback seats them as a
+  cDNA mate pair, explains every byte by geometry and wins with nothing standing against it. The
+  plate would then compile as one bulk sample. R1 repeats 96 values at its start, each beside a
+  different UMI, which cDNA does not do, and no KB entry explains it. The resolver stops at exit 4
+  and asks a human to review the library, offering only the confirmation that it is bulk. A human
+  who knows it is bulk confirms it with `--assert-chemistry bulk-rnaseq`; one who knows it is
+  barcoded authors a KB entry. Compiling it would be the failure this case exists to catch.
+conflict:
+  field: library.chemistry
+  options: [bulk-rnaseq]

@@ -38,7 +38,13 @@ from .cache import Cache, dataset_id, resume_key
 # prevent the very conflict it is for. `_THETA` is taken for that reason too: a cell abstains when
 # the plate's chemistry is in the TIE SET its own bytes left, and a tie set measured against a second
 # threshold would be a different tie set from the one the escalator asked its question about.
-from .escalate import _THETA, _barcode_read_id, escalate, is_sample_index
+from .escalate import (
+    _THETA,
+    _barcode_read_id,
+    ask_on_unexplained_recurrence,
+    escalate,
+    is_sample_index,
+)
 from .geometry import length_feasible
 from .scoring import TechEvaluation, build_tech_evaluation
 from .window import WindowProbe
@@ -55,6 +61,12 @@ class Hypothesis:
     value: str
     id: str = "hypothesis"
     confidence: float = 0.8
+
+
+#: The id an operator's ``--assert-chemistry`` carries. A person who looked at the library stands
+#: behind it, where a harvested or recipe hypothesis is prose, so only it answers a question asked of
+#: a human, such as unexplained recurrence under a bulk winner.
+OPERATOR_HYPOTHESIS_ID = "operator"
 
 
 #: The archive-neutral key ``io/archive.py`` normalizes a deposit's library descriptor into. It is the
@@ -350,6 +362,9 @@ def resolve_dataset(
     hid = hypothesis.id if hypothesis else None
     hconf = hypothesis.confidence if hypothesis else 0.0
     esc = escalate(evaluations, observations, kb_specs, hv, hid, hconf)
+    heads = {wp.observation.file.sha256: (wp.observation.file.basename, wp.seqs) for wp in wps}
+    operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
+    esc = ask_on_unexplained_recurrence(esc, kb_specs, heads, operator_value, hconf)
 
     result = ResolveResult(
         dataset_id=ds_id,
