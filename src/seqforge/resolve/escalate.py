@@ -94,11 +94,23 @@ _INDEX_DISTINCT_RATIO_MAX = 0.5
 #: reach the end of its one random segment is still heard, so it is not waved through as an index.
 _INDEX_VETO_MIN_SHARE = 0.05
 
+#: The shortest opening ``constant`` segment that makes a short read a sample index carrying a UMI.
+#: A unique-dual-index adapter with a UMI is read as an i7 of 8 bp of index and 9 bp of UMI, so the
+#: random bases after its oligo do not repeat, by design. A plate barcode cannot open with one oligo
+#: (it is a pool of 96 or more), so a short read that does is an index whatever follows it. Sample
+#: index oligos are 6 to 10 bp; a shorter constant opener is a fixed base or two, not an index.
+_INDEX_OLIGO_MIN_LEN = 6
+
 
 #: The strength at which **Unexplained recurrence** in a window a bulk winner declares cDNA asks a
 #: human, on the default 2,000-read head. ADR-0058 records the measurement that set it; a move of
 #: the read budget re-measures this bar.
 UNEXPLAINED_RECURRENCE_BAR = 0.8
+
+#: The winners :data:`UNEXPLAINED_RECURRENCE_BAR` was measured on. A KB entry with no barcode role
+#: added later is not scanned until the bar is measured on its own runs: a small-RNA or amplicon-like
+#: library repeats far more than bulk cDNA does, and would inherit a bar that was never set for it.
+RECURRENCE_BAR_MEASURED_ON = frozenset({"bulk-rnaseq"})
 
 
 def is_sample_index(obs: Observation) -> bool | None:
@@ -108,7 +120,9 @@ def is_sample_index(obs: Observation) -> bool | None:
     ``False`` when it is index-sized and its reads do not repeat. Every ``random`` segment must sit
     under :data:`_INDEX_DISTINCT_RATIO_MAX`; a ``constant`` one passes by construction. A random
     segment with no measured ratio has not shown that it repeats, and one resting on fewer than
-    :data:`_INDEX_VETO_MIN_SHARE` of the head's reads cannot veto while another segment speaks.
+    :data:`_INDEX_VETO_MIN_SHARE` of the head's reads cannot veto while another segment speaks. A
+    read that opens with one oligo of at least :data:`_INDEX_OLIGO_MIN_LEN` bases is an index
+    carrying a UMI, so the random bases after that oligo do not veto.
 
     **One predicate, two readers.** ``engine.index_tagged_roles`` sets a leftover aside only when
     this is ``True``, and :func:`_short_leftover_blockers` refuses a winner with no barcode role when
@@ -117,6 +131,14 @@ def is_sample_index(obs: Observation) -> bool | None:
     """
     if obs.read_length.mode > INDEX_MAX_LEN:
         return None
+    first = obs.segments[0] if obs.segments else None
+    if (
+        first is not None
+        and first.kind == "constant"
+        and first.start == 0
+        and first.end - first.start >= _INDEX_OLIGO_MIN_LEN
+    ):
+        return True
     windows = {(w.start, w.end): w for w in obs.distinct_value_windows}
     floor = _INDEX_VETO_MIN_SHARE * obs.probe.n_reads_sampled
     voters = [windows.get((s.start, s.end)) for s in obs.segments if s.kind == "random"]
@@ -338,7 +360,8 @@ def ask_on_unexplained_recurrence(
     fixed window it declares cDNA is scanned over the head already in memory (``heads`` maps a file
     hash to its basename and reads). Strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more asks a
     Question, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell,
-    is never scanned, so its verdict cannot move.
+    is never scanned, so its verdict cannot move; nor is a winner outside
+    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the bar was never measured on.
 
     An operator's assertion that names the winner (``operator_value``) answers the question before
     it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with a resolved
@@ -355,11 +378,11 @@ def ask_on_unexplained_recurrence(
         or any(c.status == "open" for c in esc.conflicts)
     ):
         return esc
-    spec = specs[esc.winner]
-    # A winner whose sample is one cell is a plate already split by file, and the bar was measured
-    # on bulk runs only; scanning every cell of such a plate would also cost a scan per file.
-    if _barcode_read_id(spec) is not None or spec.identity.sample_is_cell:
+    # Only a winner the bar was measured on is scanned. That leaves out every barcoded winner, a
+    # one-cell-per-file plate such as Smart-seq3, and any KB entry added after the measurement.
+    if esc.winner not in RECURRENCE_BAR_MEASURED_ON:
         return esc
+    spec = specs[esc.winner]
     top = next(c for c in esc.candidates if c.technology == esc.winner)
     reads = {r.id: r for r in spec.reads}
     strong: list[tuple[str, str, WindowRecurrence]] = []

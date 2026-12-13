@@ -3859,7 +3859,7 @@ TECH = "10x-3p-gex-v3"
 
 
 def _index_reads(
-    shape: Literal["near-constant", "four-oligo", "longer-trace"],
+    shape: Literal["near-constant", "four-oligo", "longer-trace", "with-umi"],
     n: int,
     *,
     length: int = 8,
@@ -3871,8 +3871,9 @@ def _index_reads(
     share GSE229022's 10x I1 and I2 hold. ``four-oligo`` is a 10x-style set of four oligos that
     carries each base once at every cycle, so probe calls it a ``random`` segment, not a constant one.
     ``longer-trace`` is ``near-constant`` with two reads two random bases longer, which probe cuts
-    into a ``random`` segment of its own resting on those two reads. Random bases are no index at
-    all: their reads do not repeat.
+    into a ``random`` segment of its own resting on those two reads. ``with-umi`` is
+    ``near-constant`` followed by nine random bases, the i7 read of a unique-dual-index adapter that
+    carries a UMI. Random bases alone are no index at all: their reads do not repeat.
     """
     rng = random.Random(seed)
     if shape == "four-oligo":
@@ -3887,6 +3888,8 @@ def _index_reads(
     if shape == "longer-trace":
         for i in (1, 2):
             reads[i] += "".join(rng.choice("ACGT") for _ in range(2))
+    if shape == "with-umi":
+        reads = [r + "".join(rng.choice("ACGT") for _ in range(9)) for r in reads]
     return reads
 
 
@@ -4216,9 +4219,9 @@ def plain_winner(reads_plain: tuple[kb.Spec, OnlistRegistry, list[Path]]) -> m.C
     return resolve_dataset(plain, registry=reg, use_cache=False).result.candidates[0]
 
 
-@pytest.mark.parametrize("shape", ["near-constant", "four-oligo", "longer-trace"])
+@pytest.mark.parametrize("shape", ["near-constant", "four-oligo", "longer-trace", "with-umi"])
 def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
-    shape: Literal["near-constant", "four-oligo", "longer-trace"],
+    shape: Literal["near-constant", "four-oligo", "longer-trace", "with-umi"],
     reads_plain: tuple[kb.Spec, OnlistRegistry, list[Path]],
     plain_winner: m.Candidate,
     tmp_path: Path,
@@ -4229,7 +4232,9 @@ def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
     a four-oligo set, which it calls ``random`` with a distinct ratio near zero. The index file is
     tagged ``index``, and the run's verdict and role assignment are the ones the same run gets
     without it. The third row is a trace of longer reads: two reads cannot speak for six hundred, so
-    the random segment they alone reach does not veto the index.
+    the random segment they alone reach does not veto the index. The fourth carries a UMI after
+    its oligo: the UMI never repeats, but a plate barcode cannot open with one oligo, so a read that
+    does is an index. Refusing it would stop an ordinary UMI bulk deposit that ships its I1.
     """
     _spec, reg, plain = reads_plain
     index = tmp_path / _INDEX_BASENAME
@@ -4414,8 +4419,9 @@ def test_a_barcoded_winner_is_not_scanned_even_when_its_cdna_read_recurs(
     assert winner.evidence == []
 
 
-def test_a_winner_whose_sample_is_one_cell_is_not_scanned(tmp_path: Path) -> None:
-    """The bar was measured on bulk runs only, so a one-cell-per-file plate is never scanned.
+def test_a_winner_the_bar_was_not_measured_on_is_not_scanned(tmp_path: Path) -> None:
+    """The bar was measured on bulk runs only, so a winner with no barcode role but not bulk is not
+    scanned: a one-cell-per-file plate today, and any such KB entry added before its runs are measured.
 
     A Smart-seq3 cell whose R2 carries 96 values at its start, compiled under a hypothesis naming
     Smart-seq3. Were the cell scanned, the hypothesis would overrule the recurrence and leave an
