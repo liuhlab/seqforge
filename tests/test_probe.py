@@ -1211,6 +1211,35 @@ def test_an_uncalled_base_leaves_the_window_and_errors_still_find_the_barcode() 
     assert scan.strongest.start + scan.strongest.k <= 10 + 1, scan.strongest
 
 
+def test_a_head_deep_enough_for_chance_to_repeat_every_6_mer_still_finds_the_barcode() -> None:
+    """Past about 150,000 tested reads, uniform bases repeat every 6-mer, and the floor reaches one.
+
+    A raised ``--max-reads`` reaches that depth on any bulk winner, and the scan divided by what the
+    floor leaves, so it raised instead of resolving. A saturated window shows nothing beyond chance:
+    it gets no strength, as a constant window does, and the wider windows still point into the
+    barcode. Their edges blur at this depth, which the bar was never measured at.
+    """
+    import numpy as np
+
+    from seqforge.probe.signals import recurrence_scan
+
+    rng = np.random.default_rng(67)
+    n, width, length = 155_000, 10, 16
+    letters = np.frombuffer(BASES.encode(), dtype=np.uint8)
+    pool = letters[rng.integers(0, 4, size=(384, width))]
+    rows = np.hstack(
+        [pool[rng.integers(0, 384, size=n)], letters[rng.integers(0, 4, size=(n, length - width))]]
+    )
+    reads = rows.view(f"S{length}").ravel().astype(str).tolist()
+
+    scan = recurrence_scan(reads, 0, length)
+
+    assert all(w.strength is None for w in scan.windows if w.k == 6)
+    assert scan.strongest is not None
+    assert scan.strongest.k > 6
+    assert scan.strongest.start < width, scan.strongest
+
+
 @pytest.mark.parametrize(
     "shape",
     [
