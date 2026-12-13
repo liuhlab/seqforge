@@ -12,6 +12,8 @@ detect every unknown chemistry: a barcode read never deposited, a pool past a fe
 or a barcode at a floating offset passes. Only an operator's
 `--assert-chemistry` naming the winner answers the question, at rung 0 on an asserted basis; a
 harvested or recipe claim does not, though ADR-0043 lets it break a tie, because a plate-barcoded
-paper often names bulk RNA-seq and the question is for a person. A one-cell-per-file winner such as
-Smart-seq3 is not scanned: the bar was never measured on one, and a plate would pay a scan per cell.
-The bar is re-measured when the read budget moves.
+paper often names bulk RNA-seq and the question is for a person. Only a winner the bar was measured
+on is scanned, today `bulk-rnaseq` alone: a one-cell-per-file winner such as Smart-seq3 is not, nor
+is a KB entry without a barcode role added later, until the bar is measured on its own runs, because
+a library that repeats more than bulk cDNA would inherit a bar never set for it. The bar is
+re-measured when the read budget moves.
