@@ -139,7 +139,7 @@ def is_sample_index(obs: Observation) -> bool | None:
         and first.end - first.start >= _INDEX_OLIGO_MIN_LEN
     ):
         return True
-    windows ={(w.start, w.end): w for w in obs.distinct_value_windows}
+    windows = {(w.start, w.end): w for w in obs.distinct_value_windows}
     floor = _INDEX_VETO_MIN_SHARE * obs.probe.n_reads_sampled
     voters = [windows.get((s.start, s.end)) for s in obs.segments if s.kind == "random"]
     heard = [w for w in voters if w is None or w.n_sampled >= floor]
