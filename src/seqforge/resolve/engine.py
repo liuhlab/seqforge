@@ -371,7 +371,8 @@ def resolve_dataset(
     heads = {wp.observation.file.sha256: (wp.observation, wp.seqs) for wp in wps}
     operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
     described = records_describing([o.file for o in observations], records)
-    # The guard reads every file the manifest will seat, so it gets the roles a surplus lane joins.
+    # The guard reads every file the manifest will seat, a surplus lane included. The map is built
+    # here and passed in because the guard's module sits below this one and cannot import it.
     top = next((c for c in esc.candidates if c.technology == esc.winner), None)
     seated = index_tagged_roles(top, observations) if top is not None else {}
     esc = guard_bulk_win(esc, kb_specs, heads, seated, operator_value, hconf, described)
