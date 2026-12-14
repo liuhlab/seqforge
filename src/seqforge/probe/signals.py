@@ -416,6 +416,9 @@ def distinct_ratios(seqs: list[str], segments: list[Segment]) -> list[WindowDist
 RECURRENCE_WIDTHS = (6, 8, 10, 12)
 #: The bases beside a window whose variety tells a pool of values from copies of one molecule.
 RECURRENCE_FLANK = 8
+#: A column where one base holds at least this share of the called bases is constant sequence, and
+#: a window's flank starts past a stretch of such columns that follows it.
+RECURRENCE_FLANK_CONSTANT_SHARE = 0.85
 #: A window whose most common value holds more than this share of its tested reads is constant
 #: sequence (a linker, a homopolymer), which the scan reports but never ranks.
 RECURRENCE_CONSTANT_SHARE = 0.05
@@ -517,7 +520,8 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
     repeats; random bases at k of 10 or more do not. A PCR duplicate or a highly expressed
     transcript repeats too, but it repeats with its neighbouring bases, so the flank diversity is
     what tells it from a pool of values. The flank is the :data:`RECURRENCE_FLANK` bases after the
-    window, or before it where the range ends first; a window with room for neither is not cut.
+    window, past any constant stretch that follows it at once (poly-T after a barcode), or before
+    it where the range ends first; a window with room for neither is not cut.
 
     Chance repeats narrow k-mers: at the default budget about two reads in five share a random
     6-mer with another read. Real cDNA repeats more than uniform bases do, because its first bases
@@ -541,10 +545,12 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
         null = _column_shuffled(codes, lengths, start)
         uncalled, null_uncalled = (_uncalled_before(c) for c in (codes, null))
         flanks = _rolling_codes(codes, RECURRENCE_FLANK, base=5)
+        varied = _next_varied_column(codes)
         for k in widths:
-            # The flank follows the window, or precedes it where the range ends first.
+            # The flank follows the window, past any constant stretch right after it, or precedes
+            # it where the range ends first.
             cut = [
-                (s, s + k if s + k + RECURRENCE_FLANK <= stop else s - RECURRENCE_FLANK)
+                (s, _flank_start(s, k, stop, varied))
                 for s in range(start, stop - k + 1)
                 if s + k + RECURRENCE_FLANK <= stop or s - RECURRENCE_FLANK >= start
             ]
@@ -584,6 +590,31 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
         bounded=None if strongest is None else _bounded(windows, strongest),
         too_thin=not any(w.n_tested >= RECURRENCE_MIN_TESTED for w in windows),
     )
+
+
+def _next_varied_column(codes: np.ndarray) -> np.ndarray:
+    """For each column, the first column at or after it that is not constant sequence.
+
+    A barcode followed at once by poly-T, or by a fixed linker, would otherwise take its flank from
+    bases every read shares, and a pool of values would look like copies of one molecule. A column
+    with no called base counts as varied, so the stretch skipped is only one the reads show.
+    """
+    counts = np.stack([(codes == base).sum(axis=0) for base in range(4)])
+    called = counts.sum(axis=0)
+    constant = (called > 0) & (counts.max(axis=0) >= RECURRENCE_FLANK_CONSTANT_SHARE * called)
+    out = np.arange(codes.shape[1] + 1)
+    for col in range(codes.shape[1] - 1, -1, -1):
+        if constant[col]:
+            out[col] = out[col + 1]
+    return out
+
+
+def _flank_start(s: int, k: int, stop: int, varied: np.ndarray) -> int:
+    """Where the flank of window ``[s, s + k)`` starts: past a constant stretch if there is room."""
+    past = int(varied[s + k])
+    if past + RECURRENCE_FLANK <= stop:
+        return past
+    return s + k if s + k + RECURRENCE_FLANK <= stop else s - RECURRENCE_FLANK
 
 
 def _padded_to(seqs: list[str], width: int) -> np.ndarray:

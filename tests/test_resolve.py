@@ -4256,14 +4256,14 @@ def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
 
 
 def _plate_run(
-    tmp_path: Path, n: int, *, poly_g: int = 0, copies: int = 1
+    tmp_path: Path, n: int, *, poly_g: int = 0, copies: int = 1, umi: int = 10, poly_t: int = 30
 ) -> tuple[Path, Path]:
     """A DRUG-seq run sequenced 2x150, which no KB spec describes, so bulk wins on geometry.
 
-    R1 is a 10 bp well barcode from 96 values, a 10 bp UMI, polyT and then cDNA; R2 is cDNA. Random
-    bases stand in for cDNA. ``n`` molecules are each read ``copies`` times, in shuffled order, as
-    PCR duplicates are; ``poly_g`` more spots are all G in both reads, as a two-colour sequencer
-    reads a cluster that gave no signal.
+    R1 is a 10 bp well barcode from 96 values, a ``umi`` bp UMI, ``poly_t`` T and then cDNA; R2 is
+    cDNA. Random bases stand in for cDNA. ``n`` molecules are each read ``copies`` times, in
+    shuffled order, as PCR duplicates are; ``poly_g`` more spots are all G in both reads, as a
+    two-colour sequencer reads a cluster that gave no signal.
     """
     rng = random.Random(7)
 
@@ -4271,7 +4271,10 @@ def _plate_run(
         return "".join(rng.choice("ACGT") for _ in range(k))
 
     wells = [bases(10) for _ in range(96)]
-    spots = [(rng.choice(wells) + bases(10) + "T" * 30 + bases(100), bases(150)) for _ in range(n)]
+    spots = [
+        (rng.choice(wells) + bases(umi) + "T" * poly_t + bases(140 - umi - poly_t), bases(150))
+        for _ in range(n)
+    ]
     spots = [*(spot for spot in spots for _ in range(copies)), *[("G" * 150, "G" * 150)] * poly_g]
     rng.shuffle(spots)
     barcode, cdna = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
@@ -4334,6 +4337,10 @@ def test_unexplained_recurrence_in_a_cdna_window_asks_a_human_naming_the_file_an
         # Every molecule read twice: half of each window's (value, flank) pairs are copies, which
         # halves the flank diversity and the strength with it.
         pytest.param({"copies": 2}, id="heavy-PCR-duplicates"),
+        # No UMI: the barcode is followed at once by poly-T, so the bases beside it are the same in
+        # every read and a pool of values would look like copies of a few molecules. The stretch is
+        # short because bulk sets aside a read whose barcode a long one follows (a known limit).
+        pytest.param({"umi": 0, "poly_t": 12}, id="barcode-followed-by-poly-T"),
     ],
 )
 def test_a_pool_hidden_by_sequencer_or_pcr_artefacts_still_asks(
