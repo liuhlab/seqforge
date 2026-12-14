@@ -395,11 +395,14 @@ def guard_bulk_win(
     the run; they only add a reason, and never enter the evidence or move the winner. Any reason
     asks one Question listing them all, and the compile stops at exit 4. A barcoded winner, or one
     whose sample is one cell, is never checked, so its verdict cannot move; nor is a winner outside
-    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks were never measured on.
+    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks were never measured on. A record that
+    files the run under a library strategy that is not RNA (see :func:`_strategy_veto`) is no reason
+    but an open Conflict beside the Question, in the same stop.
 
     An operator's assertion that names the winner (``operator_value``) answers the question before
     it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with one resolved
-    Conflict per reason, the way an assertion that breaks a processing-divergent tie is recorded. A
+    Conflict per reason, and the strategy Conflict resolved, the way an assertion that breaks a
+    processing-divergent tie is recorded. A
     harvested or recipe hypothesis does not answer it, because the question is for a person and
     prose naming bulk RNA-seq is common in a plate-barcoded paper.
     """
@@ -425,7 +428,10 @@ def guard_bulk_win(
         _method_names(top, records),
     )
     reasons = [r for r in checks if r]
-    if not reasons:
+    # Checked here, after the gate on an open Conflict, so that it joins the reasons in one stop
+    # rather than ending the guard before they are collected.
+    veto = _strategy_veto(top, records)
+    if not reasons and veto is None:
         return esc
     if resolve_chemistry_id(operator_value, specs) == esc.winner:
         settled = top.model_copy(update={"rung_resolved": {**top.rung_resolved, "chemistry": 0}})
@@ -435,11 +441,18 @@ def guard_bulk_win(
             conflicts=[
                 *esc.conflicts,
                 *(_guard_settled_conflict(top, r, hypothesis_confidence) for r in reasons),
+                *([_settle_strategy_veto(veto, top.technology)] if veto else []),
             ],
             rung_reached=0,
         )
+    opened = [*esc.conflicts, *([veto] if veto else [])]
+    if not reasons:
+        # An open Conflict alone stops at exit 4 and leaves the winner standing, as every other
+        # observed-against-asserted Conflict does.
+        return replace(esc, conflicts=opened)
     return replace(
         esc,
+        conflicts=opened,
         questions=[_guard_question(esc.winner, reasons)],
         rung_reached=7,
         winner=None,
@@ -725,6 +738,90 @@ def _method_names(top: Candidate, records: Sequence[ArchiveRecord]) -> GuardReas
             confidence=1.0,
         ),
         finding="an archive record of the run names a sample-pooled method",
+    )
+
+
+#: The library strategies whose libraries are RNA, from the ``typeLibraryStrategy`` vocabulary of the
+#: SRA experiment schema: each is one whose documentation there says it sequences RNA, a
+#: transcriptome or cDNA. Read from the schema ENA publishes, at
+#: https://github.com/enasequence/schema/blob/21aab62650e2f918b79d610c22d0d2b1b3b1e050/src/main/resources/uk/ac/ebi/ena/sra/schema/SRA.experiment.xsd
+#: AMPLICON ("PCR or RT-PCR products") and Targeted-Capture name no molecule, so they are not here.
+RNA_LIBRARY_STRATEGIES = frozenset(
+    {
+        "RNA-Seq",
+        "ssRNA-seq",
+        "snRNA-seq",
+        "miRNA-Seq",
+        "ncRNA-Seq",
+        "FL-cDNA",
+        "EST",
+        "RIP-Seq",
+        "Ribo-Seq",
+    }
+)
+#: The vocabulary's own "library strategy not listed", which declares nothing to disagree with.
+_UNLISTED_STRATEGY = "OTHER"
+_NOT_VETOED = frozenset(s.casefold() for s in (*RNA_LIBRARY_STRATEGIES, _UNLISTED_STRATEGY))
+
+
+def _strategy_veto(top: Candidate, records: Sequence[ArchiveRecord]) -> Conflict | None:
+    """An experiment record that files the run under a library strategy that is not RNA.
+
+    The bytes say the winner, an RNA library, and the record says, for instance, ATAC-seq: an
+    observed value against an asserted one, surfaced open for a human, never picked by code. Only
+    the strategy is read. The library source is not, because RNA-Seq experiments filed as GENOMIC
+    are common. A record with no strategy, or OTHER, declares nothing and raises nothing.
+    """
+    declared = sorted(
+        {
+            (record.accession, attr.value.strip())
+            for record in records
+            for attr in record.attributes
+            if attr.name == "library_strategy" and attr.value.strip()
+        }
+    )
+    vetoing = [(acc, s) for acc, s in declared if s.casefold() not in _NOT_VETOED]
+    if not vetoing:
+        return None
+    return Conflict(
+        id=f"conflict-library-strategy-{top.technology}",
+        field="library.chemistry",
+        kind="observed_vs_asserted",
+        positions=[
+            ConflictPosition(
+                value=top.technology,
+                basis="observed",
+                evidence=sorted(top.role_assignment.assignment.values()),
+                confidence=0.99,
+            ),
+            ConflictPosition(
+                value=", ".join(dict.fromkeys(s for _acc, s in vetoing)),
+                basis="asserted",
+                evidence=sorted({acc for acc, _s in vetoing}),
+                confidence=1.0,
+            ),
+        ],
+        decidable_by=["user"],
+        status="open",
+    )
+
+
+def _settle_strategy_veto(veto: Conflict, winner: str) -> Conflict:
+    """The strategy Conflict, resolved by an assertion naming the winner."""
+    return veto.model_copy(
+        update={
+            "status": "resolved",
+            "resolution": Resolution(
+                chosen_value=winner,
+                basis="asserted",
+                rung=0,
+                decided_by="code",
+                note=(
+                    "an experiment record files the run under a library strategy that is not RNA; "
+                    "an assertion named the winner, so it stands on that assertion at rung 0"
+                ),
+            ),
+        }
     )
 
 

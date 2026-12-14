@@ -4554,10 +4554,18 @@ def test_a_constant_block_or_a_read_name_tag_in_a_cdna_read_asks_a_human_naming_
     }
 
 
-def _deposit(*, study: str, experiment: str, submitted: tuple[str, ...] = ()) -> ArchiveRecordSet:
+def _deposit(
+    *,
+    study: str,
+    experiment: str,
+    submitted: tuple[str, ...] = (),
+    strategy: str | None = None,
+    source: str | None = None,
+) -> ArchiveRecordSet:
     """A deposit of one study, sample, experiment and run ``SRR000001``, as the archive reader
-    labels them: ``study`` is the study abstract, ``experiment`` the design description, and
-    ``submitted`` the original filenames the run declares."""
+    labels them: ``study`` is the study abstract, ``experiment`` the design description,
+    ``submitted`` the original filenames the run declares, and ``strategy`` and ``source`` the
+    experiment's library strategy and source, each left out when ``None``."""
     return ArchiveRecordSet(
         source="test",
         query="PRJNA000001",
@@ -4572,6 +4580,11 @@ def _deposit(*, study: str, experiment: str, submitted: tuple[str, ...] = ()) ->
                 level="experiment",
                 accession="SRX000001",
                 parent="SAMN000001",
+                attributes=[
+                    RecordAttribute(name=name, value=value)
+                    for name, value in (("library_strategy", strategy), ("library_source", source))
+                    if value
+                ],
                 free_text=[FreeText(label="design_description", text=experiment)],
             ),
             ArchiveRecord(
@@ -4652,24 +4665,33 @@ def test_a_record_naming_a_sample_pooled_method_asks_a_human(
 
 
 @pytest.mark.parametrize(
-    ("hypothesis", "answered"),
+    ("hypothesis", "answered", "strategy"),
     [
-        pytest.param(None, False, id="no-claim"),
+        pytest.param(None, False, None, id="no-claim"),
         # Prose naming bulk is not a person who looked at the library, so it answers nothing.
         pytest.param(
             Hypothesis(value="bulk-rnaseq", id="harvest", confidence=0.9),
             False,
+            None,
             id="harvested-bulk-answers-neither",
         ),
         pytest.param(
             Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
             True,
+            None,
             id="operator-answers-both",
+        ),
+        # The record also files the run as ATAC-seq: the same assertion settles that Conflict too.
+        pytest.param(
+            Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+            True,
+            "ATAC-seq",
+            id="operator-answers-the-strategy-too",
         ),
     ],
 )
 def test_a_scan_hit_and_a_method_name_stop_once_and_one_assertion_answers_both(
-    tmp_path: Path, hypothesis: Hypothesis, answered: bool
+    tmp_path: Path, hypothesis: Hypothesis, answered: bool, strategy: str | None
 ) -> None:
     """Every reason the guard finds in a run goes into one stop, and one assertion settles them all.
 
@@ -4683,6 +4705,7 @@ def test_a_scan_hit_and_a_method_name_stop_once_and_one_assertion_answers_both(
         study="Compound screen.",
         experiment="A DRUG-seq plate.",
         submitted=(barcode.name, cdna.name),
+        strategy=strategy,
     )
 
     out = resolve_dataset(
@@ -4706,6 +4729,57 @@ def test_a_scan_hit_and_a_method_name_stop_once_and_one_assertion_answers_both(
         "conflict-unexplained-recurrence-asserted-bulk-rnaseq",
         "conflict-method-name-asserted-bulk-rnaseq",
     } <= resolved
+    assert not [c for c in out.result.conflicts if c.status == "open"]
+    assert ("conflict-library-strategy-bulk-rnaseq" in resolved) == (strategy is not None)
+
+
+@pytest.mark.parametrize(
+    ("strategy", "source", "vetoed"),
+    [
+        pytest.param("ATAC-seq", "GENOMIC", True, id="atac-seq-is-not-rna"),
+        # An absent or uninformative strategy says nothing, so it cannot disagree with the bytes.
+        pytest.param(None, None, False, id="missing-strategy"),
+        pytest.param("OTHER", "TRANSCRIPTOMIC", False, id="other"),
+        # The source is not read: thousands of RNA-Seq experiments are filed as GENOMIC.
+        pytest.param("RNA-Seq", "GENOMIC", False, id="rna-seq-filed-as-genomic"),
+    ],
+)
+def test_a_record_declaring_a_strategy_outside_rna_is_an_open_conflict(
+    tmp_path: Path, strategy: str | None, source: str | None, vetoed: bool
+) -> None:
+    """An experiment record that files the run under a strategy that is not RNA stops a bulk win.
+
+    The bytes say bulk RNA-seq and the record says, for instance, ATAC-seq: an observed value
+    against an asserted one, which a human decides. It surfaces as an open Conflict at exit 4,
+    naming the experiment and its strategy; the winner the bytes chose does not move.
+    """
+    r1, r2 = (
+        path.rename(path.with_name(path.name.replace("SIM", "SRR000001")))
+        for path in _split_run(tmp_path)
+    )
+    records = _deposit(study="Liver.", experiment="Libraries.", strategy=strategy, source=source)
+
+    out = resolve_dataset(
+        [r1, r2], registry=registry_for(kb.load_spec(TECH)), records=records, use_cache=False
+    )
+
+    assert out.result.candidates[0].technology == "bulk-rnaseq"
+    still_open = [c for c in out.result.conflicts if c.status == "open"]
+    if not vetoed:
+        assert out.exit_code() == 0
+        assert not still_open
+        return
+    assert out.exit_code() == 4
+    [conflict] = still_open
+    assert conflict.id == "conflict-library-strategy-bulk-rnaseq"
+    assert conflict.field == "library.chemistry"
+    assert conflict.kind == "observed_vs_asserted"
+    assert {(p.value, p.basis) for p in conflict.positions} == {
+        ("bulk-rnaseq", "observed"),
+        ("ATAC-seq", "asserted"),
+    }
+    [declared] = [p for p in conflict.positions if p.basis == "asserted"]
+    assert declared.evidence == ["SRX000001"]
 
 
 def test_a_barcoded_winner_is_not_scanned_even_when_its_cdna_read_recurs(
