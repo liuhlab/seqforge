@@ -752,9 +752,11 @@ def _method_names(top: Candidate, records: Sequence[ArchiveRecord]) -> GuardReas
 
 #: The library strategies whose libraries are RNA, from the ``typeLibraryStrategy`` vocabulary of the
 #: SRA experiment schema: each is one whose documentation there says it sequences RNA, a
-#: transcriptome or cDNA. Read from the schema ENA publishes, at
+#: transcriptome or cDNA, or, for Inverse rRNA, depletes ribosomal RNA from one. Read from the
+#: schema ENA publishes, at
 #: https://github.com/enasequence/schema/blob/21aab62650e2f918b79d610c22d0d2b1b3b1e050/src/main/resources/uk/ac/ebi/ena/sra/schema/SRA.experiment.xsd
-#: AMPLICON ("PCR or RT-PCR products") and Targeted-Capture name no molecule, so they are not here.
+#: AMPLICON ("PCR or RT-PCR products") and Targeted-Capture name no molecule, and they are left out
+#: on purpose: a bulk win filed under either asks a human.
 RNA_LIBRARY_STRATEGIES = frozenset(
     {
         "RNA-Seq",
@@ -766,6 +768,7 @@ RNA_LIBRARY_STRATEGIES = frozenset(
         "EST",
         "RIP-Seq",
         "Ribo-Seq",
+        "Inverse rRNA",
     }
 )
 #: The vocabulary's own "library strategy not listed", which declares nothing to disagree with.

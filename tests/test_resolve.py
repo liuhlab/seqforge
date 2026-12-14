@@ -4752,6 +4752,8 @@ def test_a_scan_hit_and_a_method_name_stop_once_and_one_assertion_answers_both(
         pytest.param("OTHER", "TRANSCRIPTOMIC", False, id="other"),
         # The source is not read: thousands of RNA-Seq experiments are filed as GENOMIC.
         pytest.param("RNA-Seq", "GENOMIC", False, id="rna-seq-filed-as-genomic"),
+        # Ribosomal RNA depleted from total RNA: an RNA library, though its name says no "RNA-Seq".
+        pytest.param("Inverse rRNA", "TRANSCRIPTOMIC", False, id="inverse-rrna-is-rna"),
     ],
 )
 def test_a_record_declaring_a_strategy_outside_rna_is_an_open_conflict(
