@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from typing import Literal
 
 from ..kb.loader import sample_pooled_methods
 from ..kb.match import resolve_chemistry_id
@@ -357,6 +358,13 @@ def escalate(
     )
 
 
+#: The kinds of reason the guard after a bulk win collects, each naming the resolved Conflict an
+#: assertion leaves, ``conflict-<kind>-asserted-<winner>``.
+GuardKind = Literal[
+    "unexplained-recurrence", "unscorable-file", "constant-block", "read-name-tag", "method-name"
+]
+
+
 @dataclass(frozen=True)
 class GuardReason:
     """One reason the guard after a bulk win has to doubt it, kept apart until the guard decides.
@@ -367,7 +375,7 @@ class GuardReason:
     keeps it; ``kind`` names that Conflict, ``conflict-<kind>-asserted-<winner>``.
     """
 
-    kind: str
+    kind: GuardKind
     prompt: str
     observed: ConflictPosition
     finding: str

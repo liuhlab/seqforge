@@ -68,6 +68,7 @@ from seqforge.resolve import (
     exit_code_for,
     resolve_dataset,
 )
+from seqforge.resolve.escalate import GuardKind
 
 #: Every random choice in every step derives from this seed.
 SEED = 20261211
@@ -933,7 +934,7 @@ def cmd_measure(args: argparse.Namespace) -> None:
 
 #: The bulk guard's reasons, by the kind its resolved Conflict is named after, and the column each
 #: gets in the verdicts.
-GUARD_CHECKS = {
+GUARD_CHECKS: dict[GuardKind, str] = {
     "unexplained-recurrence": "recurrence",
     "unscorable-file": "unscorable",
     "constant-block": "constant_block",
