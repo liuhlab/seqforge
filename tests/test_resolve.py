@@ -4255,11 +4255,15 @@ def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
 # ------------------------------------------------------------ unexplained recurrence in cDNA
 
 
-def _plate_run(tmp_path: Path, n: int) -> tuple[Path, Path]:
+def _plate_run(
+    tmp_path: Path, n: int, *, poly_g: int = 0, copies: int = 1
+) -> tuple[Path, Path]:
     """A DRUG-seq run sequenced 2x150, which no KB spec describes, so bulk wins on geometry.
 
     R1 is a 10 bp well barcode from 96 values, a 10 bp UMI, polyT and then cDNA; R2 is cDNA. Random
-    bases stand in for cDNA.
+    bases stand in for cDNA. ``n`` molecules are each read ``copies`` times, in shuffled order, as
+    PCR duplicates are; ``poly_g`` more spots are all G in both reads, as a two-colour sequencer
+    reads a cluster that gave no signal.
     """
     rng = random.Random(7)
 
@@ -4267,11 +4271,12 @@ def _plate_run(tmp_path: Path, n: int) -> tuple[Path, Path]:
         return "".join(rng.choice("ACGT") for _ in range(k))
 
     wells = [bases(10) for _ in range(96)]
+    spots = [(rng.choice(wells) + bases(10) + "T" * 30 + bases(100), bases(150)) for _ in range(n)]
+    spots = [*(spot for spot in spots for _ in range(copies)), *[("G" * 150, "G" * 150)] * poly_g]
+    rng.shuffle(spots)
     barcode, cdna = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
-    _write_fastq_gz(
-        barcode, [rng.choice(wells) + bases(10) + "T" * 30 + bases(100) for _ in range(n)]
-    )
-    _write_fastq_gz(cdna, [bases(150) for _ in range(n)])
+    _write_fastq_gz(barcode, [r1 for r1, _ in spots])
+    _write_fastq_gz(cdna, [r2 for _, r2 in spots])
     return barcode, cdna
 
 
@@ -4318,6 +4323,39 @@ def test_unexplained_recurrence_in_a_cdna_window_asks_a_human_naming_the_file_an
     assert re.search(r"[ACGTN]{6,}", question.prompt) is None, "no read or k-mer in the evidence"
     assert "seqforge-kb-author" in question.prompt
     assert "--assert-chemistry bulk-rnaseq" in question.prompt
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        # 50 of 650 spots read as all G: the one value holds 8% of every window, over the 5% at
+        # which a window counts as constant sequence, so no window could be scored.
+        pytest.param({"poly_g": 50}, id="poly-G-spots-over-the-constant-gate"),
+        # Every molecule read twice: half of each window's (value, flank) pairs are copies, which
+        # halves the flank diversity and the strength with it.
+        pytest.param({"copies": 2}, id="heavy-PCR-duplicates"),
+    ],
+)
+def test_a_pool_hidden_by_sequencer_or_pcr_artefacts_still_asks(
+    tmp_path: Path, shape: dict[str, int]
+) -> None:
+    """Spots of poly-G and copies of one molecule do not hide a well barcode from the guard.
+
+    A two-colour sequencer reads a cluster with no signal as all G, and a library amplified hard
+    holds the same molecule many times; real plate runs missed the bar for each. The guard drops a
+    spot that is mostly G in any read and keeps one of each set of identical spots before it scans,
+    so the plate asks as a clean one does.
+    """
+    barcode, cdna = _plate_run(tmp_path, 600, **shape)
+
+    out = resolve_dataset(
+        [barcode, cdna], registry=registry_for(kb.load_spec(TECH)), use_cache=False
+    )
+
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    assert f"{barcode.name} at [" in question.prompt
 
 
 def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_asserted(

@@ -428,6 +428,40 @@ RECURRENCE_HOLD_SHARE = 0.5
 #: The seed of the column shuffle that measures chance, fixed so that one head always scores the same.
 RECURRENCE_SHUFFLE_SEED = 0
 
+#: A spot goes before the scan when any of its reads has at least this share of its called bases
+#: as G: a two-colour sequencer reads a cluster that gave no signal as G.
+RECURRENCE_POLY_G_SHARE = 0.8
+
+
+def prepare_spots(heads: list[list[str]]) -> list[list[str]]:
+    """The heads of one run as the recurrence scan reads them: poly-G spots out, copies collapsed.
+
+    ``heads`` holds every file of the run, read i of each file forming spot i; a spot past the
+    shortest head is not whole and goes. A spot goes when any of its reads has at least
+    :data:`RECURRENCE_POLY_G_SHARE` of its called bases as G, because poly-G in a few percent of
+    reads holds every window over the constant-sequence gate. Poly-T stays: it follows a well
+    barcode in a real library. Identical spots then collapse to their first, because a PCR
+    duplicate repeats a value with its own flank and so lowers the flank diversity of a real
+    pool; two spots that share a barcode but differ anywhere else both stay. Returns each file's
+    kept reads, in order.
+    """
+    n = min((len(h) for h in heads), default=0)
+    seen: set[tuple[str, ...]] = set()
+    keep: list[int] = []
+    for i in range(n):
+        spot = tuple(h[i] for h in heads)
+        if spot in seen or any(_mostly_g(read) for read in spot):
+            continue
+        seen.add(spot)
+        keep.append(i)
+    return [[h[i] for i in keep] for h in heads]
+
+
+def _mostly_g(read: str) -> bool:
+    called = sum(read.count(base) for base in "ACGT")
+    return called > 0 and read.count("G") >= RECURRENCE_POLY_G_SHARE * called
+
+
 #: Base code per ASCII byte: ACGT are 0-3, anything uncalled is 4.
 _BASE_CODE = np.full(256, 4, dtype=np.int64)
 _BASE_CODE[np.frombuffer(b"ACGT", dtype=np.uint8)] = np.arange(4)

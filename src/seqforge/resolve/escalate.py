@@ -40,7 +40,12 @@ from ..models.blocker import (
 from ..models.conflict import Conflict, ConflictPosition, Resolution
 from ..models.observation import Observation
 from ..models.resolve import Candidate, Question, RoleAssignment
-from ..probe.signals import RECURRENCE_MIN_TESTED, WindowRecurrence, recurrence_scan
+from ..probe.signals import (
+    RECURRENCE_MIN_TESTED,
+    WindowRecurrence,
+    prepare_spots,
+    recurrence_scan,
+)
 from .confuse import (
     is_processing_equivalent,
     narrows_to,
@@ -429,18 +434,24 @@ def _unexplained_recurrence(
 
     A plate's well barcode repeats a pool of values at a fixed offset, each beside a different UMI,
     and cDNA does not. Each such window is scanned over the head already in memory (``heads`` maps
-    a file hash to its basename and reads); strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more
+    a file hash to its basename and reads), once :func:`prepare_spots` has dropped poly-G spots and
+    collapsed copies across the winner's files; strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more
     in any file is one reason. A head too thin to judge is no reason; it comes back as a note for the
     winner's evidence. The window reported is a candidate for review, and nothing copies it into a
     read layout, a recipe or a STARsolo parameter.
     """
     reads = {r.id: r for r in spec.reads}
+    assigned = sorted(
+        (role, sha) for role, sha in top.role_assignment.assignment.items() if sha in heads
+    )
+    # The run's files are read together, so a spot dropped or collapsed goes from every file.
+    prepared = prepare_spots([heads[sha][1] for _role, sha in assigned])
     strong: list[tuple[str, str, WindowRecurrence]] = []
     thin: list[str] = []
-    for role, sha in sorted(top.role_assignment.assignment.items()):
-        if sha not in heads or role not in reads:
+    for (role, sha), head in zip(assigned, prepared, strict=True):
+        if role not in reads:
             continue
-        basename, head = heads[sha]
+        basename = heads[sha][0]
         read = reads[role]
         for el in read.elements:
             if el.type != "cdna" or el.start is None:  # a floating element is out of reach
