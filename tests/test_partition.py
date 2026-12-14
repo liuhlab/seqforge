@@ -27,7 +27,7 @@ from seqforge.cli.manifest import _fill_manifest_pipeline
 pytestmark = pytest.mark.xdist_group("two-chemistry-project")
 
 
-def _reads(tech: str, *, n: int = 400, seed: int = 0) -> dict[str, list[str]]:
+def _reads(tech: str, *, n: int = 600, seed: int = 0) -> dict[str, list[str]]:
     """Generator reads for ``tech``; a 10x v3 chemistry gets REAL whitelist barcodes in R1 (see
     :func:`_real_cbs`) so it hits the shipped whitelist on the real-registry pipeline path."""
     reads = kb.generate_reads(kb.load_spec(tech), n=n, seed=seed)

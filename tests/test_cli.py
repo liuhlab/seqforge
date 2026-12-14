@@ -1346,7 +1346,7 @@ def test_manifest_fill_on_a_three_run_dataset_keeps_every_file(tmp_path: Path) -
     accessions = [f"SRR2871655{i}" for i in range(3, 6)]
     paths: list[str] = []
     for i, acc in enumerate(accessions):
-        reads = kb.generate_reads(spec, n=400, seed=i)
+        reads = kb.generate_reads(spec, n=600, seed=i)
         run_dir = tmp_path / "data" / f"SRX2428313{i}"
         run_dir.mkdir(parents=True)
         for mate, role in (("1", "R1"), ("2", "R2")):
@@ -1705,9 +1705,13 @@ def _no_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _paired_reads(tmp_path: Path) -> list[str]:
-    """A tiny bulk pair for a `run` that stops at harvest, before a read is probed."""
+    """A small bulk pair for a `run` that stops at harvest, before a read is probed.
+
+    Deep enough that a `run` without the LLM, which goes on past harvest, gets a head the bulk
+    guard can score.
+    """
     spec = kb.load_spec("bulk-rnaseq")
-    reads = kb.generate_reads(spec, n=50, seed=0)
+    reads = kb.generate_reads(spec, n=600, seed=0)
     f1, f2 = tmp_path / "s_R1.fastq.gz", tmp_path / "s_R2.fastq.gz"
     write_fastq_gz(f1, reads["R1"])
     write_fastq_gz(f2, reads["R2"])

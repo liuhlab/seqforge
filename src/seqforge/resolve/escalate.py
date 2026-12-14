@@ -41,7 +41,9 @@ from ..models.conflict import Conflict, ConflictPosition, Resolution
 from ..models.observation import Observation
 from ..models.resolve import Candidate, Question, RoleAssignment
 from ..probe.signals import (
+    RECURRENCE_CONSTANT_SHARE,
     RECURRENCE_MIN_TESTED,
+    RecurrenceScan,
     WindowRecurrence,
     prepare_spots,
     recurrence_scan,
@@ -377,8 +379,9 @@ def guard_bulk_win(
     A DRUG-seq plate sequenced 2x150 is two long reads to the bulk fallback, which explains every
     byte by geometry and wins with nothing standing against it; the plate then compiles as one
     sample. So once such a winner stands with no Blocker and no open Conflict, the guard collects
-    every reason to doubt it, then decides once. Today the one reason is **Unexplained
-    recurrence** (see :func:`_unexplained_recurrence`). Any reason asks one Question listing them
+    every reason to doubt it, then decides once: **Unexplained recurrence** in a window the winner
+    declares cDNA (see :func:`_unexplained_recurrence`), and a file in which the scan could score
+    no window at all (see :func:`_unscorable_files`). Any reason asks one Question listing them
     all, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell, is
     never checked, so its verdict cannot move; nor is a winner outside
     :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks were never measured on.
@@ -401,13 +404,10 @@ def guard_bulk_win(
     if esc.winner not in RECURRENCE_BAR_MEASURED_ON:
         return esc
     top = next(c for c in esc.candidates if c.technology == esc.winner)
-    recurrence, thin = _unexplained_recurrence(top, specs[esc.winner], heads)
-    reasons = [recurrence] if recurrence is not None else []
+    scans = _scan_cdna(top, specs[esc.winner], heads)
+    reasons = [r for r in (_unexplained_recurrence(top, scans), _unscorable_files(top, scans)) if r]
     if not reasons:
-        if not thin:
-            return esc
-        noted = top.model_copy(update={"evidence": [*top.evidence, *thin]})
-        return replace(esc, candidates=[noted if c is top else c for c in esc.candidates])
+        return esc
     if resolve_chemistry_id(operator_value, specs) == esc.winner:
         settled = top.model_copy(update={"rung_resolved": {**top.rung_resolved, "chemistry": 0}})
         return replace(
@@ -427,51 +427,65 @@ def guard_bulk_win(
     )
 
 
-def _unexplained_recurrence(
-    top: Candidate, spec: Spec, heads: dict[str, tuple[str, list[str]]]
-) -> tuple[GuardReason | None, list[str]]:
-    """Scan each fixed window the winner declares cDNA for values that repeat beside new flanks.
+@dataclass(frozen=True)
+class _CdnaScan:
+    """One fixed range a winner declares cDNA, in one file, and what the recurrence scan found."""
 
-    A plate's well barcode repeats a pool of values at a fixed offset, each beside a different UMI,
-    and cDNA does not. Each such window is scanned over the head already in memory (``heads`` maps
-    a file hash to its basename and reads), once :func:`prepare_spots` has dropped poly-G spots and
-    collapsed copies across the winner's files; strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more
-    in any file is one reason. A head too thin to judge is no reason; it comes back as a note for the
-    winner's evidence. The window reported is a candidate for review, and nothing copies it into a
-    read layout, a recipe or a STARsolo parameter.
+    basename: str
+    sha: str
+    start: int
+    end: int
+    scan: RecurrenceScan
+
+
+def _scan_cdna(
+    top: Candidate, spec: Spec, heads: dict[str, tuple[str, list[str]]]
+) -> list[_CdnaScan]:
+    """Scan each fixed range the winner declares cDNA, in every assigned file with a head.
+
+    ``heads`` maps a file hash to its basename and the reads already in memory. The run's files are
+    prepared together by :func:`prepare_spots`, which drops poly-G spots and collapses copies, so
+    a spot dropped or collapsed goes from every file. A floating cDNA element is out of reach.
     """
     reads = {r.id: r for r in spec.reads}
     assigned = sorted(
         (role, sha) for role, sha in top.role_assignment.assignment.items() if sha in heads
     )
-    # The run's files are read together, so a spot dropped or collapsed goes from every file.
     prepared = prepare_spots([heads[sha][1] for _role, sha in assigned])
-    strong: list[tuple[str, str, WindowRecurrence]] = []
-    thin: list[str] = []
+    scans: list[_CdnaScan] = []
     for (role, sha), head in zip(assigned, prepared, strict=True):
         if role not in reads:
             continue
-        basename = heads[sha][0]
         read = reads[role]
         for el in read.elements:
-            if el.type != "cdna" or el.start is None:  # a floating element is out of reach
+            if el.type != "cdna" or el.start is None:
                 continue
             end = el.end or read.max_len or max((len(s) for s in head), default=0)
             scan = recurrence_scan(head, el.start, end)
-            best = scan.strongest
-            if scan.too_thin:
-                thin.append(
-                    f"unexplained recurrence not judged in {basename} [{el.start},{end}): no "
-                    f"window had {RECURRENCE_MIN_TESTED} reads to test, so the head is too thin"
-                )
-            elif best is not None and (best.strength or 0.0) >= UNEXPLAINED_RECURRENCE_BAR:
-                strong.append((basename, sha, best))
+            scans.append(_CdnaScan(heads[sha][0], sha, el.start, end, scan))
+    return scans
+
+
+def _unexplained_recurrence(top: Candidate, scans: list[_CdnaScan]) -> GuardReason | None:
+    """Values that repeat beside new flanks in a window the winner declares cDNA.
+
+    A plate's well barcode repeats a pool of values at a fixed offset, each beside a different UMI,
+    and cDNA does not. Strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more in any file is one
+    reason. The window reported is a candidate for review, and nothing copies it into a read
+    layout, a recipe or a STARsolo parameter.
+    """
+    strong = [
+        (c.basename, c.sha, c.scan.strongest)
+        for c in scans
+        if c.scan.strongest is not None
+        and (c.scan.strongest.strength or 0.0) >= UNEXPLAINED_RECURRENCE_BAR
+    ]
     if not strong:
-        return None, thin
+        return None
     evidence = "; ".join(_recurrence_evidence(name, w) for name, _sha, w in strong)
     winner = top.technology
     name, sha, w = max(strong, key=lambda s: s[2].strength or 0.0)
-    reason = GuardReason(
+    return GuardReason(
         kind="unexplained-recurrence",
         prompt=(
             f"Unexplained recurrence: {evidence} (the bar is {UNEXPLAINED_RECURRENCE_BAR:.2f}). "
@@ -489,7 +503,59 @@ def _unexplained_recurrence(
         finding="a window the winner declares cDNA repeats beyond chance and nothing in the KB "
         "explains it",
     )
-    return reason, thin
+
+
+def _unscorable_files(top: Candidate, scans: list[_CdnaScan]) -> GuardReason | None:
+    """Files the winner declares cDNA in which the scan could score no window, judged per file.
+
+    Such a file can show neither a pool of values nor its absence: too few reads reached a window
+    to test, or every window holds one value in so many reads that the scan reads it as constant
+    sequence. Missing evidence is not proof of a barcodeless library, so every such file of the run
+    goes into one reason that names each file and why.
+    """
+    by_file: dict[str, list[_CdnaScan]] = {}
+    for c in scans:
+        by_file.setdefault(c.sha, []).append(c)
+    unscored = [
+        ranges for ranges in by_file.values() if all(c.scan.strongest is None for c in ranges)
+    ]
+    if not unscored:
+        return None
+    evidence = "; ".join(
+        f"{ranges[0].basename} " + ", ".join(_unscored_evidence(c) for c in ranges)
+        for ranges in unscored
+    )
+    names = ", ".join(ranges[0].basename for ranges in unscored)
+    winner = top.technology
+    return GuardReason(
+        kind="unscorable-file",
+        prompt=(
+            f"Unscorable file: {evidence}. {winner} calls each read named here cDNA, but with no "
+            "window scored the scan cannot tell cDNA from a pool of barcode values there, so a human "
+            f"must review the library before it compiles as {winner}."
+        ),
+        observed=ConflictPosition(
+            value=f"no window scored in {names}",
+            basis="observed",
+            evidence=[ranges[0].sha for ranges in unscored],
+            confidence=1.0,
+        ),
+        finding="a file the winner declares cDNA has no window the scan could score, so nothing "
+        "showed it holds no pool of barcode values",
+    )
+
+
+def _unscored_evidence(c: _CdnaScan) -> str:
+    """Why one range had no window scored, as numbers only."""
+    if c.scan.too_thin:
+        why = f"no window had {RECURRENCE_MIN_TESTED} reads to test"
+    else:
+        why = (
+            f"every window with {RECURRENCE_MIN_TESTED} reads to test has one value in more "
+            f"than {RECURRENCE_CONSTANT_SHARE:.0%} of them, so the scan reads it as constant "
+            "sequence"
+        )
+    return f"[{c.start},{c.end}): {why}"
 
 
 def _recurrence_evidence(basename: str, w: WindowRecurrence) -> str:

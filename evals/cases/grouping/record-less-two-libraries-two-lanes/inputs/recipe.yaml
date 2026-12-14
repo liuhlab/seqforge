@@ -18,14 +18,15 @@
 # fixture's onlist. Bulk needs no whitelist. The bug is in the filename path and is chemistry-blind,
 # so the cheapest chemistry that decides from bytes alone is the right one.
 #
-# `n` IS PER FILE, so 400 here is 3200 reads written across eight files — four times what a one-library
+# `n` IS PER FILE, so 600 here is 4800 reads written across eight files — four times what a one-library
 # case writes. It is low on purpose and costs this case nothing: bulk is decided by the distinct-ratio
-# of two cDNA mates, a support 400 reads settle exactly as `spec/bulk-pe-bytes-only`'s 3000 do, and
-# the subject here is the filenames.
+# of two cDNA mates, a support 600 reads settle exactly as `spec/bulk-pe-bytes-only`'s 3000 do, and
+# the subject here is the filenames. It is not lower because the bulk guard asks about a file whose
+# head is too thin for its scan to score.
 generate:
   kind: spec
   spec: bulk-rnaseq
-  n: 400
+  n: 600
   seed: 0
   onlists: none
   deposit:

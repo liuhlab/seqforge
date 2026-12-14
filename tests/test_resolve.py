@@ -1057,7 +1057,7 @@ def two_chemistry_multi(tmp_path_factory: pytest.TempPathFactory) -> Any:
     reg = registry_for(v3)
     paths: list[Path] = []
     for acc, spec, keys in (("SRR1", v3, ("R1", "R2")), ("SRR2", bulk, ("R1", "R2"))):
-        reads = kb.generate_reads(spec, n=400, seed=0)
+        reads = kb.generate_reads(spec, n=600, seed=0)
         for mate, role in zip(("1", "2"), keys, strict=True):
             p = tmp / f"{acc}_{mate}.fastq.gz"
             _write_fastq_gz(p, reads[role])
@@ -1302,8 +1302,9 @@ def _plate_specs(*, floor: int | None = None) -> dict[str, Spec]:
 #: Reads per run in :func:`plate_multi`. The two dissenting cells are deliberately EQUAL and
 #: deliberately under :data:`_FLOOR`, so the only thing that can move the floor tests below off their
 #: answer is how those runs are joined into Samples — which is what a threshold silently asked of the
-#: run rather than of the sample cannot see.
-_DEEP, _SHALLOW, _FLOOR = 900, 400, 500
+#: run rather than of the sample cannot see. Every run is still deep enough for the bulk guard to
+#: score.
+_DEEP, _SHALLOW, _FLOOR = 900, 600, 700
 
 
 @pytest.fixture(scope="module")
@@ -4256,14 +4257,22 @@ def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
 
 
 def _plate_run(
-    tmp_path: Path, n: int, *, poly_g: int = 0, copies: int = 1, umi: int = 10, poly_t: int = 30
+    tmp_path: Path,
+    n: int,
+    *,
+    poly_g: int = 0,
+    copies: int = 1,
+    umi: int = 10,
+    poly_t: int = 30,
+    dimers: int = 0,
 ) -> tuple[Path, Path]:
     """A DRUG-seq run sequenced 2x150, which no KB spec describes, so bulk wins on geometry.
 
     R1 is a 10 bp well barcode from 96 values, a ``umi`` bp UMI, ``poly_t`` T and then cDNA; R2 is
     cDNA. Random bases stand in for cDNA. ``n`` molecules are each read ``copies`` times, in
     shuffled order, as PCR duplicates are; ``poly_g`` more spots are all G in both reads, as a
-    two-colour sequencer reads a cluster that gave no signal.
+    two-colour sequencer reads a cluster that gave no signal; ``dimers`` more spots read one
+    adapter sequence in R1, beside cDNA of their own in R2.
     """
     rng = random.Random(7)
 
@@ -4276,6 +4285,9 @@ def _plate_run(
         for _ in range(n)
     ]
     spots = [*(spot for spot in spots for _ in range(copies)), *[("G" * 150, "G" * 150)] * poly_g]
+    if dimers:
+        adapter = bases(150)
+        spots += [(adapter, bases(150)) for _ in range(dimers)]
     rng.shuffle(spots)
     barcode, cdna = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
     _write_fastq_gz(barcode, [r1 for r1, _ in spots])
@@ -4411,27 +4423,48 @@ def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_ass
     assert manifest.library.chemistry.rung == 0
 
 
-def test_a_head_too_thin_to_judge_recurrence_is_noted_and_decides_as_before(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("n", "shape", "why"),
+    [
+        # Fewer molecules than a window needs to test, so no window gets a strength.
+        pytest.param(400, {}, "reads to test", id="too-thin"),
+        # 60 of 660 barcode reads are one adapter dimer: that one value holds 9% of every window,
+        # over the 5% at which a window counts as constant sequence, so no window gets a strength.
+        pytest.param(600, {"dimers": 60}, "constant sequence", id="every-window-constant"),
+    ],
+)
+def test_a_file_the_scan_cannot_score_asks_a_human_naming_the_file(
+    tmp_path: Path, n: int, shape: dict[str, int], why: str
 ) -> None:
-    """Missing evidence is not proof of a barcodeless library, and not a reason to refuse either.
+    """Missing evidence is not proof of a barcodeless library, so a file the scan cannot score asks.
 
-    The same plate with fewer reads than a window needs: the scan cannot judge, so the guard asks
-    nothing and bulk decides on the bytes as it did before the guard, at its byte rung. The winner's
-    evidence says which file was too thin, so nobody reads the silence as a clean bill.
+    The same plate, but its barcode read has no window the scan can score: the guard cannot tell a
+    pool from cDNA there, so it stops at exit 4 with a question that names the file and why. An
+    operator who confirms bulk answers it, and the manifest keeps the unscored file as a resolved
+    Conflict, so nobody reads the silence as a clean bill.
     """
-    barcode, cdna = _plate_run(tmp_path, 400)
+    barcode, cdna = _plate_run(tmp_path, n, **shape)
+    reg = registry_for(kb.load_spec(TECH))
 
-    out = resolve_dataset(
-        [barcode, cdna], registry=registry_for(kb.load_spec(TECH)), use_cache=False
+    out = resolve_dataset([barcode, cdna], registry=reg, use_cache=False)
+
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    assert re.search(rf"{re.escape(barcode.name)}[^.;]*{why}", question.prompt), question.prompt
+
+    asserted = resolve_dataset(
+        [barcode, cdna],
+        registry=reg,
+        hypothesis=Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+        use_cache=False,
     )
 
-    assert out.exit_code() == 0
-    assert not out.result.questions
-    winner = out.result.candidates[0]
-    assert winner.technology == "bulk-rnaseq"
-    assert winner.rung_resolved["chemistry"] == 2
-    assert any(barcode.name in note and "too thin" in note for note in winner.evidence)
+    assert asserted.exit_code() == 0
+    assert asserted.result.candidates[0].rung_resolved["chemistry"] == 0
+    assert "conflict-unscorable-file-asserted-bulk-rnaseq" in {
+        c.id for c in asserted.result.conflicts if c.status == "resolved"
+    }
 
 
 def test_a_barcoded_winner_is_not_scanned_even_when_its_cdna_read_recurs(

@@ -22,13 +22,14 @@
 # this case. Same-chemistry-same-sample is the shape that passes every existing check, which is why
 # ADR-0034 makes the fuse a Warning and never a Blocker — and why it is the shape worth grading.
 #
-# `n` IS PER FILE, so 400 here is 1600 reads across four files. It is low on purpose and costs this
-# case nothing: bulk is decided by the distinct-ratio of two cDNA mates, a support 400 reads settle
-# exactly as `spec/bulk-pe-bytes-only`'s 3000 do, and the subject here is the record set.
+# `n` IS PER FILE, so 600 here is 2400 reads across four files. It is low on purpose and costs this
+# case nothing: bulk is decided by the distinct-ratio of two cDNA mates, a support 600 reads settle
+# exactly as `spec/bulk-pe-bytes-only`'s 3000 do, and the subject here is the record set. It is not
+# lower because the bulk guard asks about a file whose head is too thin for its scan to score.
 generate:
   kind: spec
   spec: bulk-rnaseq
-  n: 400
+  n: 600
   seed: 0
   onlists: none
   deposit:

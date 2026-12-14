@@ -2174,12 +2174,13 @@ def _bulk_fingerprint(tmp_path: Path) -> tuple[Path, str]:
     from seqforge import kb
     from seqforge.fingerprint.build import build_fingerprint
 
-    # n=600 with reads=400 below, not n=1500/reads=2000. bulk-rnaseq is decided by STRUCTURE
-    # alone and the chemistry call is N-invariant, so the smaller N grades identically. It
-    # also makes the docstring true: at n=1500 with reads=2000 the "slice" was the WHOLE file, so
-    # "no full FASTQ is present (only the slice)" was not being proved by anything.
+    # n=800 with reads=600 below, not n=1500/reads=2000. bulk-rnaseq is decided by STRUCTURE
+    # alone and the chemistry call is N-invariant, so the smaller N grades identically; 600 is
+    # still a slice the bulk guard's scan can score. It also makes the docstring true: at n=1500
+    # with reads=2000 the "slice" was the WHOLE file, so "no full FASTQ is present (only the
+    # slice)" was not being proved by anything.
     spec = kb.load_spec("bulk-rnaseq")
-    reads = kb.generate_reads(spec, n=600, seed=0)
+    reads = kb.generate_reads(spec, n=800, seed=0)
     src = tmp_path / "SRR12345678"
     src.mkdir(parents=True)
     paths = []
@@ -2192,7 +2193,7 @@ def _bulk_fingerprint(tmp_path: Path) -> tuple[Path, str]:
             for i, s in enumerate(seqs):
                 fh.write(f"@r{i}\n{s}\n+\n{'I' * len(s)}\n")
         paths.append(p)
-    result = build_fingerprint(paths, workspace=tmp_path / "build", reads=400, name="bulkfp")
+    result = build_fingerprint(paths, workspace=tmp_path / "build", reads=600, name="bulkfp")
     records = {
         "source": "test",
         "query": "TEST",
