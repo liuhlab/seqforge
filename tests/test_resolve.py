@@ -4576,6 +4576,38 @@ def test_a_constant_block_or_a_read_name_tag_in_a_cdna_read_asks_a_human_naming_
     }
 
 
+def test_a_tag_in_a_lane_the_assignment_left_over_asks_a_human_naming_that_lane(
+    tmp_path: Path,
+) -> None:
+    """A run sequenced on two lanes has two files per read, and the role assignment seats one of
+    each; the other lane joins its role after the guard and goes into the manifest. So the guard
+    reads that lane too: a read-name tag in it alone asks at exit 4 and names that lane's file.
+    """
+    files: dict[str, tuple[Path, Path]] = {}
+    for lane in ("L001", "L002"):
+        (made := tmp_path / lane).mkdir()
+        pair = _split_run(made, tagged=lane == "L002")
+        # Named as bcl2fastq names one lane of a pair, so the two pairs are one run.
+        files[lane] = (
+            pair[0].rename(tmp_path / f"SIM_S1_{lane}_R1_001.fastq.gz"),
+            pair[1].rename(tmp_path / f"SIM_S1_{lane}_R2_001.fastq.gz"),
+        )
+    reg = registry_for(kb.load_spec(TECH))
+
+    out = resolve_dataset(
+        [p for pair in files.values() for p in pair], registry=reg, use_cache=False
+    )
+
+    seated = set(out.result.candidates[0].role_assignment.assignment.values())
+    tagged = {o.file.basename: o.file.sha256 for o in out.observations}[files["L002"][0].name]
+    assert tagged not in seated, "the tag must sit in the lane the assignment left over"
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert re.search(rf"Read-name tag: [^.]*{re.escape(files['L002'][0].name)}", question.prompt), (
+        question.prompt
+    )
+
+
 def _deposit(
     *,
     study: str,

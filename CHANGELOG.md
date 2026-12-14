@@ -122,6 +122,11 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- The checks that run when bulk RNA-seq wins now read every lane of a read called cDNA. A run
+  sequenced on several lanes has several files for each read, and the checks read only one of
+  them, while the manifest listed them all. A repeated value, a constant block or a read-name tag
+  in another lane, or a lane the scan cannot check, now stops the run at exit 4 and names that
+  lane's file. `RESOLVE_VERSION` is now 2026.12.4.
 - `compose` no longer downloads an assembly this machine has not registered. Its dry run opened
   the genome to look the index up, and liulab-genome fetched what it did not hold, so planning a
   recipe for `rn7` pulled 859 MB from UCSC and left a half-registered assembly behind. Every mapping
