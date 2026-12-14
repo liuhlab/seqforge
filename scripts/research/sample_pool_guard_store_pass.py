@@ -33,16 +33,23 @@ from pathlib import Path
 import duckdb
 
 from seqforge.kb.loader import sample_pooled_methods
-from seqforge.resolve.escalate import RNA_LIBRARY_STRATEGIES
+from seqforge.resolve.escalate import METHOD_TEXT, RNA_LIBRARY_STRATEGIES
 
-#: The store's field paths the archive reader reads, by record type.
-EXPERIMENT_TEXT = (
-    "EXPERIMENT/TITLE",
-    "EXPERIMENT/DESIGN/DESIGN_DESCRIPTION",
-    "EXPERIMENT/DESIGN/LIBRARY_DESCRIPTOR/LIBRARY_NAME",
-    "EXPERIMENT/DESIGN/LIBRARY_DESCRIPTOR/LIBRARY_CONSTRUCTION_PROTOCOL",
-)
-STUDY_TEXT = ("STUDY/DESCRIPTOR/STUDY_TITLE", "STUDY/DESCRIPTOR/STUDY_ABSTRACT")
+#: The store's field path for each label the archive reader gives the text it reads.
+STORE_PATH = {
+    "experiment_title": "EXPERIMENT/TITLE",
+    "design_description": "EXPERIMENT/DESIGN/DESIGN_DESCRIPTION",
+    "library_name": "EXPERIMENT/DESIGN/LIBRARY_DESCRIPTOR/LIBRARY_NAME",
+    "library_construction_protocol": (
+        "EXPERIMENT/DESIGN/LIBRARY_DESCRIPTOR/LIBRARY_CONSTRUCTION_PROTOCOL"
+    ),
+    "study_title": "STUDY/DESCRIPTOR/STUDY_TITLE",
+    "study_abstract": "STUDY/DESCRIPTOR/STUDY_ABSTRACT",
+}
+#: The fields the guard's method-name check reads, taken from the shipped check: a label it gains
+#: that the map above lacks fails here, so the pass never reads less than the guard does.
+EXPERIMENT_TEXT = tuple(STORE_PATH[label] for label in METHOD_TEXT["experiment"])
+STUDY_TEXT = tuple(STORE_PATH[label] for label in METHOD_TEXT["project"])
 STRATEGY = "EXPERIMENT/DESIGN/LIBRARY_DESCRIPTOR/LIBRARY_STRATEGY"
 SOURCE = "EXPERIMENT/DESIGN/LIBRARY_DESCRIPTOR/LIBRARY_SOURCE"
 #: Words that mark a single-cell library, as the 2026-12-12 measurement defined bulk-looking.
@@ -122,6 +129,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     any_name = " OR ".join(f"n{i}" for i in range(len(names)))
     print(f"Store build {build}{f', first {args.limit} rows' if args.limit else ''}.\n")
+    # What the filter and the join leave out, so no row is dropped unseen.
+    [(n_read,)] = con.sql(
+        f"SELECT count(*) FROM (SELECT 1 FROM '{records}/sra-experiment.parquet' {limit})"
+    ).fetchall()
+    [(n_kept,)] = con.sql("SELECT count(*) FROM exp").fetchall()
+    [(n_alone,)] = con.sql("SELECT count(*) FROM exp ANTI JOIN st USING (study)").fetchall()
+    print(
+        f"{n_read:,} experiment rows read, {n_kept:,} TRANSCRIPTOMIC, of which {n_alone:,} "
+        "found no study row (their study text reads as empty).\n"
+    )
 
     for scope, where in (("TRANSCRIPTOMIC", "TRUE"), ("bulk-looking", "bulk_looking")):
         n_exp, n_st, x_exp, x_st, v_exp, v_st = con.sql(

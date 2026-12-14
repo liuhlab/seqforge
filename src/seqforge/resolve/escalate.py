@@ -702,7 +702,7 @@ def _read_name_tags(
 
 #: The free text the method-name check reads, by record level: what the archive reader hands harvest
 #: about how the library was built and what the study did. An alias is an id, not a description.
-_METHOD_TEXT = {
+METHOD_TEXT = {
     "experiment": (
         "experiment_title",
         "design_description",
@@ -724,7 +724,7 @@ def _method_names(top: Candidate, records: Sequence[ArchiveRecord]) -> GuardReas
     hits = [
         (record.accession, label, name)
         for record in records
-        for label in _METHOD_TEXT.get(record.level, ())
+        for label in METHOD_TEXT.get(record.level, ())
         if (text := record.text(label))
         for name, pattern in sample_pooled_methods()
         if pattern.search(text)

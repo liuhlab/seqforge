@@ -896,8 +896,11 @@ def cmd_measure(args: argparse.Namespace) -> None:
     heads = [Path(h) for h in args.heads]
     rows = _read_tsv(Path(args.accessions))
     out_rows = []
+    no_folder = 0
+    empty: set[Path] = set()
     for row in rows:
         folder = _run_folder(heads, row["run"])
+        no_folder += folder is None
         files = sorted(folder.glob("*.head")) if folder is not None else []
         depths = DEPTHS if row["depth_curve"] == "yes" else (DEFAULT_MAX_READS,)
         blobs = [path.read_bytes() for path in files]
@@ -906,6 +909,7 @@ def cmd_measure(args: argparse.Namespace) -> None:
                 (path, _head_reads(blob, depth).seqs)
                 for path, blob in zip(files, blobs, strict=True)
             ]
+            empty.update(path for path, seqs in read if not seqs)
             read = [(path, seqs) for path, seqs in read if seqs]
             prepared = prepare_spots([seqs for _path, seqs in read])
             for (path, _seqs), seqs in zip(read, prepared, strict=True):
@@ -927,6 +931,11 @@ def cmd_measure(args: argparse.Namespace) -> None:
                     }
                 )
         print(f"{row['run']}: {len(files)} files", file=sys.stderr)
+    # Neither is measured, and neither reaches the verdicts: say how many, so none goes unseen.
+    print(
+        f"{no_folder} of {len(rows)} runs had no head folder; {len(empty)} heads were empty",
+        file=sys.stderr,
+    )
     _write_tsv(Path(args.out), out_rows, RESULT_COLUMNS)
     if args.verdicts:
         _measure_verdicts(rows, heads, Path(args.records) if args.records else None, args)
