@@ -4436,17 +4436,20 @@ def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_ass
 
 
 @pytest.mark.parametrize(
-    ("n", "shape", "why"),
+    ("n", "shape", "blank_index", "why"),
     [
         # Fewer molecules than a window needs to test, so no window gets a strength.
-        pytest.param(400, {}, "reads to test", id="too-thin"),
+        pytest.param(400, {}, 0, "reads to test", id="too-thin"),
         # 60 of 660 barcode reads are one adapter dimer: that one value holds 9% of every window,
         # over the 5% at which a window counts as constant sequence, so no window gets a strength.
-        pytest.param(600, {"dimers": 60}, "constant sequence", id="every-window-constant"),
+        pytest.param(600, {"dimers": 60}, 0, "constant sequence", id="every-window-constant"),
+        # A sample-index read bulk sets aside reads all G on 150 of the 600 spots: a spot is read i
+        # of every file, so those spots leave the barcode and cDNA reads too, too few to test.
+        pytest.param(600, {}, 150, "reads to test", id="blank-spots-in-a-set-aside-read"),
     ],
 )
 def test_a_file_the_scan_cannot_score_asks_a_human_naming_the_file(
-    tmp_path: Path, n: int, shape: dict[str, int], why: str
+    tmp_path: Path, n: int, shape: dict[str, int], blank_index: int, why: str
 ) -> None:
     """Missing evidence is not proof of a barcodeless library, so a file the scan cannot score asks.
 
@@ -4456,9 +4459,15 @@ def test_a_file_the_scan_cannot_score_asks_a_human_naming_the_file(
     Conflict, so nobody reads the silence as a clean bill.
     """
     barcode, cdna = _plate_run(tmp_path, n, **shape)
+    files = [barcode, cdna]
+    if blank_index:
+        files.append(tmp_path / "SIM_3.fastq.gz")
+        _write_fastq_gz(
+            files[-1], ["G" * 8] * blank_index + _index_reads("near-constant", n - blank_index)
+        )
     reg = registry_for(kb.load_spec(TECH))
 
-    out = resolve_dataset([barcode, cdna], registry=reg, use_cache=False)
+    out = resolve_dataset(files, registry=reg, use_cache=False)
 
     assert out.exit_code() == 4
     [question] = out.result.questions
@@ -4466,7 +4475,7 @@ def test_a_file_the_scan_cannot_score_asks_a_human_naming_the_file(
     assert re.search(rf"{re.escape(barcode.name)}[^.;]*{why}", question.prompt), question.prompt
 
     asserted = resolve_dataset(
-        [barcode, cdna],
+        files,
         registry=reg,
         hypothesis=Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
         use_cache=False,

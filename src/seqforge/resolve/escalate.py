@@ -475,19 +475,19 @@ def _scan_cdna(
 ) -> list[_CdnaScan]:
     """Scan each fixed range the winner declares cDNA, in every assigned file with a head.
 
-    ``heads`` maps a file hash to its Observation and the reads already in memory. The run's files
-    are prepared together by :func:`prepare_spots`, which drops poly-G spots and collapses copies, so
-    a spot dropped or collapsed goes from every file. A floating cDNA element is out of reach.
+    ``heads`` maps a file hash to its Observation and the reads already in memory. Every file of
+    the run is prepared together by :func:`prepare_spots`, a file the winner left unassigned
+    included, so a spot dropped or collapsed goes from every file. A floating cDNA element is out of
+    reach.
     """
     reads = {r.id: r for r in spec.reads}
-    assigned = sorted(
-        (role, sha) for role, sha in top.role_assignment.assignment.items() if sha in heads
-    )
-    prepared = prepare_spots([heads[sha][1] for _role, sha in assigned])
+    shas = sorted(heads)
+    prepared = dict(zip(shas, prepare_spots([heads[sha][1] for sha in shas]), strict=True))
     scans: list[_CdnaScan] = []
-    for (role, sha), head in zip(assigned, prepared, strict=True):
-        if role not in reads:
+    for role, sha in sorted(top.role_assignment.assignment.items()):
+        if sha not in heads or role not in reads:
             continue
+        head = prepared[sha]
         read = reads[role]
         for el in read.elements:
             if el.type != "cdna" or el.start is None:
