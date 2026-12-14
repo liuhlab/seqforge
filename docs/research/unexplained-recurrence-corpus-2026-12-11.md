@@ -414,6 +414,55 @@ because a wider window with a lower strength overtakes a narrow one.
   head whose longest read is 6 to 11 bases breaks the rolling cut. The run is counted with no
   strength.
 
+## The bulk guard on this corpus, 2026-12-14
+
+The guard after a bulk win now runs five checks, recorded in ADR-0059. Each run went through the
+shipped resolver twice, on the same 2,000-read heads, with its archive records. The first resolve
+is what a compile gets. The second asserts `bulk-rnaseq` as a person would, so each check that
+fires leaves a resolved Conflict of its own. Records came from the lab's metadata store for 178
+runs and from ENA `filereport` for 32. ENA answered for 1 of those 32; for the other 31, the
+`filereport` row that `fetch` stored on 2026-12-11 stands in. That row has the strategy and the
+protocol, but no experiment title, library name or study title.
+
+Some runs are not what their class says. No run is deleted, so the measurement still reproduces.
+
+- **7 bulk runs are not ordinary bulk.** SRR29003403 is a bulk MARS-seq library and SRR5445416 is
+  inDrop, a modified CEL-Seq. SRR15824036 is CEL-Seq2 and SRR4778533 is CEL-seq. SRR12103332 and
+  SRR35225765 are single-cell libraries, and SRR36949649 is QIAseq UPX 3'.
+- **17 positives hold no pool in their files.** In 7 only the cDNA read was deposited, 4 were
+  split per sample, and 3 had the barcode or UMI trimmed or moved into the read names. The last 3
+  are not pooled at all: an ATAC-seq run, a QuantSeq run and a Smart-seq2 run.
+
+A run counts as stopped when the first resolve exits 3 or 4. The check columns count runs where
+the asserted resolve reached the guard.
+
+| group | runs | stopped | guard reached | scan | unscorable | constant block | name tag | method name | strategy |
+|---|---|---|---|---|---|---|---|---|---|
+| ordinary bulk | 143 | 7 | 138 | 0 | 2 | 0 | 0 | 0 | 0 |
+| bulk, not ordinary | 7 | 6 | 5 | 0 | 0 | 1 | 0 | 4 | 0 |
+| hard negatives | 29 | 13 | 26 | 1 | 7 | 2 | 0 | 0 | 2 |
+| positives, pool in files | 14 | 13 | 7 | 0 | 0 | 1 | 0 | 6 | 0 |
+| positives, no pool in files | 17 | 17 | 17 | 0 | 1 | 4 | 1 | 17 | 1 |
+
+**Ordinary bulk.** Only the unscorable check asks, on SRR7741303 and SRR26321416. Five more stop
+at exit 3 before the guard runs, because no entry in the knowledge base fits their reads:
+SRR23360215 and SRR35356240 (36 and 38 bp), SRR902918, SRR11344386 and SRR23750319 (8 bp). The
+guard adds no refusal of that kind, so these come from scoring.
+
+**Hard negatives.** The scan fires on 1 run (SRR10326544), the constant block on 2 and method
+names on none. The strategy check fires on 2 runs that their records file as ChIP-Seq.
+
+**Positives.** Against 31 positives, 30 stop at resolve: 23 on the guard's checks and 7 at
+exit 3, on refusals that come before it. Against the 14 that hold a pool, 13 stop. The checks that
+stop them are method names, and the constant block on SRR28708315. The scan stops no positive. A
+barcode read of 20 to 28 bp is too short for bulk, so bulk leaves it out and wins on the cDNA
+read alone, and the scan never reads the barcode. SRR36466997, a MAC-seq pool whose records name
+no method, passes resolve at exit 0 for that reason. Its barcode file stays unassigned, which the
+manifest check refuses later.
+
+The per-run results are in
+[`verdicts.tsv`](unexplained-recurrence-corpus-2026-12-11/verdicts.tsv).
+
 ## Reproducing
 
 The accession list, [`accessions.tsv`](unexplained-recurrence-corpus-2026-12-11/accessions.tsv), and
@@ -436,6 +485,20 @@ pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py mea
   --accessions $D/accessions.tsv --heads $W/heads --out $W/per-file.tsv
 pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py summarize \
   --accessions $D/accessions.tsv --results $D/per-file.tsv
+```
+
+To reproduce the guard's results, run `records` and `measure` from the commit that added this
+section, then `summarize`. `S` is the root of a labdata GEO/SRA store, and `H` is the `--heads`
+folder of `fetch`.
+
+```bash
+pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py records \
+  --accessions $D/accessions.tsv --heads $H --store $S --out $W/records
+pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py measure \
+  --accessions $D/accessions.tsv --heads $H --out $W/per-file.tsv \
+  --records $W/records --verdicts $W/verdicts.tsv
+pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py summarize \
+  --accessions $D/accessions.tsv --results $W/per-file.tsv --verdicts $W/verdicts.tsv
 ```
 
 `summarize` prints every table on this page from `per-file.tsv` alone, with no network. `fetch`

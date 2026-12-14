@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
 """Reproduce the unexplained-recurrence corpus measurement of 2026-12-11.
 
-Four steps, one subcommand each. Each step reads what the one before it wrote:
+Five steps, one subcommand each. Each step reads what the ones before it wrote:
 
     python scripts/research/unexplained_recurrence_corpus.py select    --work W --out accessions.tsv
     python scripts/research/unexplained_recurrence_corpus.py fetch     --accessions A --heads H --ledger L
-    python scripts/research/unexplained_recurrence_corpus.py measure   --accessions A --heads H --out R
-    python scripts/research/unexplained_recurrence_corpus.py summarize --accessions A --results R
+    python scripts/research/unexplained_recurrence_corpus.py records   --accessions A --heads H --store S --out D
+    python scripts/research/unexplained_recurrence_corpus.py measure   --accessions A --heads H --out R \
+        [--records D --verdicts V]
+    python scripts/research/unexplained_recurrence_corpus.py summarize --accessions A --results R [--verdicts V]
 
 ``select`` is a snapshot of live archives: ENA and GEO gain deposits daily, so a later run picks
 other runs. That is why its output, the accession list, is committed beside the page and is the
-input to the other three steps. ``fetch`` reads each FASTQ as a bounded head through seqforge's own
+input to the other steps. ``fetch`` reads each FASTQ as a bounded head through seqforge's own
 range read and stores the compressed bytes it received, logging the size of every response and
-refusing a request that would cross the cap. ``measure`` reads each stored head through
-``FastqHead`` (so through ``BoundedReader``) under a two-part budget, prepares each run's heads
-with ``prepare_spots`` as the guard does, and runs ``recurrence_scan`` over the first 300 bases. ``summarize`` prints the page's tables from the per-file results alone.
+refusing a request that would cross the cap. ``records`` reads each run's archive records from a
+labdata metadata store, or from ENA for a run the store lacks. ``measure`` reads each stored head
+through ``FastqHead`` (so through ``BoundedReader``) under a two-part budget, prepares each run's
+heads with ``prepare_spots`` as the guard does, and runs ``recurrence_scan`` over the first 300
+bases; with ``--verdicts`` it also resolves each run with its records and writes the bulk guard's
+verdict on each check. ``summarize`` prints the page's tables from those results alone.
 
 No request carries a name, an email or any other personal identifier, and E-utilities is called
 without a key at under one request a second.
@@ -31,6 +36,7 @@ import random
 import re
 import statistics
 import sys
+import tempfile
 import threading
 import time
 from collections import defaultdict
@@ -39,12 +45,15 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import requests
 
-from seqforge.io.remote import _range_get, fastq_targets_meta
-from seqforge.probe import DEFAULT_MAX_BYTES, DEFAULT_MAX_READS
+from seqforge.io.archive import _joined, one_record_per_accession, parse_sra_package_set
+from seqforge.io.remote import _range_get, fastq_targets_meta, hosted_whole_file
+from seqforge.models.records import ArchiveRecord, ArchiveRecordSet, FreeText, RecordAttribute
+from seqforge.probe import DEFAULT_MAX_BYTES, DEFAULT_MAX_READS, build_observation
 from seqforge.probe.signals import (
     RecurrenceScan,
     WindowRecurrence,
@@ -52,6 +61,13 @@ from seqforge.probe.signals import (
     recurrence_scan,
 )
 from seqforge.probe.streaming import Budget, FastqHead
+from seqforge.resolve import (
+    OPERATOR_HYPOTHESIS_ID,
+    Hypothesis,
+    ResolveOutput,
+    exit_code_for,
+    resolve_dataset,
+)
 
 #: Every random choice in every step derives from this seed.
 SEED = 20261211
@@ -158,6 +174,46 @@ ENA_SEARCH_LIMIT = 3000
 EXCLUDED_SERIES = frozenset({"GSE55901", "GSE55903", "GSE55904"})
 #: The deposit the spec reproduces the failure on, at its lowest run accession.
 FIXED_ROWS = (("PRJNA735181", "SRR14730301", "drug-seq", "positive", "the spec's reproduction"),)
+
+#: Bulk runs that are not ordinary bulk, found by reading their records on 2026-12-12 and 2026-12-13:
+#: SRR29003403 bulk MARS-seq, SRR5445416 inDrop (a modified CEL-Seq), SRR15824036 CEL-Seq2,
+#: SRR4778533 CEL-seq, SRR12103332 10x Chromium 3' v3, SRR35225765 single-cell RNA-seq, and
+#: SRR36949649 QIAseq UPX 3'. They stay in the corpus, so the measurement still reproduces.
+NOT_ORDINARY_BULK = frozenset(
+    {
+        "SRR29003403",
+        "SRR5445416",
+        "SRR15824036",
+        "SRR4778533",
+        "SRR12103332",
+        "SRR35225765",
+        "SRR36949649",
+    }
+)
+#: Positives whose deposited files hold no barcode pool, read off their heads and records on
+#: 2026-12-12: only the cDNA read deposited (7), split per sample before upload (4), barcode or UMI
+#: trimmed or moved to the read names (3), and not a sample-pooled library at all (3).
+NO_POOL_IN_FILES = frozenset(
+    {
+        "SRR10270099",
+        "SRR18396199",
+        "SRR36176767",
+        "SRR15262439",
+        "SRR18558286",
+        "SRR26341902",
+        "SRR31555846",
+        "SRR25870949",
+        "SRR29319974",
+        "SRR40332761",
+        "SRR31954769",
+        "SRR32835298",
+        "SRR33343703",
+        "SRR15853483",
+        "SRR12906073",
+        "SRR16203722",
+        "SRR14890373",
+    }
+)
 
 ACCESSION_COLUMNS = (
     "study",
@@ -597,6 +653,99 @@ def cmd_fetch(args: argparse.Namespace) -> None:
     print(f"done: {ledger.total} bytes in total", file=sys.stderr)
 
 
+# ---------------------------------------------------------------- records
+
+#: The ENA fields a run's records are built from when the metadata store lacks the run.
+ENA_RECORD_FIELDS = (
+    "run_accession,experiment_accession,study_accession,library_strategy,library_source,"
+    "experiment_title,library_name,library_construction_protocol,study_title"
+)
+
+
+def _ena_record_set(run: str, fields: dict[str, str]) -> ArchiveRecordSet:
+    """A run's records from ENA ``filereport`` fields, under the labels the archive reader uses.
+
+    Only what the guard reads: the study's title, and the experiment's strategy, source, title,
+    library name and protocol. A stored ``run.json`` lacks the experiment accession, so the
+    experiment is then named after its run.
+    """
+    study = fields.get("study_accession") or f"{run}-study"
+    experiment = fields.get("experiment_accession") or f"{run}-experiment"
+
+    def free(*labels: str) -> list[FreeText]:
+        return [FreeText(label=lb, text=fields[lb]) for lb in labels if fields.get(lb)]
+
+    records = [
+        ArchiveRecord(level="project", accession=study, free_text=free("study_title")),
+        ArchiveRecord(
+            level="experiment",
+            accession=experiment,
+            parent=study,
+            attributes=[
+                RecordAttribute(name=name, value=fields[name])
+                for name in ("library_strategy", "library_source")
+                if fields.get(name)
+            ],
+            free_text=free("experiment_title", "library_name", "library_construction_protocol"),
+        ),
+        ArchiveRecord(level="run", accession=run, parent=experiment),
+    ]
+    return ArchiveRecordSet(source="ena-filereport", query=run, records=records)
+
+
+def cmd_records(args: argparse.Namespace) -> None:
+    """Each listed run's archive records: the lab's metadata store first, then ENA ``filereport``.
+
+    The store is read through ``labdata`` for these runs' experiments only, and each experiment's
+    package goes through the archive reader's own parser. For a run the store lacks, ENA's
+    ``filereport`` is asked; when ENA does not answer, the ``filereport`` row that ``fetch`` stored
+    as ``run.json`` stands in. ``sources.tsv`` says which source served each run.
+    """
+    import labdata
+
+    rows = _read_tsv(Path(args.accessions))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    store = labdata.open_store(root=args.store)
+    runs = [r["run"] for r in rows]
+    walk = store.experiments_for_many(runs, partial=True)
+    sources = []
+    for row in rows:
+        run = row["run"]
+        experiments = sorted({e.accession for e in walk.held.get(run, [])})
+        if experiments:
+            packages = parse_sra_package_set(
+                _joined("EXPERIMENT_PACKAGE_SET", store.raw(experiments))
+            )
+            rs = ArchiveRecordSet(
+                source="ncbi-sra", query=run, records=one_record_per_accession(packages)
+            )
+            source = f"store {store.settings.get('build')}"
+        else:
+            try:
+                text = requests.get(
+                    ENA_FILEREPORT,
+                    params={"accession": run, "result": "read_run", "fields": ENA_RECORD_FIELDS},
+                    timeout=60,
+                ).text
+                found = _tsv_rows(text)
+            except requests.RequestException:
+                found = []
+            if found and found[0].get("run_accession") == run:
+                rs, source = _ena_record_set(run, found[0]), "ena filereport"
+            else:
+                folder = _run_folder([Path(h) for h in args.heads], run)
+                if folder is None:
+                    print(f"{run}: no records", file=sys.stderr)
+                    continue
+                stored = json.loads((folder / "run.json").read_text("utf-8"))
+                rs, source = _ena_record_set(run, stored), "ena filereport stored by fetch"
+        (out / f"{run}.json").write_text(rs.model_dump_json(indent=1), encoding="utf-8")
+        sources.append({"run": run, "source": source})
+        print(f"{run}: {source}", file=sys.stderr)
+    _write_tsv(out / "sources.tsv", sources, ("run", "source"))
+
+
 # ---------------------------------------------------------------- measure
 
 
@@ -732,13 +881,23 @@ RESULT_COLUMNS = (
 )
 
 
+def _run_folder(heads: list[Path], run: str) -> Path | None:
+    """The first of the head folders that holds the run's heads."""
+    return next((h / run for h in heads if (h / run).is_dir()), None)
+
+
 def cmd_measure(args: argparse.Namespace) -> None:
-    """Measure every stored head at its depths, each run's heads prepared as the guard does."""
-    heads = Path(args.heads)
+    """Measure every stored head at its depths, each run's heads prepared as the guard does.
+
+    With ``--verdicts``, each run also goes through the shipped resolver with its records from
+    ``--records``, and the guard's verdict on each check is written there, one row per run.
+    """
+    heads = [Path(h) for h in args.heads]
+    rows = _read_tsv(Path(args.accessions))
     out_rows = []
-    for row in _read_tsv(Path(args.accessions)):
-        folder = heads / row["run"]
-        files = sorted(folder.glob("*.head")) if folder.exists() else []
+    for row in rows:
+        folder = _run_folder(heads, row["run"])
+        files = sorted(folder.glob("*.head")) if folder is not None else []
         depths = DEPTHS if row["depth_curve"] == "yes" else (DEFAULT_MAX_READS,)
         blobs = [path.read_bytes() for path in files]
         for depth in depths:
@@ -768,6 +927,153 @@ def cmd_measure(args: argparse.Namespace) -> None:
                 )
         print(f"{row['run']}: {len(files)} files", file=sys.stderr)
     _write_tsv(Path(args.out), out_rows, RESULT_COLUMNS)
+    if args.verdicts:
+        _measure_verdicts(rows, heads, Path(args.records) if args.records else None, args)
+
+
+#: The bulk guard's reasons, by the kind its resolved Conflict is named after, and the column each
+#: gets in the verdicts.
+GUARD_CHECKS = {
+    "unexplained-recurrence": "recurrence",
+    "unscorable-file": "unscorable",
+    "constant-block": "constant_block",
+    "read-name-tag": "read_name_tag",
+    "method-name": "method_name",
+}
+BULK = "bulk-rnaseq"
+VERDICT_COLUMNS = (
+    "study",
+    "run",
+    "role",
+    "class",
+    "label",
+    "records_from",
+    "exit",
+    "top",
+    "stopped_by",
+    "guard",
+    *GUARD_CHECKS.values(),
+    "strategy",
+    "method_names",
+    "strategy_value",
+)
+
+
+def _label(row: dict[str, str]) -> str:
+    """Where a run's class is not what its files show, the relabel; otherwise empty."""
+    if row["run"] in NOT_ORDINARY_BULK:
+        return "not ordinary bulk"
+    if row["run"] in NO_POOL_IN_FILES:
+        return "no pool in its files"
+    return ""
+
+
+def _probed(folder: Path) -> dict[str, tuple[Any, list[str]]]:
+    """Each stored head of a run as the probe sees a remote file: its Observation and its reads."""
+    run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    hosted = {url.rsplit("/", 1)[-1]: (url, md5, size) for url, md5, size in _fastq_files(run)}
+    probed = {}
+    for path in sorted(folder.glob("*.head")):
+        blob = path.read_bytes()
+        head = _head_reads(blob, DEFAULT_MAX_READS)
+        if not head.seqs:
+            continue
+        url, md5, size = hosted[path.name.removesuffix(".head")]
+        probed[url] = build_observation(
+            head, hosted_whole_file(url, md5 or None, size or len(blob), head.seqs)
+        )
+    return probed
+
+
+def _stops(out: ResolveOutput) -> str:
+    """What stops a resolve: its Blockers, Questions and open Conflicts, by code or id."""
+    r = out.result
+    return ";".join(
+        [
+            *(b.code for b in r.blockers),
+            *(q.id for q in r.questions),
+            *(c.id for c in r.conflicts if c.status == "open"),
+        ]
+    )
+
+
+def run_verdict(row: dict[str, str], folder: Path, records_dir: Path | None) -> dict[str, str]:
+    """One run through the shipped resolver twice: as a headless compile sees it, and asserted bulk.
+
+    The first resolve gives the verdict a compile gets: its exit code and what stopped it. The second
+    asserts ``bulk-rnaseq`` as an operator would, so the guard after the bulk win records each check
+    that fired as a resolved Conflict of its own; that is each check's verdict on the run. A run
+    whose asserted resolve still stops on something else never reaches the guard, and its checks
+    are left empty.
+    """
+    probed = _probed(folder)
+    paths = list(probed)
+    path = records_dir / f"{row['run']}.json" if records_dir else None
+    records = (
+        ArchiveRecordSet.model_validate_json(path.read_text(encoding="utf-8"))
+        if path is not None and path.exists()
+        else None
+    )
+    with tempfile.TemporaryDirectory() as ws:
+        plain = resolve_dataset(
+            paths, records=records, workspace=ws, use_cache=False, _probed=probed
+        )
+        asserted = resolve_dataset(
+            paths,
+            records=records,
+            hypothesis=Hypothesis(value=BULK, id=OPERATOR_HYPOTHESIS_ID, confidence=1.0),
+            workspace=ws,
+            use_cache=False,
+            _probed=probed,
+        )
+    a = asserted.result
+    reached = not a.blockers and not a.questions and all(c.status != "open" for c in a.conflicts)
+    resolved = {c.id: c for c in a.conflicts if c.status == "resolved"}
+    out = {
+        **{k: row[k] for k in ("study", "run", "role", "class")},
+        "label": _label(row),
+        "records_from": "" if records is None else records.source,
+        "exit": str(exit_code_for(plain.result)),
+        "top": plain.result.candidates[0].technology if plain.result.candidates else "",
+        "stopped_by": _stops(plain),
+        "guard": "reached" if reached else f"not reached: {_stops(asserted)}",
+    }
+    for kind, col in GUARD_CHECKS.items():
+        out[col] = (
+            ("1" if f"conflict-{kind}-asserted-{BULK}" in resolved else "0") if reached else ""
+        )
+    veto = resolved.get(f"conflict-library-strategy-{BULK}")
+    out["strategy"] = ("1" if veto else "0") if reached else ""
+    named = resolved.get(f"conflict-method-name-asserted-{BULK}")
+    out["method_names"] = next(
+        (
+            p.value.removeprefix("the records name ")
+            for p in (named.positions if named else [])
+            if p.value.startswith("the records name ")
+        ),
+        "",
+    )
+    out["strategy_value"] = next(
+        (p.value for p in (veto.positions if veto else []) if p.basis == "asserted"), ""
+    )
+    return out
+
+
+def _measure_verdicts(
+    rows: list[dict[str, str]],
+    heads: list[Path],
+    records_dir: Path | None,
+    args: argparse.Namespace,
+) -> None:
+    """Every run's verdicts, in list order, across ``--workers`` processes."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
+
+    jobs = [(row, folder) for row in rows if (folder := _run_folder(heads, row["run"])) is not None]
+    with ProcessPoolExecutor(args.workers, mp_context=mp.get_context("fork")) as ex:
+        futures = [ex.submit(run_verdict, row, folder, records_dir) for row, folder in jobs]
+        verdicts = [f.result() for f in futures]
+    _write_tsv(Path(args.verdicts), verdicts, VERDICT_COLUMNS)
 
 
 # ---------------------------------------------------------------- summarize
@@ -992,6 +1298,65 @@ def cmd_summarize(args: argparse.Namespace) -> None:
         top = f"{max(xs):.2f}" if xs else "—"
         body.append([f"{lo:.1f}–{min(hi, 1.0):.1f}", str(len(xs)), med, top])
     say(_table(["dup50", "files", "median strength", "max strength"], body))
+    if args.verdicts:
+        summarize_verdicts(_read_tsv(Path(args.verdicts)))
+
+
+#: The groups the guard's verdicts are reported in, each with the rows that belong to it.
+VERDICT_GROUPS: dict[str, Callable[[dict[str, str]], bool]] = {
+    "ordinary bulk": lambda r: r["role"] == "bulk" and not r["label"],
+    "bulk, not ordinary": lambda r: r["role"] == "bulk" and bool(r["label"]),
+    "hard negatives": lambda r: r["role"] == "hard-negative",
+    "positives, pool in files": lambda r: r["role"] == "positive" and not r["label"],
+    "positives, no pool in files": lambda r: r["role"] == "positive" and bool(r["label"]),
+}
+
+
+def summarize_verdicts(rows: list[dict[str, str]]) -> None:
+    """Print the guard's verdicts per group and per check, and every ordinary bulk run that asks."""
+    say = print
+    checks = [*GUARD_CHECKS.values(), "strategy"]
+    say("\n## The bulk guard's checks, per group\n")
+    body = []
+    for name, keep in VERDICT_GROUPS.items():
+        rr = [r for r in rows if keep(r)]
+        reached = [r for r in rr if r["guard"] == "reached"]
+        fired = [r for r in reached if any(r[c] == "1" for c in checks)]
+        body.append(
+            [
+                name,
+                str(len(rr)),
+                str(sum(1 for r in rr if r["exit"] != "0")),
+                str(len(reached)),
+                *(str(sum(1 for r in reached if r[c] == "1")) for c in checks),
+                str(len(fired)),
+            ]
+        )
+    say(
+        _table(
+            ["group", "runs", "stop", "guard reached", *checks, "any check"],
+            body,
+        )
+    )
+    say("\n## Positives a compile does not stop, and bulk runs whose checks did not run\n")
+    body = [
+        [name, r["run"], r["exit"], r["top"], r["guard"]]
+        for name, keep in VERDICT_GROUPS.items()
+        for r in rows
+        if keep(r)
+        and (
+            (r["role"] == "positive" and r["exit"] == "0")
+            or (r["role"] == "bulk" and r["guard"] != "reached")
+        )
+    ]
+    say(_table(["group", "run", "exit", "top candidate", "guard"], body))
+    say("\n## Ordinary bulk runs that ask, and why\n")
+    body = [
+        [r["run"], r["exit"], r["stopped_by"], ", ".join(c for c in checks if r[c] == "1")]
+        for r in rows
+        if VERDICT_GROUPS["ordinary bulk"](r) and r["exit"] != "0"
+    ]
+    say(_table(["run", "exit", "stopped by", "checks that fired"], body))
 
 
 # ---------------------------------------------------------------- shared
@@ -1018,6 +1383,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     commands: dict[str, Callable[[argparse.Namespace], None]] = {
         "select": cmd_select,
         "fetch": cmd_fetch,
+        "records": cmd_records,
         "measure": cmd_measure,
         "summarize": cmd_summarize,
     }
@@ -1032,13 +1398,22 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--accessions", required=True)
     p.add_argument("--heads", required=True)
     p.add_argument("--ledger", required=True)
+    p = sub.add_parser("records")
+    p.add_argument("--accessions", required=True)
+    p.add_argument("--heads", nargs="+", required=True, help="where fetch stored run.json")
+    p.add_argument("--store", required=True, help="the root of a labdata GEO/SRA metadata store")
+    p.add_argument("--out", required=True)
     p = sub.add_parser("measure")
     p.add_argument("--accessions", required=True)
-    p.add_argument("--heads", required=True)
+    p.add_argument("--heads", nargs="+", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--records", default="", help="the folder the records step wrote")
+    p.add_argument("--verdicts", default="", help="where to write the guard's verdicts per run")
+    p.add_argument("--workers", type=int, default=4)
     p = sub.add_parser("summarize")
     p.add_argument("--accessions", required=True)
     p.add_argument("--results", required=True)
+    p.add_argument("--verdicts", default="", help="the guard's verdicts that measure wrote")
     args = parser.parse_args(argv)
     commands[args.cmd](args)
 
