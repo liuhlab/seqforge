@@ -13,8 +13,8 @@ other runs. That is why its output, the accession list, is committed beside the 
 input to the other three steps. ``fetch`` reads each FASTQ as a bounded head through seqforge's own
 range read and stores the compressed bytes it received, logging the size of every response and
 refusing a request that would cross the cap. ``measure`` reads each stored head through
-``FastqHead`` (so through ``BoundedReader``) under a two-part budget and runs ``recurrence_scan``
-over the first 300 bases. ``summarize`` prints the page's tables from the per-file results alone.
+``FastqHead`` (so through ``BoundedReader``) under a two-part budget, prepares each run's heads
+with ``prepare_spots`` as the guard does, and runs ``recurrence_scan`` over the first 300 bases. ``summarize`` prints the page's tables from the per-file results alone.
 
 No request carries a name, an email or any other personal identifier, and E-utilities is called
 without a key at under one request a second.
@@ -45,7 +45,12 @@ import requests
 
 from seqforge.io.remote import _range_get, fastq_targets_meta
 from seqforge.probe import DEFAULT_MAX_BYTES, DEFAULT_MAX_READS
-from seqforge.probe.signals import RecurrenceScan, WindowRecurrence, recurrence_scan
+from seqforge.probe.signals import (
+    RecurrenceScan,
+    WindowRecurrence,
+    prepare_spots,
+    recurrence_scan,
+)
 from seqforge.probe.streaming import Budget, FastqHead
 
 #: Every random choice in every step derives from this seed.
@@ -728,26 +733,31 @@ RESULT_COLUMNS = (
 
 
 def cmd_measure(args: argparse.Namespace) -> None:
-    """Measure every stored head at its depths."""
+    """Measure every stored head at its depths, each run's heads prepared as the guard does."""
     heads = Path(args.heads)
     out_rows = []
     for row in _read_tsv(Path(args.accessions)):
         folder = heads / row["run"]
         files = sorted(folder.glob("*.head")) if folder.exists() else []
         depths = DEPTHS if row["depth_curve"] == "yes" else (DEFAULT_MAX_READS,)
-        for path in files:
-            blob = path.read_bytes()
-            for depth in depths:
-                head = _head_reads(blob, depth)
-                if not head.seqs:
+        blobs = [path.read_bytes() for path in files]
+        for depth in depths:
+            read = [
+                (path, _head_reads(blob, depth).seqs)
+                for path, blob in zip(files, blobs, strict=True)
+            ]
+            read = [(path, seqs) for path, seqs in read if seqs]
+            prepared = prepare_spots([seqs for _path, seqs in read])
+            for (path, _seqs), seqs in zip(read, prepared, strict=True):
+                if not seqs:
                     continue
                 name = path.name.removesuffix(".head")
                 seed = int(hashlib.sha256(f"{SEED}:{name}:{depth}".encode()).hexdigest()[:8], 16)
                 try:
-                    metrics = file_metrics(head.seqs, seed)
+                    metrics = file_metrics(seqs, seed)
                 except ValueError as exc:  # recurrence_scan on reads of 6 to 11 bases, 2026-12-11
                     print(f"{name}: scan failed: {exc}", file=sys.stderr)
-                    metrics = {"n_reads": str(len(head.seqs)), "too_thin": "scan failed"}
+                    metrics = {"n_reads": str(len(seqs)), "too_thin": "scan failed"}
                 out_rows.append(
                     {
                         **{k: row[k] for k in ("study", "run", "role", "class")},
