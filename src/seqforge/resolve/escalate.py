@@ -385,6 +385,7 @@ def guard_bulk_win(
     esc: Escalation,
     specs: dict[str, Spec],
     heads: dict[str, tuple[Observation, list[str]]],
+    seated: dict[str, str],
     operator_value: str | None,
     hypothesis_confidence: float,
     records: Sequence[ArchiveRecord],
@@ -399,7 +400,9 @@ def guard_bulk_win(
     window at all (see :func:`_unscorable_files`), a constant block in such a read (see
     :func:`_constant_blocks`), read names that end in tags that differ (see
     :func:`_read_name_tags`), and an archive record of the run that names a sample-pooled method
-    (see :func:`_method_names`). ``records`` are the experiment and study records the join links to
+    (see :func:`_method_names`). ``seated`` maps each file of the run to the role the manifest will
+    give it, a surplus lane that joins a role after the assignment included, so every lane of a
+    cDNA read is judged. ``records`` are the experiment and study records the join links to
     the run; they only add a reason, and never enter the evidence or move the winner. Any reason
     asks one Question listing them all, and the compile stops at exit 4. A barcoded winner, or one
     whose sample is one cell, is never checked, so its verdict cannot move; nor is a winner outside
@@ -426,7 +429,7 @@ def guard_bulk_win(
     if esc.winner not in RECURRENCE_BAR_MEASURED_ON:
         return esc
     top = next(c for c in esc.candidates if c.technology == esc.winner)
-    cdna = _cdna_reads(top, specs[esc.winner], heads)
+    cdna = _cdna_reads(seated, specs[esc.winner], heads)
     scans = _scan_cdna(cdna, heads)
     declared = _declared_cdna(cdna, heads)
     checks = (
@@ -479,21 +482,22 @@ class _CdnaScan:
     scan: RecurrenceScan
 
 
-#: Each assigned file whose read the winner declares cDNA, by hash, with the fixed cDNA ranges of
+#: Each seated file whose read the winner declares cDNA, by hash, with the fixed cDNA ranges of
 #: that read; an end is ``None`` when neither the element nor the read declares one.
 _CdnaReads = list[tuple[str, list[tuple[int, int | None]]]]
 
 
 def _cdna_reads(
-    top: Candidate, spec: Spec, heads: dict[str, tuple[Observation, list[str]]]
+    seated: dict[str, str], spec: Spec, heads: dict[str, tuple[Observation, list[str]]]
 ) -> _CdnaReads:
-    """Each assigned file with a head whose read the winner declares cDNA, and its fixed ranges.
+    """Each seated file with a head whose read the winner declares cDNA, and its fixed ranges.
 
-    A floating cDNA element has no fixed range, so a read holding only those comes with none.
+    Every lane of a read is seated on its role, so each lane comes on its own. A floating cDNA
+    element has no fixed range, so a read holding only those comes with none.
     """
     reads = {r.id: r for r in spec.reads}
     out: _CdnaReads = []
-    for role, sha in sorted(top.role_assignment.assignment.items()):
+    for sha, role in sorted(seated.items(), key=lambda item: (item[1], item[0])):
         if sha not in heads or role not in reads:
             continue
         read = reads[role]
@@ -507,7 +511,7 @@ def _cdna_reads(
 def _scan_cdna(
     cdna: _CdnaReads, heads: dict[str, tuple[Observation, list[str]]]
 ) -> list[_CdnaScan]:
-    """Scan each fixed range the winner declares cDNA, in every assigned file with a head.
+    """Scan each fixed range the winner declares cDNA, in every seated file with a head.
 
     ``heads`` maps a file hash to its Observation and the reads already in memory. Every file of
     the run is prepared together by :func:`prepare_spots`, a file the winner left unassigned
@@ -610,7 +614,7 @@ NAME_TAG_DISTINCT_SHARE = 0.5
 def _declared_cdna(
     cdna: _CdnaReads, heads: dict[str, tuple[Observation, list[str]]]
 ) -> list[tuple[Observation, list[tuple[int, int]]]]:
-    """Each assigned file whose read the winner declares cDNA, with its fixed cDNA ranges.
+    """Each seated file whose read the winner declares cDNA, with its fixed cDNA ranges.
 
     These checks read the raw head the probe summarised, as the measurement did, and not the
     spots the recurrence scan prepares. A range with no declared end runs to the head's width.

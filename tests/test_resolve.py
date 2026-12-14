@@ -4576,6 +4576,38 @@ def test_a_constant_block_or_a_read_name_tag_in_a_cdna_read_asks_a_human_naming_
     }
 
 
+@pytest.mark.parametrize("tagged_lane", ["L001", "L002"])
+def test_a_tag_in_any_lane_of_a_cdna_read_asks_a_human_naming_that_lane(
+    tmp_path: Path, tagged_lane: str
+) -> None:
+    """A run sequenced on two lanes has two files per read, and the role assignment seats one of
+    each; the other lane joins its role after the guard and goes into the manifest. So the guard
+    reads every lane, whichever one the assignment seated: a read-name tag in either lane asks at
+    exit 4 and names that lane's file.
+    """
+    files: dict[str, tuple[Path, Path]] = {}
+    for lane in ("L001", "L002"):
+        (made := tmp_path / lane).mkdir()
+        pair = _split_run(made, tagged=lane == tagged_lane)
+        # Named as bcl2fastq names one lane of a pair, so the two pairs are one run.
+        files[lane] = (
+            pair[0].rename(tmp_path / f"SIM_S1_{lane}_R1_001.fastq.gz"),
+            pair[1].rename(tmp_path / f"SIM_S1_{lane}_R2_001.fastq.gz"),
+        )
+    reg = registry_for(kb.load_spec(TECH))
+
+    out = resolve_dataset(
+        [p for pair in files.values() for p in pair], registry=reg, use_cache=False
+    )
+
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    tagged_r1 = files[tagged_lane][0].name
+    assert re.search(rf"Read-name tag: [^.]*{re.escape(tagged_r1)}", question.prompt), (
+        question.prompt
+    )
+
+
 def _deposit(
     *,
     study: str,
