@@ -1454,7 +1454,7 @@ def _two_bulk_runs(tmp_path: Path) -> Path:
     depth is paid four times over and is not the subject: the contract compares two doors over the
     same bytes. Bulk is decided by the distinct-ratio of its two cDNA mates, which 600 reads settle
     as 3000 do (`grouping/record-less-two-libraries-two-lanes` decides bulk at 600), and 600 clears
-    the 500 reads the bulk guard's scan needs to score a window, so the
+    `RECURRENCE_MIN_TESTED`, the reads the bulk guard's scan needs to score a window, so the
     single-cell claim a divergent reduction picks still meets bulk bytes and still stops at exit 4.
     """
     import dataclasses

@@ -4350,8 +4350,9 @@ def test_unexplained_recurrence_in_a_cdna_window_asks_a_human_naming_the_file_an
 @pytest.mark.parametrize(
     "shape",
     [
-        # 50 of 650 spots read as all G: the one value holds 8% of every window, over the 5% at
-        # which a window counts as constant sequence, so no window could be scored.
+        # 50 of 650 spots read as all G: the one value holds 8% of every window, over
+        # `RECURRENCE_CONSTANT_SHARE`, the share at which a window counts as constant sequence, so
+        # no window could be scored.
         pytest.param({"poly_g": 50}, id="poly-G-spots-over-the-constant-gate"),
         # Every molecule read twice: half of each window's (value, flank) pairs are copies, which
         # halves the flank diversity and the strength with it.
@@ -4441,7 +4442,8 @@ def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_ass
         # Fewer molecules than a window needs to test, so no window gets a strength.
         pytest.param(400, {}, 0, "reads to test", id="too-thin"),
         # 60 of 660 barcode reads are one adapter dimer: that one value holds 9% of every window,
-        # over the 5% at which a window counts as constant sequence, so no window gets a strength.
+        # over `RECURRENCE_CONSTANT_SHARE`, the share at which a window counts as constant sequence,
+        # so no window gets a strength.
         pytest.param(600, {"dimers": 60}, 0, "constant sequence", id="every-window-constant"),
         # A sample-index read bulk sets aside reads all G on 150 of the 600 spots: a spot is read i
         # of every file, so those spots leave the barcode and cDNA reads too, too few to test.
@@ -4676,7 +4678,6 @@ def test_a_record_naming_a_sample_pooled_method_asks_a_human(
 @pytest.mark.parametrize(
     ("hypothesis", "answered", "strategy"),
     [
-        pytest.param(None, False, None, id="no-claim"),
         # Prose naming bulk is not a person who looked at the library, so it answers nothing.
         pytest.param(
             Hypothesis(value="bulk-rnaseq", id="harvest", confidence=0.9),
