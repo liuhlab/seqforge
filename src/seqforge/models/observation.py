@@ -162,9 +162,11 @@ class ReadNameGrammar(BaseModel):
     """Parsed Illumina header; all optional. ``sra_normalized`` flags an ``@SRR....N`` rewrite.
 
     The first header is parsed; the two tag shares are read over every header in the head. A tag is
-    6 or more bases ending a read name; ``tag_share`` is the share of reads whose name ends in one,
-    and ``tag_distinct_share`` the share of those tags that are distinct. A sample index in every
-    header is one tag repeated, and a UMI moved into the names is many. Both are required, so an
+    6 or more bases ending a whitespace field of a read name, and each field position is judged
+    alone: ``tag_share`` is the share of reads with a tag at the position whose tags are most
+    distinct, and ``tag_distinct_share`` the share of those tags that are distinct. A sample index
+    in every header is one tag repeated, and a UMI moved into the names is many, so an index in
+    the comment does not hide a UMI on the identifier. Both are required, so an
     observation an older probe wrote fails validation and is probed again rather than reading as
     "no tag"; ``None`` says the head had no names, or no tag to count.
     """

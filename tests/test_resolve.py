@@ -4490,12 +4490,15 @@ def test_a_file_the_scan_cannot_score_asks_a_human_naming_the_file(
     }
 
 
-def _split_run(tmp_path: Path, *, block: bool = False, tagged: bool = False) -> tuple[Path, Path]:
+def _split_run(
+    tmp_path: Path, *, block: bool = False, tagged: bool = False, indexed: bool = False
+) -> tuple[Path, Path]:
     """A plate split per sample before deposit: 600 random read pairs, so bulk wins on geometry.
 
     ``block`` puts the plate's 12 bp linker at bases 8 to 20 of every R1, as a long barcode read
     keeps it once the wells are split apart. ``tagged`` ends each read name in the molecule's own
-    8 bp UMI, as a deposit that moved the UMI out of the read writes it.
+    8 bp UMI, as a deposit that moved the UMI out of the read writes it. ``indexed`` follows each
+    name with the comment Illumina writes, naming one sample index that every read repeats.
     """
     rng = random.Random(5)
 
@@ -4510,7 +4513,8 @@ def _split_run(tmp_path: Path, *, block: bool = False, tagged: bool = False) -> 
     r1, r2 = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
     for path, mate in ((r1, 0), (r2, 1)):
         records = "".join(
-            f"@SIM:{i}{'_' + umi if tagged else ''}\n{pair[mate]}\n+\n{'I' * 150}\n"
+            f"@SIM:{i}{'_' + umi if tagged else ''}{' 1:N:0:ATCACG' if indexed else ''}\n"
+            f"{pair[mate]}\n+\n{'I' * 150}\n"
             for i, (*pair, umi) in enumerate(pairs)
         )
         with (
@@ -4528,6 +4532,13 @@ def _split_run(tmp_path: Path, *, block: bool = False, tagged: bool = False) -> 
         pytest.param({"block": True}, "Constant block", "constant-block", id="constant-block"),
         # Nearly every read name ends in its own run of bases: a UMI or barcode the deposit moved.
         pytest.param({"tagged": True}, "Read-name tag", "read-name-tag", id="read-name-tag"),
+        # The same UMI on the read's identifier, before a comment that repeats one sample index.
+        pytest.param(
+            {"tagged": True, "indexed": True},
+            "Read-name tag",
+            "read-name-tag",
+            id="read-name-tag-before-an-index",
+        ),
     ],
 )
 def test_a_constant_block_or_a_read_name_tag_in_a_cdna_read_asks_a_human_naming_the_file(

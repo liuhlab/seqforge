@@ -36,14 +36,14 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 - When bulk RNA-seq wins a run, seqforge now runs five checks before the run compiles as bulk.
   They look for a library that pools many samples behind a barcode inside a read, such as
   DRUG-seq. The checks are values that repeat at a fixed position in a read called cDNA, a cDNA
-  file with no window it could check, a constant block in such a read, read names that end in
+  file with no window it could check, a constant block in such a read, read names that carry
   tags that differ, and a pooled method named in the run's archive records. Any of them stops the
   run once, at exit 4, with every reason listed. A library strategy in the records that is not
   RNA, such as ATAC-seq, also stops it, as an open conflict. One `--assert-chemistry bulk-rnaseq`
   answers them all, and the manifest keeps each reason it overruled. The record checks read text
   in code, with no model, so they also work with `--no-llm`. A file too thin to check used to pass
   with a note; it now asks. `RESOLVE_VERSION` is now 2026.12.3. `PROBE_VERSION` is now 2026.12.1,
-  because each observation now records the tags at the end of its read names, so cached
+  because each observation now records the tags in its read names, so cached
   observations are probed again.
 - `harvest extract`, `run` and `eval run` now exit 2, not 1, for a request the gateway rejects,
   such as one for a model the gateway has no price for. `pass start` already did: the setup is

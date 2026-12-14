@@ -51,7 +51,7 @@ So after bulk wins, seqforge runs five checks:
 - **A file it cannot check.** In a read it calls cDNA, no window had enough varied reads to test.
   Silence is not a clean result, so this asks too.
 - **A constant block or a tag in the read names.** A read it calls cDNA holds 6 or more columns
-  of one base, such as a linker or a poly-T. Or the read names end in tags of bases that differ,
+  of one base, such as a linker or a poly-T. Or the read names carry tags of bases that differ,
   such as a UMI moved out of the read.
 - **A method name in the archive records.** The run's experiment or study record names a
   sample-pooled method, such as DRUG-seq or BRB-seq. Code reads the names; no model is called.

@@ -599,7 +599,7 @@ def _unscorable_files(top: Candidate, scans: list[_CdnaScan]) -> GuardReason | N
     )
 
 
-#: A file's read names carry a moved UMI or barcode when this share of them end in a tag ...
+#: A file's read names carry a moved UMI or barcode when this share of them hold a tag ...
 NAME_TAG_SHARE = 0.9
 #: ... and at least this share of those tags differ, so one sample index repeated is not one. On the
 #: corpus the pool whose UMI sits in every read name passes both, with 0.78 of its tags distinct,
@@ -666,7 +666,7 @@ def _constant_blocks(
 def _read_name_tags(
     top: Candidate, declared: list[tuple[Observation, list[tuple[int, int]]]]
 ) -> GuardReason | None:
-    """Read names that end in a tag of bases that differ from read to read: a moved UMI or barcode.
+    """Read names that carry a tag of bases that differs from read to read: a moved UMI or barcode.
 
     All such files of the run fold into one reason, naming each file's shares, never a tag.
     """
@@ -679,7 +679,7 @@ def _read_name_tags(
     if not tagged:
         return None
     evidence = "; ".join(
-        f"{obs.file.basename}: {obs.read_name.tag_share or 0.0:.2f} of the read names end in a "
+        f"{obs.file.basename}: {obs.read_name.tag_share or 0.0:.2f} of the read names carry a "
         f"tag of bases, {obs.read_name.tag_distinct_share or 0.0:.2f} of those tags distinct"
         for obs in tagged
     )

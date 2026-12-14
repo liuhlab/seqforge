@@ -32,8 +32,8 @@ _HOMOPOLYMER_MIN = (
 )
 _SRA_HEADER = re.compile(r"^[SED]RR\d+\.\d+")
 _ILLUMINA_INDEX = re.compile(r"[ /]([ACGTN]{6,})(?:\+([ACGTN]{6,}))?\s*$")
-#: A tag at the end of a read name: 6 or more bases after ``_``, ``:`` or ``+``, before an
-#: optional mate suffix. Matched on the header's last whitespace-separated field.
+#: A tag at the end of a read name's field: 6 or more bases after ``_``, ``:`` or ``+``, before
+#: an optional mate suffix. Matched on each whitespace-separated field of a header.
 _READ_NAME_TAG = re.compile(r"[_:+]([ACGTN]{6,})(?:/[12])?$")
 
 
@@ -809,23 +809,36 @@ def constant_block(comps: list[CycleComposition], start: int, end: int) -> Const
     return best
 
 
-def _name_tags(name_ends: list[str]) -> ReadNameGrammar:
-    """The share of read names that end in a tag, and the share of those tags that are distinct."""
-    if not name_ends:
+def _name_tags(name_fields: list[list[str]]) -> ReadNameGrammar:
+    """The share of read names with a tag, and the share of those tags that are distinct.
+
+    Each field position of the headers is judged on its own, and the shares are those of the
+    position with the most distinct tags, more tags breaking a tie. A sample index repeated in the
+    comment then cannot mask a UMI that varies on the identifier before it.
+    """
+    if not name_fields:
         return ReadNameGrammar(tag_share=None, tag_distinct_share=None)
-    tags = [m.group(1) for end in name_ends if (m := _READ_NAME_TAG.search(end))]
+    best: list[str] = []
+    for pos in range(max(len(fields) for fields in name_fields)):
+        tags = [
+            m.group(1)
+            for fields in name_fields
+            if pos < len(fields) and (m := _READ_NAME_TAG.search(fields[pos]))
+        ]
+        if (len(set(tags)), len(tags)) > (len(set(best)), len(best)):
+            best = tags
     return ReadNameGrammar(
-        tag_share=len(tags) / len(name_ends),
-        tag_distinct_share=len(set(tags)) / len(tags) if tags else None,
+        tag_share=len(best) / len(name_fields),
+        tag_distinct_share=len(set(best)) / len(best) if best else None,
     )
 
 
-def parse_read_name(name: str | None, name_ends: list[str]) -> ReadNameGrammar:
+def parse_read_name(name: str | None, name_fields: list[list[str]]) -> ReadNameGrammar:
     """Parse an Illumina header; detect SRA-normalized headers (the index has been stripped).
 
-    ``name_ends``, the last field of every header in the head, gives the two tag shares.
+    ``name_fields``, the whitespace fields of every header in the head, gives the two tag shares.
     """
-    tags = _name_tags(name_ends)
+    tags = _name_tags(name_fields)
     if not name:
         return tags
     if _SRA_HEADER.match(name):
