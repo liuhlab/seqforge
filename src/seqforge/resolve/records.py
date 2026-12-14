@@ -121,16 +121,7 @@ def _join(
     if records is None or not records.at("run"):
         return _join_by_filename(files), [], []
 
-    runs = records.at("run")
     declared_by_user = records.declared_by_hand
-    by_accession = {r.accession: r for r in runs}
-    # The submitted file itself and not just its name: the size on it is read below, and looking it
-    # up a second time from the run would mean re-deciding which of that run's entries matched.
-    by_submitted_name: dict[str, tuple[ArchiveRecord, SubmittedFile]] = {}
-    for declared in runs:
-        for submitted in declared.submitted_files:
-            by_submitted_name[submitted.filename] = (declared, submitted)
-
     grouped: dict[str, list[str]] = {}
     accession_of: dict[str, str | None] = {}
     # What the FILENAMES would have said, kept beside what the records decided. Only ever read for a
@@ -139,15 +130,13 @@ def _join(
     unclaimed: list[str] = []
     notes: list[ValidationWarning] = []
 
-    for f in files:
+    for f, link in zip(files, link_runs(files, records), strict=True):
         basename = f.basename
-        run = by_accession.get(run_key(basename))
-        if run is None:
-            claimed = by_submitted_name.get(basename)
-            if claimed is None:
-                unclaimed.append(basename)
-                continue
-            run, submitted = claimed
+        if link is None:
+            unclaimed.append(basename)
+            continue
+        run, submitted = link
+        if submitted is not None:
             # ONLY here. A file wearing the name the submitter uploaded under is asserting it is that
             # upload, so the archive's number about that upload is about this file too.
             note = _size_disagreement(f, run, submitted)
@@ -188,6 +177,53 @@ def _join(
         notes,
         [],
     )
+
+
+def link_runs(
+    files: Sequence[FileIdentity], records: ArchiveRecordSet
+) -> list[tuple[ArchiveRecord, SubmittedFile | None] | None]:
+    """Each file's run record, in file order, or ``None`` for a file no run record claims.
+
+    The last hop of the join, record run to file on disk, and the only rule for it: the run
+    accession in the filename, else the original filename a run declares. The submitted file comes
+    back only when its name made the link, because only then is the archive's size about this file.
+    """
+    runs = records.at("run")
+    by_accession = {r.accession: r for r in runs}
+    # The submitted file itself and not just its name: the size on it is read by the caller, and
+    # looking it up a second time from the run would mean re-deciding which entry matched.
+    by_submitted_name: dict[str, tuple[ArchiveRecord, SubmittedFile]] = {}
+    for declared in runs:
+        for submitted in declared.submitted_files:
+            by_submitted_name[submitted.filename] = (declared, submitted)
+    links: list[tuple[ArchiveRecord, SubmittedFile | None] | None] = []
+    for f in files:
+        run = by_accession.get(run_key(f.basename))
+        links.append((run, None) if run is not None else by_submitted_name.get(f.basename))
+    return links
+
+
+def records_describing(
+    files: Sequence[FileIdentity], records: ArchiveRecordSet | None
+) -> list[ArchiveRecord]:
+    """The experiment and study records whose text describes these files, linked by the join.
+
+    A file's run record (:func:`link_runs`) leads up to its experiment and its study. A study
+    speaks for every run under it, so a file whose run leads to no study takes every study in the
+    set. A file no run claims takes every study and no experiment: the experiments describe other
+    runs.
+    """
+    if records is None:
+        return []
+    found: dict[str, ArchiveRecord] = {}
+    for link in link_runs(files, records):
+        run = link[0] if link is not None else None
+        experiment = records.ancestor(run, "experiment") if run is not None else None
+        study = records.ancestor(run, "project") if run is not None else None
+        for record in [experiment, *([study] if study is not None else records.at("project"))]:
+            if record is not None:
+                found.setdefault(record.accession, record)
+    return list(found.values())
 
 
 def _size_disagreement(
@@ -407,5 +443,7 @@ def _looks_like_accession(value: str) -> bool:
 
 __all__ = [
     "DocumentSubject",
+    "link_runs",
+    "records_describing",
     "resolve_metadata",
 ]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -11,6 +12,9 @@ import yaml
 from .schema import Spec
 
 SPECS_DIR = Path(__file__).parent / "specs"
+#: Names of sample-pooled methods, beside the specs and not among them: none of these methods has a
+#: pipeline, so none could pass `kb roundtrip`.
+SAMPLE_POOLED_METHODS = Path(__file__).parent / "sample_pooled_methods.yaml"
 
 
 @cache
@@ -47,6 +51,13 @@ def load_spec(tech_id: str) -> Spec:
         raise FileNotFoundError(f"no KB spec for {tech_id!r} at {path}")
     data = yaml.load(path.read_text(), Loader=yaml.CSafeLoader)
     return Spec.model_validate(data)
+
+
+@cache
+def sample_pooled_methods() -> tuple[tuple[str, re.Pattern[str]], ...]:
+    """Each sample-pooled method's name and its pattern, compiled to ignore case."""
+    entries = yaml.load(SAMPLE_POOLED_METHODS.read_text(), Loader=yaml.CSafeLoader)
+    return tuple((e["name"], re.compile(e["pattern"], re.IGNORECASE)) for e in entries)
 
 
 def load_all_specs() -> dict[str, Spec]:

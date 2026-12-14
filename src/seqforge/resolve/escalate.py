@@ -26,8 +26,10 @@ than disagreeing with it (``narrows_to``, ADR-0020).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
+from ..kb.loader import sample_pooled_methods
 from ..kb.match import resolve_chemistry_id
 from ..kb.schema import FULL_READ_SET, Read, SegmentLength, Spec
 from ..models.blocker import (
@@ -39,6 +41,7 @@ from ..models.blocker import (
 )
 from ..models.conflict import Conflict, ConflictPosition, Resolution
 from ..models.observation import Observation
+from ..models.records import ArchiveRecord
 from ..models.resolve import Candidate, Question, RoleAssignment
 from ..probe.signals import (
     CONSTANT_BLOCK_MIN_COLUMNS,
@@ -376,6 +379,7 @@ def guard_bulk_win(
     heads: dict[str, tuple[Observation, list[str]]],
     operator_value: str | None,
     hypothesis_confidence: float,
+    records: Sequence[ArchiveRecord] = (),
 ) -> Escalation:
     """Ask a human before a winner with no barcode role stands, when anything gives reason to doubt it.
 
@@ -385,11 +389,13 @@ def guard_bulk_win(
     every reason to doubt it, then decides once: **Unexplained recurrence** in a window the winner
     declares cDNA (see :func:`_unexplained_recurrence`), a file in which the scan could score no
     window at all (see :func:`_unscorable_files`), a constant block in such a read (see
-    :func:`_constant_blocks`), and read names that end in tags that differ (see
-    :func:`_read_name_tags`). Any reason asks one Question listing them all, and the compile stops
-    at exit 4. A barcoded winner, or one whose sample is one cell, is never checked, so its verdict
-    cannot move; nor is a winner outside :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks
-    were never measured on.
+    :func:`_constant_blocks`), read names that end in tags that differ (see
+    :func:`_read_name_tags`), and an archive record of the run that names a sample-pooled method
+    (see :func:`_method_names`). ``records`` are the experiment and study records the join links to
+    the run; they only add a reason, and never enter the evidence or move the winner. Any reason
+    asks one Question listing them all, and the compile stops at exit 4. A barcoded winner, or one
+    whose sample is one cell, is never checked, so its verdict cannot move; nor is a winner outside
+    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks were never measured on.
 
     An operator's assertion that names the winner (``operator_value``) answers the question before
     it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with one resolved
@@ -416,6 +422,7 @@ def guard_bulk_win(
         _unscorable_files(top, scans),
         _constant_blocks(top, declared),
         _read_name_tags(top, declared),
+        _method_names(top, records),
     )
     reasons = [r for r in checks if r]
     if not reasons:
@@ -667,6 +674,57 @@ def _read_name_tags(
             confidence=1.0,
         ),
         finding="the read names of a file the winner declares cDNA end in tags that differ",
+    )
+
+
+#: The free text the method-name check reads, by record level: what the archive reader hands harvest
+#: about how the library was built and what the study did. An alias is an id, not a description.
+_METHOD_TEXT = {
+    "experiment": (
+        "experiment_title",
+        "design_description",
+        "library_name",
+        "library_construction_protocol",
+    ),
+    "project": ("study_title", "study_abstract"),
+}
+
+
+def _method_names(top: Candidate, records: Sequence[ArchiveRecord]) -> GuardReason | None:
+    """An experiment or study record of the run that names a sample-pooled method.
+
+    Such a library holds several samples told apart by a barcode inside a read, and a deposit of
+    only its cDNA read, or of one split per sample, leaves nothing in the bytes to show it. Code
+    reads the names, with no model. Every hit of the run folds into one reason that names the
+    record, the field and the method.
+    """
+    hits = [
+        (record.accession, label, name)
+        for record in records
+        for label in _METHOD_TEXT.get(record.level, ())
+        if (text := record.text(label))
+        for name, pattern in sample_pooled_methods()
+        if pattern.search(text)
+    ]
+    if not hits:
+        return None
+    evidence = "; ".join(f"{acc} {label} names {name}" for acc, label, name in hits)
+    names = ", ".join(dict.fromkeys(name for _acc, _label, name in hits))
+    winner = top.technology
+    return GuardReason(
+        kind="method-name",
+        prompt=(
+            f"Method name: {evidence}. A sample-pooled method holds several samples in one library, "
+            "told apart by a barcode inside a read, so a human must review the library before it "
+            f"compiles as {winner}."
+        ),
+        observed=ConflictPosition(
+            value=f"the records name {names}",
+            basis="asserted",
+            evidence=sorted({acc for acc, _label, _name in hits}),
+            confidence=1.0,
+        ),
+        finding="an archive record of the run names a sample-pooled method",
     )
 
 

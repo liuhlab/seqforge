@@ -273,9 +273,11 @@ def _fill_manifest_pipeline(
     # still only a SELECTOR / tie-break into `score`, never a ninth evidence test, so it can order the
     # candidates and break a tie the bytes cannot, but it can never overrule what the bytes decide.
     #
-    # The records reach only the prose branch, and that is the whole reason the two branches are
-    # written apart: a deposit declaring a single-cell library may withhold a *hint* the prose offered,
-    # and a human's override is not a hint. Nothing states that rule — this call graph is it.
+    # In the hypothesis the records reach only the prose branch, and that is the whole reason the two
+    # branches are written apart: a deposit declaring a single-cell library may withhold a *hint* the
+    # prose offered, and a human's override is not a hint. Nothing states that rule — this call graph
+    # is it. The records still reach `resolve_runs` below on both branches, for the guard after a bulk
+    # win: there they can only add a reason to ask a human, which an operator's assertion answers.
     hypothesis = (
         Hypothesis(value=chemistry_override, id=OPERATOR_HYPOTHESIS_ID, confidence=1.0)
         if chemistry_override is not None
@@ -286,6 +288,9 @@ def _fill_manifest_pipeline(
         # The protocol paragraph (or the operator override), entering `score` as a SELECTOR and a
         # tie-break -- never as evidence.
         hypothesis=hypothesis,
+        # The archive records, whatever the hypothesis came from: the guard after a bulk win reads the
+        # ones the metadata join links to each run, and they never enter the evidence either.
+        records=records,
         workspace=workspace,
         use_cache=False,
         cpus=cpus,

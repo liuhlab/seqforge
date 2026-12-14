@@ -365,6 +365,7 @@ def run_case(
                 built.paths,
                 registry=built.registry,
                 hypothesis=hypothesis,
+                records=built.records,
                 workspace=ws,
                 use_cache=False,
                 _probed=built.probed,

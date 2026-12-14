@@ -50,7 +50,13 @@ from seqforge.models.blocker import BlockerCode
 from seqforge.models.dataset import INDEX_ROLE, SampleGroup
 from seqforge.models.evidenced import EvidencedTaxid
 from seqforge.models.observation import Observation
-from seqforge.models.records import ArchiveRecord, RecordAttribute
+from seqforge.models.records import (
+    ArchiveRecord,
+    ArchiveRecordSet,
+    FreeText,
+    RecordAttribute,
+    SubmittedFile,
+)
 from seqforge.models.resolve import MetadataResolution, ResolvedSample, TechScore
 from seqforge.probe import probe_file
 from seqforge.resolve import (
@@ -4546,6 +4552,160 @@ def test_a_constant_block_or_a_read_name_tag_in_a_cdna_read_asks_a_human_naming_
     assert f"conflict-{kind}-asserted-bulk-rnaseq" in {
         c.id for c in asserted.result.conflicts if c.status == "resolved"
     }
+
+
+def _deposit(*, study: str, experiment: str, submitted: tuple[str, ...] = ()) -> ArchiveRecordSet:
+    """A deposit of one study, sample, experiment and run ``SRR000001``, as the archive reader
+    labels them: ``study`` is the study abstract, ``experiment`` the design description, and
+    ``submitted`` the original filenames the run declares."""
+    return ArchiveRecordSet(
+        source="test",
+        query="PRJNA000001",
+        records=[
+            ArchiveRecord(
+                level="project",
+                accession="PRJNA000001",
+                free_text=[FreeText(label="study_abstract", text=study)],
+            ),
+            ArchiveRecord(level="sample", accession="SAMN000001", parent="PRJNA000001"),
+            ArchiveRecord(
+                level="experiment",
+                accession="SRX000001",
+                parent="SAMN000001",
+                free_text=[FreeText(label="design_description", text=experiment)],
+            ),
+            ArchiveRecord(
+                level="run",
+                accession="SRR000001",
+                parent="SRX000001",
+                submitted_files=[SubmittedFile(filename=name) for name in submitted],
+            ),
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("stem", "records", "named", "unnamed"),
+    [
+        # The run's files carry its accession, so the run links to its experiment record.
+        pytest.param(
+            "SRR000001",
+            _deposit(study="Liver bulk RNA-seq.", experiment="Libraries were made by DRUG-seq."),
+            ("SRX000001", "design_description", "DRUG-seq"),
+            ("PRJNA000001",),
+            id="experiment-names-the-method",
+        ),
+        pytest.param(
+            "SRR000001",
+            _deposit(study="We screened 384 compounds with BRB-seq.", experiment="RNA-seq."),
+            ("PRJNA000001", "study_abstract", "BRB-seq"),
+            ("SRX000001",),
+            id="study-names-the-method",
+        ),
+        # No run record claims these files, so only the study speaks for them; the experiment's
+        # text describes some other run.
+        pytest.param(
+            "SIM",
+            _deposit(study="Pooled by prime-seq.", experiment="Made by MARS-seq."),
+            ("PRJNA000001", "study_abstract", "prime-seq"),
+            ("SRX000001", "MARS-seq"),
+            id="unlinked-run-takes-the-study-only",
+        ),
+        # Most data never had an accession: with no records, the bytes are all the guard reads.
+        pytest.param("SRR000001", None, (), (), id="no-records-no-reason"),
+    ],
+)
+def test_a_record_naming_a_sample_pooled_method_asks_a_human(
+    tmp_path: Path,
+    stem: str,
+    records: ArchiveRecordSet | None,
+    named: tuple[str, ...],
+    unnamed: tuple[str, ...],
+) -> None:
+    """A deposit whose records name a sample-pooled method stops before it compiles as bulk.
+
+    The files hold nothing bulk cannot explain, as a deposit of only the cDNA read does, so only
+    the records can say the library is a pool. The run's own experiment record speaks for it, and
+    its study speaks for every run; the stop names the record, the field and the method. A record
+    never changes the winner, and a dataset with no records is judged on its bytes alone.
+    """
+    r1, r2 = (
+        path.rename(path.with_name(path.name.replace("SIM", stem))) for path in _split_run(tmp_path)
+    )
+
+    out = resolve_dataset(
+        [r1, r2], registry=registry_for(kb.load_spec(TECH)), records=records, use_cache=False
+    )
+
+    if not named:
+        assert out.exit_code() == 0
+        assert not out.result.questions
+        return
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    for text in named:
+        assert text in question.prompt, question.prompt
+    for text in unnamed:
+        assert text not in question.prompt, question.prompt
+    assert out.result.candidates[0].technology == "bulk-rnaseq"
+
+
+@pytest.mark.parametrize(
+    ("hypothesis", "answered"),
+    [
+        pytest.param(None, False, id="no-claim"),
+        # Prose naming bulk is not a person who looked at the library, so it answers nothing.
+        pytest.param(
+            Hypothesis(value="bulk-rnaseq", id="harvest", confidence=0.9),
+            False,
+            id="harvested-bulk-answers-neither",
+        ),
+        pytest.param(
+            Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+            True,
+            id="operator-answers-both",
+        ),
+    ],
+)
+def test_a_scan_hit_and_a_method_name_stop_once_and_one_assertion_answers_both(
+    tmp_path: Path, hypothesis: Hypothesis, answered: bool
+) -> None:
+    """Every reason the guard finds in a run goes into one stop, and one assertion settles them all.
+
+    A plate whose barcode read the scan catches, deposited under records whose experiment names
+    DRUG-seq: the run links to that experiment by the original filenames its run record declares.
+    A human reads one Question listing both reasons and gives one answer; the operator's assertion
+    keeps each overruled reason as a resolved Conflict.
+    """
+    barcode, cdna = _plate_run(tmp_path, 600)
+    records = _deposit(
+        study="Compound screen.",
+        experiment="A DRUG-seq plate.",
+        submitted=(barcode.name, cdna.name),
+    )
+
+    out = resolve_dataset(
+        [barcode, cdna],
+        registry=registry_for(kb.load_spec(TECH)),
+        hypothesis=hypothesis,
+        records=records,
+        use_cache=False,
+    )
+
+    if not answered:
+        assert out.exit_code() == 4
+        [question] = out.result.questions
+        assert "Unexplained recurrence:" in question.prompt, question.prompt
+        assert "Method name: SRX000001 design_description names DRUG-seq" in question.prompt
+        return
+    assert out.exit_code() == 0
+    assert out.result.candidates[0].rung_resolved["chemistry"] == 0
+    resolved = {c.id for c in out.result.conflicts if c.status == "resolved"}
+    assert {
+        "conflict-unexplained-recurrence-asserted-bulk-rnaseq",
+        "conflict-method-name-asserted-bulk-rnaseq",
+    } <= resolved
 
 
 def test_a_barcoded_winner_is_not_scanned_even_when_its_cdna_read_recurs(

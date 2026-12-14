@@ -26,7 +26,7 @@ from ..models.blocker import Blocker, BlockerCode, BlockerSubject
 from ..models.conflict import Conflict, ConflictPosition, Resolution
 from ..models.dataset import INDEX_ROLE
 from ..models.observation import Observation
-from ..models.records import ArchiveRecord
+from ..models.records import ArchiveRecord, ArchiveRecordSet
 from ..models.resolve import Candidate, MetadataResolution, ResolveResult
 from ..probe import DEFAULT_MAX_BYTES, DEFAULT_MAX_READS, PROBE_VERSION, probe_sample
 from . import RESOLVE_VERSION
@@ -46,6 +46,7 @@ from .escalate import (
     is_sample_index,
 )
 from .geometry import length_feasible
+from .records import records_describing
 from .scoring import TechEvaluation, build_tech_evaluation
 from .window import WindowProbe
 
@@ -302,6 +303,7 @@ def resolve_dataset(
     registry: OnlistRegistry | None = None,
     specs: dict[str, Spec] | None = None,
     hypothesis: Hypothesis | None = None,
+    records: ArchiveRecordSet | None = None,
     workspace: str | Path = ".",
     max_reads: int = DEFAULT_MAX_READS,
     max_bytes: int = DEFAULT_MAX_BYTES,
@@ -317,6 +319,10 @@ def resolve_dataset(
     ``score_threads`` bounds a per-spec scoring thread pool (the onlist scan releases the GIL): a
     standalone call reuses ``cpus`` for it, while ``resolve_runs`` hands an explicit value to
     coordinate with its per-run fork and stay within the core budget.
+
+    ``records`` is the deposit's archive record set, when there is one. The guard after a bulk win
+    reads the experiment and study records the metadata resolver's join links to these files, and
+    they can only add a reason for it to ask: they never enter the evidence matrix or move the winner.
     """
     registry = registry if registry is not None else DEFAULT_REGISTRY
     kb_specs = specs if specs is not None else load_all_specs()
@@ -364,7 +370,8 @@ def resolve_dataset(
     esc = escalate(evaluations, observations, kb_specs, hv, hid, hconf)
     heads = {wp.observation.file.sha256: (wp.observation, wp.seqs) for wp in wps}
     operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
-    esc = guard_bulk_win(esc, kb_specs, heads, operator_value, hconf)
+    described = records_describing([o.file for o in observations], records)
+    esc = guard_bulk_win(esc, kb_specs, heads, operator_value, hconf, described)
 
     result = ResolveResult(
         dataset_id=ds_id,
@@ -1175,6 +1182,7 @@ def _resolve_one_run(
     registry: OnlistRegistry,
     specs: dict[str, Spec],
     hypothesis: Hypothesis | None,
+    records: ArchiveRecordSet | None,
     workspace: str | Path,
     max_reads: int,
     max_bytes: int,
@@ -1189,6 +1197,7 @@ def _resolve_one_run(
         registry=registry,
         specs=specs,
         hypothesis=hypothesis,
+        records=records,
         workspace=workspace,
         max_reads=max_reads,
         max_bytes=max_bytes,
@@ -1296,6 +1305,7 @@ def resolve_runs(
     registry: OnlistRegistry | None = None,
     specs: dict[str, Spec] | None = None,
     hypothesis: Hypothesis | None = None,
+    records: ArchiveRecordSet | None = None,
     workspace: str | Path = ".",
     max_reads: int = DEFAULT_MAX_READS,
     max_bytes: int = DEFAULT_MAX_BYTES,
@@ -1370,6 +1380,7 @@ def resolve_runs(
         "registry": registry,
         "specs": kb_specs,
         "hypothesis": hypothesis,
+        "records": records,
         "workspace": workspace,
         "max_reads": max_reads,
         "max_bytes": max_bytes,

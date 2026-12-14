@@ -8,6 +8,7 @@ is a specific and silent-ish failure:
   - `io/onlists/*.codes.gz`  -> compose exits 3 on every real 10x dataset
   - `workflows/map/*.smk`    -> the emitted Snakefile includes a module that is not there
   - `kb/specs/*/spec.yaml`   -> the KB is empty and nothing resolves
+  - `kb/sample_pooled_methods.yaml` -> the bulk guard raises on every run bulk RNA-seq wins
   - `report/assets/*`        -> `seqforge report` renders an unstyled page
   - `evals/assets/*`         -> `seqforge eval report` renders an unstyled page
   - `assets/sf-tokens.css`   -> the shared token layer both build inputs import is not source of
@@ -50,6 +51,10 @@ def _check(names: list[str]) -> list[str]:
         failures.append("the workflow modules (workflows/map/*.smk) are missing")
     if sum(n.endswith("spec.yaml") for n in names) < 5:
         failures.append("the KB specs (kb/specs/*/spec.yaml) are missing")
+    if not any(n.endswith("seqforge/kb/sample_pooled_methods.yaml") for n in names):
+        failures.append(
+            "the sample-pooled method names (kb/sample_pooled_methods.yaml) are missing"
+        )
     # The BUILT stylesheet and the script: `render._STYLESHEETS` inlines the first and the page
     # embeds the second, so a wheel missing either renders an unstyled or an inert page.
     if not all(

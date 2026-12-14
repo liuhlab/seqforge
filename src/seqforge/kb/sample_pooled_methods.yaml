@@ -1,0 +1,33 @@
+# Names of sample-pooled library methods: one library holding several samples told apart by a
+# barcode inside a read. None has a KB spec, because `kb roundtrip` needs a pipeline these methods
+# do not have. When an archive record of a run bulk RNA-seq won names one, the bulk guard asks a
+# human before the run compiles as bulk.
+#
+# `pattern` is a regular expression matched case-insensitively against record free text. Names
+# only: no generic word ("pooled", "multiplex") and no "barcoded primer" phrase.
+- name: DRUG-seq
+  pattern: '\bdrug[- ]?seq\b'
+- name: BRB-seq
+  pattern: '\bbrb[- ]?seq\b'
+- name: PLATE-seq
+  pattern: '\bplate[- ]?seq\b'
+- name: prime-seq
+  pattern: '\bprime[- ]?seq\b'
+- name: MAC-seq
+  pattern: '\bmac[- ]?seq\b'
+- name: CEL-Seq
+  pattern: '\bcel[- ]?seq'
+- name: MARS-seq
+  pattern: '\bmars[- ]?seq'
+- name: SCRB-seq
+  pattern: '\b(mc)?scrb[- ]?seq'
+- name: STRT-seq
+  pattern: '\bstrt[- ]?seq'
+- name: QuantSeq-Pool
+  pattern: '\bquant[- ]?seq[- ]?pool'
+- name: DeCode-seq
+  pattern: '\bdecode[- ]?seq\b'
+- name: RNAtag-seq
+  pattern: '\brna[- ]?tag[- ]?seq'
+- name: QIAseq UPX 3'
+  pattern: 'qiaseq\s*upx'
