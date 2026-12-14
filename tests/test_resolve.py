@@ -1422,9 +1422,9 @@ def test_the_read_floor_is_summed_over_a_samples_runs_and_not_asked_of_each(
 ) -> None:
     """The threshold gates the **Sample**, summed over its runs — the same bytes, two joins, two verdicts.
 
-    Both dissenting runs are 400 reads deep and the floor is 500. Join each to its own cell and both
-    cells are starved (400 < 500) and abstain; join both runs to ONE cell and it clears the floor
-    (800 >= 500) and dissents. A threshold asked of the RUN cannot tell those two apart — which is
+    Both dissenting runs are `_SHALLOW` reads deep and the floor is `_FLOOR`, which lies between one
+    run and two. Join each to its own cell and both cells are starved and abstain; join both runs to
+    ONE cell and it clears the floor and dissents. A threshold asked of the RUN cannot tell those two apart — which is
     exactly how a floor of 1000 would come to mean 500 on the 10.5% of real plates that are not
     strictly 1:1.
     """
