@@ -420,7 +420,9 @@ RECURRENCE_WIDTHS = (6, 8, 10, 12)
 #: The bases beside a window whose variety tells a pool of values from copies of one molecule.
 RECURRENCE_FLANK = 8
 #: A column where one base holds at least this share of the called bases is constant sequence, and
-#: a window's flank starts past a stretch of such columns that follows it.
+#: a window's flank starts past a stretch of such columns that follows it. It is the constant
+#: block's column share; on the corpus it lifted a barcode followed by poly-T and moved no bulk run
+#: or hard negative across the bar (docs/research/unexplained-recurrence-corpus-2026-12-11.md).
 RECURRENCE_FLANK_CONSTANT_SHARE = 0.85
 #: A window whose most common value holds more than this share of its tested reads is constant
 #: sequence (a linker, a homopolymer), which the scan reports but never ranks.
@@ -435,7 +437,9 @@ RECURRENCE_HOLD_SHARE = 0.5
 RECURRENCE_SHUFFLE_SEED = 0
 
 #: A spot goes before the scan when any of its reads has at least this share of its called bases
-#: as G: a two-colour sequencer reads a cluster that gave no signal as G.
+#: as G: a two-colour sequencer reads a cluster that gave no signal as G. On the corpus it lifted a
+#: pool whose blank reads held every window over the constant gate above the bar, and left every
+#: bulk run under it (docs/research/unexplained-recurrence-corpus-2026-12-11.md).
 RECURRENCE_POLY_G_SHARE = 0.8
 
 
@@ -752,11 +756,14 @@ def _bounded(windows: list[WindowRecurrence], strongest: WindowRecurrence) -> bo
 
 
 #: A column of a read is scored for a constant block only when this many reads carry a called base
-#: there, as measured.
+#: there: the recurrence scan's floor per window, so a column is judged on as many reads as a
+#: window; the block was measured with it (docs/research/unexplained-recurrence-corpus-2026-12-11.md).
 CONSTANT_BLOCK_MIN_CALLED = 500
-#: The share of a column's called bases one base must hold for the column to be constant.
+#: The share of a column's called bases one base must hold for the column to be constant. On the
+#: corpus, 0.95 caught fewer plate positives and removed no false alarm (same page).
 CONSTANT_BLOCK_SHARE = 0.85
-#: The fewest consecutive constant columns that make a block.
+#: The fewest consecutive constant columns that make a block. On the corpus, 12 caught fewer plate
+#: positives and removed no false alarm (same page).
 CONSTANT_BLOCK_MIN_COLUMNS = 6
 
 

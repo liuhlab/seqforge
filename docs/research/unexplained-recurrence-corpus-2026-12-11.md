@@ -463,6 +463,24 @@ manifest check refuses later.
 The per-run results are in
 [`verdicts.tsv`](unexplained-recurrence-corpus-2026-12-11/verdicts.tsv).
 
+### Where the checks' thresholds come from
+
+Each threshold was measured on these 2,000-read heads. Where a second value was measured, it is
+named.
+
+- **Poly-G spots, 80% G.** In SRR21832107, 128 of 2,000 barcode reads are all G, the blank a
+  two-colour sequencer reads. That is 6.4%, over the 5% constant gate, so the scan scored no
+  window. With spots of 80% G or more dropped, the run scores 0.83, and no bulk run reaches 0.8.
+- **Flank past a constant stretch, 85%.** This is the constant block's column share. SRR28708315
+  has a 9 bp barcode followed by poly-T, 97% T. Its score rose from 0.26 to 0.60, and bulk and the
+  hard negatives at 0.8 did not change.
+- **Constant block, 6 columns at 85%, 500 reads a column.** It fires on 2 of 150 bulk runs, 2 of
+  29 hard negatives and 10 of 31 positives. At 95% the positives fall to 7, and at 12 columns to 5;
+  neither removes a false alarm. A column needs the same 500 reads that a scan window needs.
+- **Read-name tag, 90% of names, half of the tags distinct.** In SRR15853483 every read name ends
+  in a 12-base tag, 1,563 distinct in 2,000 reads. A sample index repeated in every name has one
+  value, so the distinct share tells the two apart. No bulk run and no hard negative fires.
+
 ## Reproducing
 
 The accession list, [`accessions.tsv`](unexplained-recurrence-corpus-2026-12-11/accessions.tsv), and

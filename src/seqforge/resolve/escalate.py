@@ -601,7 +601,9 @@ def _unscorable_files(top: Candidate, scans: list[_CdnaScan]) -> GuardReason | N
 
 #: A file's read names carry a moved UMI or barcode when this share of them end in a tag ...
 NAME_TAG_SHARE = 0.9
-#: ... and at least this share of those tags differ, so one sample index repeated is not one.
+#: ... and at least this share of those tags differ, so one sample index repeated is not one. On the
+#: corpus the pool whose UMI sits in every read name passes both, with 0.78 of its tags distinct,
+#: and no bulk run or hard negative does (docs/research/unexplained-recurrence-corpus-2026-12-11.md).
 NAME_TAG_DISTINCT_SHARE = 0.5
 
 
