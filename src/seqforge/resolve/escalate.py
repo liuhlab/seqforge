@@ -344,32 +344,45 @@ def escalate(
     )
 
 
-def ask_on_unexplained_recurrence(
+@dataclass(frozen=True)
+class GuardReason:
+    """One reason the guard after a bulk win has to doubt it, kept apart until the guard decides.
+
+    ``prompt`` is this reason's part of the Question's text: what fired, with evidence that names
+    files, windows or records and never quotes a read or a k-mer. ``observed`` is the side an
+    operator's assertion overrules, and ``finding`` opens the note of the resolved Conflict that
+    keeps it; ``kind`` names that Conflict, ``conflict-<kind>-asserted-<winner>``.
+    """
+
+    kind: str
+    prompt: str
+    observed: ConflictPosition
+    finding: str
+
+
+def guard_bulk_win(
     esc: Escalation,
     specs: dict[str, Spec],
     heads: dict[str, tuple[str, list[str]]],
     operator_value: str | None,
     hypothesis_confidence: float,
 ) -> Escalation:
-    """Ask a human when a winner with no barcode role leaves recurrence in a read it calls cDNA.
+    """Ask a human before a winner with no barcode role stands, when anything gives reason to doubt it.
 
     A DRUG-seq plate sequenced 2x150 is two long reads to the bulk fallback, which explains every
     byte by geometry and wins with nothing standing against it; the plate then compiles as one
-    sample. Its well barcode repeats a pool of values at a fixed offset, each beside a different
-    UMI, and cDNA does not. So once such a winner stands with no Blocker and no open Conflict, each
-    fixed window it declares cDNA is scanned over the head already in memory (``heads`` maps a file
-    hash to its basename and reads). Strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more asks a
-    Question, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell,
-    is never scanned, so its verdict cannot move; nor is a winner outside
-    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the bar was never measured on.
+    sample. So once such a winner stands with no Blocker and no open Conflict, the guard collects
+    every reason to doubt it, then decides once. Today the one reason is **Unexplained
+    recurrence** (see :func:`_unexplained_recurrence`). Any reason asks one Question listing them
+    all, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell, is
+    never checked, so its verdict cannot move; nor is a winner outside
+    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks were never measured on.
 
     An operator's assertion that names the winner (``operator_value``) answers the question before
-    it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with a resolved
-    Conflict, the way an assertion that breaks a processing-divergent tie is recorded. A harvested
-    or recipe hypothesis does not answer it, because the question is for a person and prose naming
-    bulk RNA-seq is common in a plate-barcoded paper. A head too thin to judge refuses nothing; it
-    is noted in the winner's evidence. The window reported is a candidate for review, and nothing
-    copies it into a read layout, a recipe or a STARsolo parameter.
+    it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with one resolved
+    Conflict per reason, the way an assertion that breaks a processing-divergent tie is recorded. A
+    harvested or recipe hypothesis does not answer it, because the question is for a person and
+    prose naming bulk RNA-seq is common in a plate-barcoded paper.
     """
     if (
         esc.winner is None
@@ -378,12 +391,49 @@ def ask_on_unexplained_recurrence(
         or any(c.status == "open" for c in esc.conflicts)
     ):
         return esc
-    # Only a winner the bar was measured on is scanned. That leaves out every barcoded winner, a
+    # Only a winner the bar was measured on is checked. That leaves out every barcoded winner, a
     # one-cell-per-file plate such as Smart-seq3, and any KB entry added after the measurement.
     if esc.winner not in RECURRENCE_BAR_MEASURED_ON:
         return esc
-    spec = specs[esc.winner]
     top = next(c for c in esc.candidates if c.technology == esc.winner)
+    recurrence, thin = _unexplained_recurrence(top, specs[esc.winner], heads)
+    reasons = [recurrence] if recurrence is not None else []
+    if not reasons:
+        if not thin:
+            return esc
+        noted = top.model_copy(update={"evidence": [*top.evidence, *thin]})
+        return replace(esc, candidates=[noted if c is top else c for c in esc.candidates])
+    if resolve_chemistry_id(operator_value, specs) == esc.winner:
+        settled = top.model_copy(update={"rung_resolved": {**top.rung_resolved, "chemistry": 0}})
+        return replace(
+            esc,
+            candidates=[settled if c is top else c for c in esc.candidates],
+            conflicts=[
+                *esc.conflicts,
+                *(_guard_settled_conflict(top, r, hypothesis_confidence) for r in reasons),
+            ],
+            rung_reached=0,
+        )
+    return replace(
+        esc,
+        questions=[_guard_question(esc.winner, reasons)],
+        rung_reached=7,
+        winner=None,
+    )
+
+
+def _unexplained_recurrence(
+    top: Candidate, spec: Spec, heads: dict[str, tuple[str, list[str]]]
+) -> tuple[GuardReason | None, list[str]]:
+    """Scan each fixed window the winner declares cDNA for values that repeat beside new flanks.
+
+    A plate's well barcode repeats a pool of values at a fixed offset, each beside a different UMI,
+    and cDNA does not. Each such window is scanned over the head already in memory (``heads`` maps
+    a file hash to its basename and reads); strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more
+    in any file is one reason. A head too thin to judge is no reason; it comes back as a note for the
+    winner's evidence. The window reported is a candidate for review, and nothing copies it into a
+    read layout, a recipe or a STARsolo parameter.
+    """
     reads = {r.id: r for r in spec.reads}
     strong: list[tuple[str, str, WindowRecurrence]] = []
     thin: list[str] = []
@@ -406,27 +456,29 @@ def ask_on_unexplained_recurrence(
             elif best is not None and (best.strength or 0.0) >= UNEXPLAINED_RECURRENCE_BAR:
                 strong.append((basename, sha, best))
     if not strong:
-        if not thin:
-            return esc
-        noted = top.model_copy(update={"evidence": [*top.evidence, *thin]})
-        return replace(esc, candidates=[noted if c is top else c for c in esc.candidates])
-    if resolve_chemistry_id(operator_value, specs) == esc.winner:
-        settled = top.model_copy(update={"rung_resolved": {**top.rung_resolved, "chemistry": 0}})
-        return replace(
-            esc,
-            candidates=[settled if c is top else c for c in esc.candidates],
-            conflicts=[
-                *esc.conflicts,
-                _recurrence_settled_conflict(top, strong, hypothesis_confidence),
-            ],
-            rung_reached=0,
-        )
-    return replace(
-        esc,
-        questions=[_recurrence_question(esc.winner, strong)],
-        rung_reached=7,
-        winner=None,
+        return None, thin
+    evidence = "; ".join(_recurrence_evidence(name, w) for name, _sha, w in strong)
+    winner = top.technology
+    name, sha, w = max(strong, key=lambda s: s[2].strength or 0.0)
+    reason = GuardReason(
+        kind="unexplained-recurrence",
+        prompt=(
+            f"Unexplained recurrence: {evidence} (the bar is {UNEXPLAINED_RECURRENCE_BAR:.2f}). "
+            f"{winner} calls this read cDNA, and no validated read layout or whitelist explains "
+            "values that repeat at a fixed offset, so a human must review the library before it "
+            f"compiles as {winner}. The window is a candidate for review, not a coordinate for a "
+            "read layout or a STARsolo parameter."
+        ),
+        observed=ConflictPosition(
+            value=f"unexplained recurrence in {name} at [{w.start},{w.start + w.k})",
+            basis="observed",
+            evidence=[sha],
+            confidence=min(w.strength or 0.0, 1.0),
+        ),
+        finding="a window the winner declares cDNA repeats beyond chance and nothing in the KB "
+        "explains it",
     )
+    return reason, thin
 
 
 def _recurrence_evidence(basename: str, w: WindowRecurrence) -> str:
@@ -439,20 +491,16 @@ def _recurrence_evidence(basename: str, w: WindowRecurrence) -> str:
     )
 
 
-def _recurrence_question(winner: str, strong: list[tuple[str, str, WindowRecurrence]]) -> Question:
-    evidence = "; ".join(_recurrence_evidence(name, w) for name, _sha, w in strong)
+def _guard_question(winner: str, reasons: list[GuardReason]) -> Question:
+    """The one stop: every reason, then the two ways forward."""
     return Question(
-        id="q-unexplained-recurrence",
+        id="q-bulk-guard",
         field="library.chemistry",
         prompt=(
-            f"Unexplained recurrence: {evidence} (the bar is {UNEXPLAINED_RECURRENCE_BAR:.2f}). "
-            f"{winner} calls this read cDNA, and no validated read layout or whitelist explains "
-            "values that repeat at a fixed offset, so a human must review the library before it "
-            f"compiles as {winner}. The window is a candidate for review, not a coordinate for a "
-            "read layout or a STARsolo parameter. If the library is barcoded, add a KB entry with "
-            "`seqforge-kb-author`: a spec needs the barcode and UMI coordinates, the whitelist and "
-            f"the barcode-to-well map. If it is {winner}, confirm it with "
-            f"`--assert-chemistry {winner}`."
+            " ".join(r.prompt for r in reasons)
+            + " If the library is barcoded, add a KB entry with `seqforge-kb-author`: a spec needs "
+            "the barcode and UMI coordinates, the whitelist and the barcode-to-well map. If it is "
+            f"{winner}, confirm it with `--assert-chemistry {winner}`."
         ),
         options=[winner],
         decidable_by=["user"],
@@ -460,13 +508,10 @@ def _recurrence_question(winner: str, strong: list[tuple[str, str, WindowRecurre
     )
 
 
-def _recurrence_settled_conflict(
-    top: Candidate, strong: list[tuple[str, str, WindowRecurrence]], confidence: float
-) -> Conflict:
-    """The recurrence a hypothesis naming the winner overruled, kept so the artifact says who did."""
-    name, sha, w = max(strong, key=lambda s: s[2].strength or 0.0)
+def _guard_settled_conflict(top: Candidate, reason: GuardReason, confidence: float) -> Conflict:
+    """A reason an assertion naming the winner overruled, kept so the artifact says who did."""
     return Conflict(
-        id=f"conflict-unexplained-recurrence-asserted-{top.technology}",
+        id=f"conflict-{reason.kind}-asserted-{top.technology}",
         field="library.chemistry",
         positions=[
             ConflictPosition(
@@ -475,12 +520,7 @@ def _recurrence_settled_conflict(
                 evidence=sorted(top.role_assignment.assignment.values()),
                 confidence=confidence,
             ),
-            ConflictPosition(
-                value=f"unexplained recurrence in {name} at [{w.start},{w.start + w.k})",
-                basis="observed",
-                evidence=[sha],
-                confidence=min(w.strength or 0.0, 1.0),
-            ),
+            reason.observed,
         ],
         kind="other",
         decidable_by=["user"],
@@ -491,9 +531,8 @@ def _recurrence_settled_conflict(
             rung=0,
             decided_by="code",
             note=(
-                "a window the winner declares cDNA repeats beyond chance and nothing in the KB "
-                "explains it; an assertion named the winner, so it stands on that assertion at "
-                "rung 0 and not on the bytes"
+                f"{reason.finding}; an assertion named the winner, so it stands on that assertion "
+                "at rung 0 and not on the bytes"
             ),
         ),
     )

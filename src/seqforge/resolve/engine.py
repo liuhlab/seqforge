@@ -41,8 +41,8 @@ from .cache import Cache, dataset_id, resume_key
 from .escalate import (
     _THETA,
     _barcode_read_id,
-    ask_on_unexplained_recurrence,
     escalate,
+    guard_bulk_win,
     is_sample_index,
 )
 from .geometry import length_feasible
@@ -364,7 +364,7 @@ def resolve_dataset(
     esc = escalate(evaluations, observations, kb_specs, hv, hid, hconf)
     heads = {wp.observation.file.sha256: (wp.observation.file.basename, wp.seqs) for wp in wps}
     operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
-    esc = ask_on_unexplained_recurrence(esc, kb_specs, heads, operator_value, hconf)
+    esc = guard_bulk_win(esc, kb_specs, heads, operator_value, hconf)
 
     result = ResolveResult(
         dataset_id=ds_id,
