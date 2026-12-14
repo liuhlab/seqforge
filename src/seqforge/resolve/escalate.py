@@ -26,8 +26,11 @@ than disagreeing with it (``narrows_to``, ADR-0020).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from typing import Literal
 
+from ..kb.loader import sample_pooled_methods
 from ..kb.match import resolve_chemistry_id
 from ..kb.schema import FULL_READ_SET, Read, SegmentLength, Spec
 from ..models.blocker import (
@@ -39,8 +42,19 @@ from ..models.blocker import (
 )
 from ..models.conflict import Conflict, ConflictPosition, Resolution
 from ..models.observation import Observation
+from ..models.records import ArchiveRecord
 from ..models.resolve import Candidate, Question, RoleAssignment
-from ..probe.signals import RECURRENCE_MIN_TESTED, WindowRecurrence, recurrence_scan
+from ..probe.signals import (
+    CONSTANT_BLOCK_MIN_COLUMNS,
+    CONSTANT_BLOCK_SHARE,
+    RECURRENCE_CONSTANT_SHARE,
+    RECURRENCE_MIN_TESTED,
+    RecurrenceScan,
+    WindowRecurrence,
+    constant_block,
+    prepare_spots,
+    recurrence_scan,
+)
 from .confuse import (
     is_processing_equivalent,
     narrows_to,
@@ -344,32 +358,61 @@ def escalate(
     )
 
 
-def ask_on_unexplained_recurrence(
+#: The kinds of reason the guard after a bulk win collects, each naming the resolved Conflict an
+#: assertion leaves, ``conflict-<kind>-asserted-<winner>``.
+GuardKind = Literal[
+    "unexplained-recurrence", "unscorable-file", "constant-block", "read-name-tag", "method-name"
+]
+
+
+@dataclass(frozen=True)
+class GuardReason:
+    """One reason the guard after a bulk win has to doubt it, kept apart until the guard decides.
+
+    ``prompt`` is this reason's part of the Question's text: what fired, with evidence that names
+    files, windows or records and never quotes a read or a k-mer. ``observed`` is the side an
+    operator's assertion overrules, and ``finding`` opens the note of the resolved Conflict that
+    keeps it; ``kind`` names that Conflict, ``conflict-<kind>-asserted-<winner>``.
+    """
+
+    kind: GuardKind
+    prompt: str
+    observed: ConflictPosition
+    finding: str
+
+
+def guard_bulk_win(
     esc: Escalation,
     specs: dict[str, Spec],
-    heads: dict[str, tuple[str, list[str]]],
+    heads: dict[str, tuple[Observation, list[str]]],
     operator_value: str | None,
     hypothesis_confidence: float,
+    records: Sequence[ArchiveRecord],
 ) -> Escalation:
-    """Ask a human when a winner with no barcode role leaves recurrence in a read it calls cDNA.
+    """Ask a human before a winner with no barcode role stands, when anything gives reason to doubt it.
 
     A DRUG-seq plate sequenced 2x150 is two long reads to the bulk fallback, which explains every
     byte by geometry and wins with nothing standing against it; the plate then compiles as one
-    sample. Its well barcode repeats a pool of values at a fixed offset, each beside a different
-    UMI, and cDNA does not. So once such a winner stands with no Blocker and no open Conflict, each
-    fixed window it declares cDNA is scanned over the head already in memory (``heads`` maps a file
-    hash to its basename and reads). Strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more asks a
-    Question, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell,
-    is never scanned, so its verdict cannot move; nor is a winner outside
-    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the bar was never measured on.
+    sample. So once such a winner stands with no Blocker and no open Conflict, the guard collects
+    every reason to doubt it, then decides once: **Unexplained recurrence** in a window the winner
+    declares cDNA (see :func:`_unexplained_recurrence`), a file in which the scan could score no
+    window at all (see :func:`_unscorable_files`), a constant block in such a read (see
+    :func:`_constant_blocks`), read names that end in tags that differ (see
+    :func:`_read_name_tags`), and an archive record of the run that names a sample-pooled method
+    (see :func:`_method_names`). ``records`` are the experiment and study records the join links to
+    the run; they only add a reason, and never enter the evidence or move the winner. Any reason
+    asks one Question listing them all, and the compile stops at exit 4. A barcoded winner, or one
+    whose sample is one cell, is never checked, so its verdict cannot move; nor is a winner outside
+    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks were never measured on. A record that
+    files the run under a library strategy that is not RNA (see :func:`_strategy_veto`) is no reason
+    but an open Conflict beside the Question, in the same stop.
 
     An operator's assertion that names the winner (``operator_value``) answers the question before
-    it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with a resolved
-    Conflict, the way an assertion that breaks a processing-divergent tie is recorded. A harvested
-    or recipe hypothesis does not answer it, because the question is for a person and prose naming
-    bulk RNA-seq is common in a plate-barcoded paper. A head too thin to judge refuses nothing; it
-    is noted in the winner's evidence. The window reported is a candidate for review, and nothing
-    copies it into a read layout, a recipe or a STARsolo parameter.
+    it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with one resolved
+    Conflict per reason, and the strategy Conflict resolved, the way an assertion that breaks a
+    processing-divergent tie is recorded. A
+    harvested or recipe hypothesis does not answer it, because the question is for a person and
+    prose naming bulk RNA-seq is common in a plate-barcoded paper.
     """
     if (
         esc.winner is None
@@ -378,38 +421,27 @@ def ask_on_unexplained_recurrence(
         or any(c.status == "open" for c in esc.conflicts)
     ):
         return esc
-    # Only a winner the bar was measured on is scanned. That leaves out every barcoded winner, a
+    # Only a winner the bar was measured on is checked. That leaves out every barcoded winner, a
     # one-cell-per-file plate such as Smart-seq3, and any KB entry added after the measurement.
     if esc.winner not in RECURRENCE_BAR_MEASURED_ON:
         return esc
-    spec = specs[esc.winner]
     top = next(c for c in esc.candidates if c.technology == esc.winner)
-    reads = {r.id: r for r in spec.reads}
-    strong: list[tuple[str, str, WindowRecurrence]] = []
-    thin: list[str] = []
-    for role, sha in sorted(top.role_assignment.assignment.items()):
-        if sha not in heads or role not in reads:
-            continue
-        basename, head = heads[sha]
-        read = reads[role]
-        for el in read.elements:
-            if el.type != "cdna" or el.start is None:  # a floating element is out of reach
-                continue
-            end = el.end or read.max_len or max((len(s) for s in head), default=0)
-            scan = recurrence_scan(head, el.start, end)
-            best = scan.strongest
-            if scan.too_thin:
-                thin.append(
-                    f"unexplained recurrence not judged in {basename} [{el.start},{end}): no "
-                    f"window had {RECURRENCE_MIN_TESTED} reads to test, so the head is too thin"
-                )
-            elif best is not None and (best.strength or 0.0) >= UNEXPLAINED_RECURRENCE_BAR:
-                strong.append((basename, sha, best))
-    if not strong:
-        if not thin:
-            return esc
-        noted = top.model_copy(update={"evidence": [*top.evidence, *thin]})
-        return replace(esc, candidates=[noted if c is top else c for c in esc.candidates])
+    cdna = _cdna_reads(top, specs[esc.winner], heads)
+    scans = _scan_cdna(cdna, heads)
+    declared = _declared_cdna(cdna, heads)
+    checks = (
+        _unexplained_recurrence(top, scans),
+        _unscorable_files(top, scans),
+        _constant_blocks(top, declared),
+        _read_name_tags(top, declared),
+        _method_names(top, records),
+    )
+    reasons = [r for r in checks if r]
+    # Checked here, after the gate on an open Conflict, so that it joins the reasons in one stop
+    # rather than ending the guard before they are collected.
+    veto = _strategy_veto(top, records)
+    if not reasons and veto is None:
+        return esc
     if resolve_chemistry_id(operator_value, specs) == esc.winner:
         settled = top.model_copy(update={"rung_resolved": {**top.rung_resolved, "chemistry": 0}})
         return replace(
@@ -417,16 +449,415 @@ def ask_on_unexplained_recurrence(
             candidates=[settled if c is top else c for c in esc.candidates],
             conflicts=[
                 *esc.conflicts,
-                _recurrence_settled_conflict(top, strong, hypothesis_confidence),
+                *(_guard_settled_conflict(top, r, hypothesis_confidence) for r in reasons),
+                *([_settle_strategy_veto(veto, top.technology)] if veto else []),
             ],
             rung_reached=0,
         )
+    opened = [*esc.conflicts, *([veto] if veto else [])]
+    if not reasons:
+        # An open Conflict alone stops at exit 4 and leaves the winner standing, as every other
+        # observed-against-asserted Conflict does.
+        return replace(esc, conflicts=opened)
     return replace(
         esc,
-        questions=[_recurrence_question(esc.winner, strong)],
+        conflicts=opened,
+        questions=[_guard_question(esc.winner, reasons)],
         rung_reached=7,
         winner=None,
     )
+
+
+@dataclass(frozen=True)
+class _CdnaScan:
+    """One fixed range a winner declares cDNA, in one file, and what the recurrence scan found."""
+
+    basename: str
+    sha: str
+    start: int
+    end: int
+    scan: RecurrenceScan
+
+
+#: Each assigned file whose read the winner declares cDNA, by hash, with the fixed cDNA ranges of
+#: that read; an end is ``None`` when neither the element nor the read declares one.
+_CdnaReads = list[tuple[str, list[tuple[int, int | None]]]]
+
+
+def _cdna_reads(
+    top: Candidate, spec: Spec, heads: dict[str, tuple[Observation, list[str]]]
+) -> _CdnaReads:
+    """Each assigned file with a head whose read the winner declares cDNA, and its fixed ranges.
+
+    A floating cDNA element has no fixed range, so a read holding only those comes with none.
+    """
+    reads = {r.id: r for r in spec.reads}
+    out: _CdnaReads = []
+    for role, sha in sorted(top.role_assignment.assignment.items()):
+        if sha not in heads or role not in reads:
+            continue
+        read = reads[role]
+        cdna = [el for el in read.elements if el.type == "cdna"]
+        if cdna:
+            ranges = [(el.start, el.end or read.max_len) for el in cdna if el.start is not None]
+            out.append((sha, ranges))
+    return out
+
+
+def _scan_cdna(
+    cdna: _CdnaReads, heads: dict[str, tuple[Observation, list[str]]]
+) -> list[_CdnaScan]:
+    """Scan each fixed range the winner declares cDNA, in every assigned file with a head.
+
+    ``heads`` maps a file hash to its Observation and the reads already in memory. Every file of
+    the run is prepared together by :func:`prepare_spots`, a file the winner left unassigned
+    included, so a spot dropped or collapsed goes from every file. A range with no declared end
+    runs to the longest prepared read.
+    """
+    shas = sorted(heads)
+    prepared = dict(zip(shas, prepare_spots([heads[sha][1] for sha in shas]), strict=True))
+    scans: list[_CdnaScan] = []
+    for sha, ranges in cdna:
+        head = prepared[sha]
+        for start, declared_end in ranges:
+            end = declared_end or max((len(s) for s in head), default=0)
+            scan = recurrence_scan(head, start, end)
+            scans.append(_CdnaScan(heads[sha][0].file.basename, sha, start, end, scan))
+    return scans
+
+
+def _unexplained_recurrence(top: Candidate, scans: list[_CdnaScan]) -> GuardReason | None:
+    """Values that repeat beside new flanks in a window the winner declares cDNA.
+
+    A plate's well barcode repeats a pool of values at a fixed offset, each beside a different UMI,
+    and cDNA does not. Strength at :data:`UNEXPLAINED_RECURRENCE_BAR` or more in any file is one
+    reason. The window reported is a candidate for review, and nothing copies it into a read
+    layout, a recipe or a STARsolo parameter.
+    """
+    strong = [
+        (c.basename, c.sha, c.scan.strongest)
+        for c in scans
+        if c.scan.strongest is not None
+        and (c.scan.strongest.strength or 0.0) >= UNEXPLAINED_RECURRENCE_BAR
+    ]
+    if not strong:
+        return None
+    evidence = "; ".join(_recurrence_evidence(name, w) for name, _sha, w in strong)
+    winner = top.technology
+    name, sha, w = max(strong, key=lambda s: s[2].strength or 0.0)
+    return GuardReason(
+        kind="unexplained-recurrence",
+        prompt=(
+            f"Unexplained recurrence: {evidence} (the bar is {UNEXPLAINED_RECURRENCE_BAR:.2f}). "
+            f"{winner} calls this read cDNA, and no validated read layout or whitelist explains "
+            "values that repeat at a fixed offset, "
+            f"{_must_review(winner)}. The window is a candidate for review, not a coordinate for a "
+            "read layout or a STARsolo parameter."
+        ),
+        observed=_observed(
+            f"unexplained recurrence in {name} at [{w.start},{w.start + w.k})",
+            [sha],
+            confidence=min(w.strength or 0.0, 1.0),
+        ),
+        finding="a window the winner declares cDNA repeats beyond chance and nothing in the KB "
+        "explains it",
+    )
+
+
+def _unscorable_files(top: Candidate, scans: list[_CdnaScan]) -> GuardReason | None:
+    """Files the winner declares cDNA in which the scan could score no window, judged per file.
+
+    Such a file can show neither a pool of values nor its absence: too few reads reached a window
+    to test, or every window holds one value in so many reads that the scan reads it as constant
+    sequence. Missing evidence is not proof of a barcodeless library, so every such file of the run
+    goes into one reason that names each file and why.
+    """
+    by_file: dict[str, list[_CdnaScan]] = {}
+    for c in scans:
+        by_file.setdefault(c.sha, []).append(c)
+    unscored = [
+        ranges for ranges in by_file.values() if all(c.scan.strongest is None for c in ranges)
+    ]
+    if not unscored:
+        return None
+    evidence = "; ".join(
+        f"{ranges[0].basename} " + ", ".join(_unscored_evidence(c) for c in ranges)
+        for ranges in unscored
+    )
+    names = ", ".join(ranges[0].basename for ranges in unscored)
+    winner = top.technology
+    return GuardReason(
+        kind="unscorable-file",
+        prompt=(
+            f"Unscorable file: {evidence}. {winner} calls each read named here cDNA, but with no "
+            "window scored the scan cannot tell cDNA from a pool of barcode values there, "
+            f"{_must_review(winner)}."
+        ),
+        observed=_observed(f"no window scored in {names}", [ranges[0].sha for ranges in unscored]),
+        finding="a file the winner declares cDNA has no window the scan could score, so nothing "
+        "showed it holds no pool of barcode values",
+    )
+
+
+#: A file's read names carry a moved UMI or barcode when this share of them hold a tag ...
+NAME_TAG_SHARE = 0.9
+#: ... and at least this share of those tags differ, so one sample index repeated is not one. On the
+#: corpus the pool whose UMI sits in every read name passes both, with 0.78 of its tags distinct,
+#: and no bulk run or hard negative does (docs/research/unexplained-recurrence-corpus-2026-12-11.md).
+NAME_TAG_DISTINCT_SHARE = 0.5
+
+
+def _declared_cdna(
+    cdna: _CdnaReads, heads: dict[str, tuple[Observation, list[str]]]
+) -> list[tuple[Observation, list[tuple[int, int]]]]:
+    """Each assigned file whose read the winner declares cDNA, with its fixed cDNA ranges.
+
+    These checks read the raw head the probe summarised, as the measurement did, and not the
+    spots the recurrence scan prepares. A range with no declared end runs to the head's width.
+    """
+    out: list[tuple[Observation, list[tuple[int, int]]]] = []
+    for sha, ranges in cdna:
+        obs = heads[sha][0]
+        width = len(obs.per_cycle_composition)
+        out.append((obs, [(start, end or width) for start, end in ranges]))
+    return out
+
+
+def _constant_blocks(
+    top: Candidate, declared: list[tuple[Observation, list[tuple[int, int]]]]
+) -> GuardReason | None:
+    """A constant block inside a read the winner declares cDNA: a linker, primer or poly-T.
+
+    A plate split per sample before deposit keeps the long barcode read it was built around, and
+    its barcode no longer repeats a pool of values once one well is left; what stays is the fixed
+    sequence beside it. All such files of the run fold into one reason, naming each block's columns
+    and its share, never its bases.
+    """
+    found = [
+        (obs, block)
+        for obs, ranges in declared
+        for start, end in ranges
+        if (block := constant_block(obs.per_cycle_composition, start, end)) is not None
+    ]
+    if not found:
+        return None
+    evidence = "; ".join(
+        f"{obs.file.basename} at [{b.start},{b.end}), each column at least {b.share:.2f} one base"
+        for obs, b in found
+    )
+    files = list({obs.file.sha256: obs.file.basename for obs, _b in found}.items())
+    winner = top.technology
+    return GuardReason(
+        kind="constant-block",
+        prompt=(
+            f"Constant block: {evidence} (a block is {CONSTANT_BLOCK_MIN_COLUMNS} or more columns, "
+            f"each with at least {CONSTANT_BLOCK_SHARE:.2f} of its called bases one base). "
+            f"{winner} calls this read cDNA, and cDNA holds no fixed sequence at a fixed offset, "
+            f"{_must_review(winner)}."
+        ),
+        observed=_observed(
+            f"constant block in {', '.join(name for _sha, name in files)}",
+            [sha for sha, _name in files],
+        ),
+        finding="a read the winner declares cDNA holds a constant block at a fixed offset",
+    )
+
+
+def _read_name_tags(
+    top: Candidate, declared: list[tuple[Observation, list[tuple[int, int]]]]
+) -> GuardReason | None:
+    """Read names that carry a tag of bases that differs from read to read: a moved UMI or barcode.
+
+    All such files of the run fold into one reason, naming each file's shares, never a tag.
+    """
+    tagged = [
+        obs
+        for obs, _ranges in declared
+        if (obs.read_name.tag_share or 0.0) >= NAME_TAG_SHARE
+        and (obs.read_name.tag_distinct_share or 0.0) >= NAME_TAG_DISTINCT_SHARE
+    ]
+    if not tagged:
+        return None
+    evidence = "; ".join(
+        f"{obs.file.basename}: {obs.read_name.tag_share or 0.0:.2f} of the read names carry a "
+        f"tag of bases, {obs.read_name.tag_distinct_share or 0.0:.2f} of those tags distinct"
+        for obs in tagged
+    )
+    winner = top.technology
+    return GuardReason(
+        kind="read-name-tag",
+        prompt=(
+            f"Read-name tag: {evidence} (the bar is {NAME_TAG_SHARE:.2f} tagged and "
+            f"{NAME_TAG_DISTINCT_SHARE:.2f} distinct). A tag that differs from read to read is a "
+            "UMI or barcode moved out of the read, which bulk RNA-seq does not carry, "
+            f"{_must_review(winner)}."
+        ),
+        observed=_observed(
+            f"read-name tag in {', '.join(obs.file.basename for obs in tagged)}",
+            [obs.file.sha256 for obs in tagged],
+        ),
+        finding="the read names of a file the winner declares cDNA end in tags that differ",
+    )
+
+
+#: The free text the method-name check reads, by record level: what the archive reader hands harvest
+#: about how the library was built and what the study did. An alias is an id, not a description.
+METHOD_TEXT = {
+    "experiment": (
+        "experiment_title",
+        "design_description",
+        "library_name",
+        "library_construction_protocol",
+    ),
+    "project": ("study_title", "study_abstract"),
+}
+
+
+def _method_names(top: Candidate, records: Sequence[ArchiveRecord]) -> GuardReason | None:
+    """An experiment or study record of the run that names a sample-pooled method.
+
+    Such a library holds several samples told apart by a barcode inside a read, and a deposit of
+    only its cDNA read, or of one split per sample, leaves nothing in the bytes to show it. Code
+    reads the names, with no model. Every hit of the run folds into one reason that names the
+    record, the field and the method.
+    """
+    hits = [
+        (record.accession, label, name)
+        for record in records
+        for label in METHOD_TEXT.get(record.level, ())
+        if (text := record.text(label))
+        for name, pattern in sample_pooled_methods()
+        if pattern.search(text)
+    ]
+    if not hits:
+        return None
+    evidence = "; ".join(f"{acc} {label} names {name}" for acc, label, name in hits)
+    names = ", ".join(dict.fromkeys(name for _acc, _label, name in hits))
+    winner = top.technology
+    return GuardReason(
+        kind="method-name",
+        prompt=(
+            f"Method name: {evidence}. A sample-pooled method holds several samples in one library, "
+            f"told apart by a barcode inside a read, {_must_review(winner)}."
+        ),
+        observed=ConflictPosition(
+            value=f"the records name {names}",
+            basis="asserted",
+            evidence=sorted({acc for acc, _label, _name in hits}),
+            confidence=1.0,
+        ),
+        finding="an archive record of the run names a sample-pooled method",
+    )
+
+
+#: The library strategies whose libraries are RNA, from the ``typeLibraryStrategy`` vocabulary of the
+#: SRA experiment schema: each is one whose documentation there says it sequences RNA, a
+#: transcriptome or cDNA, or, for Inverse rRNA, depletes ribosomal RNA from one. Read from the
+#: schema ENA publishes, at
+#: https://github.com/enasequence/schema/blob/21aab62650e2f918b79d610c22d0d2b1b3b1e050/src/main/resources/uk/ac/ebi/ena/sra/schema/SRA.experiment.xsd
+#: AMPLICON ("PCR or RT-PCR products") and Targeted-Capture name no molecule, and they are left out
+#: on purpose: a bulk win filed under either asks a human.
+RNA_LIBRARY_STRATEGIES = frozenset(
+    {
+        "RNA-Seq",
+        "ssRNA-seq",
+        "snRNA-seq",
+        "miRNA-Seq",
+        "ncRNA-Seq",
+        "FL-cDNA",
+        "EST",
+        "RIP-Seq",
+        "Ribo-Seq",
+        "Inverse rRNA",
+    }
+)
+#: The vocabulary's own "library strategy not listed", which declares nothing to disagree with.
+_UNLISTED_STRATEGY = "OTHER"
+_NOT_VETOED = frozenset(s.casefold() for s in (*RNA_LIBRARY_STRATEGIES, _UNLISTED_STRATEGY))
+
+
+def _strategy_veto(top: Candidate, records: Sequence[ArchiveRecord]) -> Conflict | None:
+    """An experiment record that files the run under a library strategy that is not RNA.
+
+    The bytes say the winner, an RNA library, and the record says, for instance, ATAC-seq: an
+    observed value against an asserted one, surfaced open for a human, never picked by code. Only
+    the strategy is read. The library source is not, because RNA-Seq experiments filed as GENOMIC
+    are common. A record with no strategy, or OTHER, declares nothing and raises nothing.
+    """
+    declared = sorted(
+        {
+            (record.accession, attr.value.strip())
+            for record in records
+            for attr in record.attributes
+            if attr.name == "library_strategy" and attr.value.strip()
+        }
+    )
+    vetoing = [(acc, s) for acc, s in declared if s.casefold() not in _NOT_VETOED]
+    if not vetoing:
+        return None
+    return Conflict(
+        id=f"conflict-library-strategy-{top.technology}",
+        field="library.chemistry",
+        kind="observed_vs_asserted",
+        positions=[
+            ConflictPosition(
+                value=top.technology,
+                basis="observed",
+                evidence=sorted(top.role_assignment.assignment.values()),
+                confidence=0.99,
+            ),
+            ConflictPosition(
+                value=", ".join(dict.fromkeys(s for _acc, s in vetoing)),
+                basis="asserted",
+                evidence=sorted({acc for acc, _s in vetoing}),
+                confidence=1.0,
+            ),
+        ],
+        decidable_by=["user"],
+        status="open",
+    )
+
+
+def _settle_strategy_veto(veto: Conflict, winner: str) -> Conflict:
+    """The strategy Conflict, resolved by an assertion naming the winner."""
+    return veto.model_copy(
+        update={
+            "status": "resolved",
+            "resolution": Resolution(
+                chosen_value=winner,
+                basis="asserted",
+                rung=0,
+                decided_by="code",
+                note=(
+                    "an experiment record files the run under a library strategy that is not RNA; "
+                    "an assertion named the winner, so it stands on that assertion at rung 0"
+                ),
+            ),
+        }
+    )
+
+
+def _must_review(winner: str) -> str:
+    """The clause every reason's prompt closes on."""
+    return f"so a human must review the library before it compiles as {winner}"
+
+
+def _observed(value: str, evidence: list[str], *, confidence: float = 1.0) -> ConflictPosition:
+    """What the bytes showed, the side of a reason an operator's assertion overrules."""
+    return ConflictPosition(value=value, basis="observed", evidence=evidence, confidence=confidence)
+
+
+def _unscored_evidence(c: _CdnaScan) -> str:
+    """Why one range had no window scored, as numbers only."""
+    if c.scan.too_thin:
+        why = f"no window had {RECURRENCE_MIN_TESTED} reads to test"
+    else:
+        why = (
+            f"every window with {RECURRENCE_MIN_TESTED} reads to test has one value in more "
+            f"than {RECURRENCE_CONSTANT_SHARE:.0%} of them, so the scan reads it as constant "
+            "sequence"
+        )
+    return f"[{c.start},{c.end}): {why}"
 
 
 def _recurrence_evidence(basename: str, w: WindowRecurrence) -> str:
@@ -439,20 +870,16 @@ def _recurrence_evidence(basename: str, w: WindowRecurrence) -> str:
     )
 
 
-def _recurrence_question(winner: str, strong: list[tuple[str, str, WindowRecurrence]]) -> Question:
-    evidence = "; ".join(_recurrence_evidence(name, w) for name, _sha, w in strong)
+def _guard_question(winner: str, reasons: list[GuardReason]) -> Question:
+    """The one stop: every reason, then the two ways forward."""
     return Question(
-        id="q-unexplained-recurrence",
+        id="q-bulk-guard",
         field="library.chemistry",
         prompt=(
-            f"Unexplained recurrence: {evidence} (the bar is {UNEXPLAINED_RECURRENCE_BAR:.2f}). "
-            f"{winner} calls this read cDNA, and no validated read layout or whitelist explains "
-            "values that repeat at a fixed offset, so a human must review the library before it "
-            f"compiles as {winner}. The window is a candidate for review, not a coordinate for a "
-            "read layout or a STARsolo parameter. If the library is barcoded, add a KB entry with "
-            "`seqforge-kb-author`: a spec needs the barcode and UMI coordinates, the whitelist and "
-            f"the barcode-to-well map. If it is {winner}, confirm it with "
-            f"`--assert-chemistry {winner}`."
+            " ".join(r.prompt for r in reasons)
+            + " If the library is barcoded, add a KB entry with `seqforge-kb-author`: a spec needs "
+            "the barcode and UMI coordinates, the whitelist and the barcode-to-well map. If it is "
+            f"{winner}, confirm it with `--assert-chemistry {winner}`."
         ),
         options=[winner],
         decidable_by=["user"],
@@ -460,13 +887,10 @@ def _recurrence_question(winner: str, strong: list[tuple[str, str, WindowRecurre
     )
 
 
-def _recurrence_settled_conflict(
-    top: Candidate, strong: list[tuple[str, str, WindowRecurrence]], confidence: float
-) -> Conflict:
-    """The recurrence a hypothesis naming the winner overruled, kept so the artifact says who did."""
-    name, sha, w = max(strong, key=lambda s: s[2].strength or 0.0)
+def _guard_settled_conflict(top: Candidate, reason: GuardReason, confidence: float) -> Conflict:
+    """A reason an assertion naming the winner overruled, kept so the artifact says who did."""
     return Conflict(
-        id=f"conflict-unexplained-recurrence-asserted-{top.technology}",
+        id=f"conflict-{reason.kind}-asserted-{top.technology}",
         field="library.chemistry",
         positions=[
             ConflictPosition(
@@ -475,12 +899,7 @@ def _recurrence_settled_conflict(
                 evidence=sorted(top.role_assignment.assignment.values()),
                 confidence=confidence,
             ),
-            ConflictPosition(
-                value=f"unexplained recurrence in {name} at [{w.start},{w.start + w.k})",
-                basis="observed",
-                evidence=[sha],
-                confidence=min(w.strength or 0.0, 1.0),
-            ),
+            reason.observed,
         ],
         kind="other",
         decidable_by=["user"],
@@ -491,9 +910,8 @@ def _recurrence_settled_conflict(
             rung=0,
             decided_by="code",
             note=(
-                "a window the winner declares cDNA repeats beyond chance and nothing in the KB "
-                "explains it; an assertion named the winner, so it stands on that assertion at "
-                "rung 0 and not on the bytes"
+                f"{reason.finding}; an assertion named the winner, so it stands on that assertion "
+                "at rung 0 and not on the bytes"
             ),
         ),
     )

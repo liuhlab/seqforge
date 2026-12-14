@@ -1346,7 +1346,7 @@ def test_manifest_fill_on_a_three_run_dataset_keeps_every_file(tmp_path: Path) -
     accessions = [f"SRR2871655{i}" for i in range(3, 6)]
     paths: list[str] = []
     for i, acc in enumerate(accessions):
-        reads = kb.generate_reads(spec, n=400, seed=i)
+        reads = kb.generate_reads(spec, n=600, seed=i)
         run_dir = tmp_path / "data" / f"SRX2428313{i}"
         run_dir.mkdir(parents=True)
         for mate, role in (("1", "R1"), ("2", "R2")):
@@ -1705,9 +1705,13 @@ def _no_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _paired_reads(tmp_path: Path) -> list[str]:
-    """A tiny bulk pair for a `run` that stops at harvest, before a read is probed."""
+    """A small bulk pair for a `run` that stops at harvest, before a read is probed.
+
+    Deep enough that a `run` without the LLM, which goes on past harvest, gets a head the bulk
+    guard can score.
+    """
     spec = kb.load_spec("bulk-rnaseq")
-    reads = kb.generate_reads(spec, n=50, seed=0)
+    reads = kb.generate_reads(spec, n=600, seed=0)
     f1, f2 = tmp_path / "s_R1.fastq.gz", tmp_path / "s_R2.fastq.gz"
     write_fastq_gz(f1, reads["R1"])
     write_fastq_gz(f2, reads["R2"])
@@ -2710,6 +2714,63 @@ def test_a_structure_only_records_compile_reaches_the_manifest_with_no_credentia
         "the declared fuse is what compiles: four files, one matrix"
     )
     assert len([line for line in units[1:] if line.strip()]) == 4
+
+
+@pytest.mark.parametrize(
+    "asserted", [pytest.param(False, id="stops"), pytest.param(True, id="operator-answers")]
+)
+def test_run_stops_a_bulk_deposit_whose_records_name_a_pooled_method_and_an_operator_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, asserted: bool
+) -> None:
+    """The records `run` holds reach the bulk guard, with no model and with an operator's assertion.
+
+    A deposit of plain bulk FASTQ whose experiment record names DRUG-seq: the bytes hold nothing
+    bulk cannot explain, so only the record can stop it, and it does under `--no-llm`, at exit 4.
+    The same run with `--assert-chemistry bulk-rnaseq` compiles, and what the assertion overruled
+    stays on disk as a resolved Conflict beside a manifest whose chemistry a human decided.
+    """
+    from seqforge.models.records import ArchiveRecord, FreeText
+
+    _no_gateway(monkeypatch)
+    reads = kb.generate_reads(kb.load_spec("bulk-rnaseq"), n=600, seed=0)
+    for mate, read in (("1", "R1"), ("2", "R2")):
+        write_fastq_gz(tmp_path / f"SRR000001_{mate}.fastq.gz", reads[read])
+    records = ArchiveRecordSet(
+        source="test",
+        query="PRJNA000001",
+        records=[
+            ArchiveRecord(level="project", accession="PRJNA000001"),
+            ArchiveRecord(level="sample", accession="SAMN000001", parent="PRJNA000001"),
+            ArchiveRecord(
+                level="experiment",
+                accession="SRX000001",
+                parent="SAMN000001",
+                free_text=[FreeText(label="experiment_title", text="DRUG-seq of a compound plate")],
+            ),
+            ArchiveRecord(level="run", accession="SRR000001", parent="SRX000001"),
+        ],
+    )
+    records_path = tmp_path / "records.json"
+    records_path.write_text(records.model_dump_json())
+    argv = ["run", *sorted(str(p) for p in tmp_path.glob("*.fastq.gz")),
+            "--organism", "559292", "--assembly", "sacCer3", "--annotation", "ensembl",
+            "--records", str(records_path), "--no-llm", "--fastq-dir", str(tmp_path),
+            "-C", str(tmp_path)]  # fmt: skip
+
+    result = runner.invoke(
+        app, [*argv, *(["--assert-chemistry", "bulk-rnaseq"] if asserted else [])]
+    )
+
+    if not asserted:
+        assert result.exit_code == 4, result.stdout
+        assert "SRX000001 experiment_title names DRUG-seq" in result.stdout
+        return
+    assert result.exit_code == 0, result.stdout
+    manifest = yaml.safe_load((tmp_path / "seqforge" / "manifest.yaml").read_text())
+    assert manifest["library"]["chemistry"]["basis"] == "asserted"
+    [candidates] = (tmp_path / "seqforge" / "cache" / "candidates").glob("*.json")
+    kept = {c["id"]: c["status"] for c in json.loads(candidates.read_text())["conflicts"]}
+    assert kept.get("conflict-method-name-asserted-bulk-rnaseq") == "resolved"
 
 
 # ---------------------------------------------------------------------------------------------

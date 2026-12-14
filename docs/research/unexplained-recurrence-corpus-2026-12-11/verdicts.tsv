@@ -1,0 +1,211 @@
+study	run	role	class	label	records_from	exit	top	stopped_by	guard	recurrence	unscorable	constant_block	read_name_tag	method_name	strategy	method_names	strategy_value
+PRJNA735181	SRR14730301	positive	drug-seq		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJNA1086904	SRR28305582	hard-negative	umi-bulk		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJNA1174708	SRR31038631	hard-negative	umi-bulk		ncbi-sra	4	bulk-rnaseq	conflict-library-strategy-bulk-rnaseq	reached	0	0	0	0	0	1		ChIP-Seq
+PRJNA1455953	SRR38202933	hard-negative	umi-bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1438609	SRR37659112	hard-negative	umi-bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1111414	SRR29016676	hard-negative	umi-bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA543123	SRR9062715	hard-negative	umi-bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA471910	SRR7180895	hard-negative	umi-bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB98207	ERR15652098	hard-negative	umi-bulk		ena-filereport	4	bulk-rnaseq	q-bulk-guard	reached	0	0	1	0	0	0		
+PRJNA512203	SRR8380071	hard-negative	amplicon		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	0	0		
+PRJNA526214	SRR8699531	hard-negative	amplicon		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA563652	SRR10059761	hard-negative	amplicon		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	0	0		
+PRJNA573616	SRR10162366	hard-negative	amplicon		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1089208	SRR28379577	hard-negative	amplicon		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	0	0		
+PRJEB3266	ERR171555	hard-negative	high-duplicate		ena-filereport	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	0	0		
+PRJNA754796	SRR15462528	hard-negative	high-duplicate		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA851188	SRR19792095	hard-negative	high-duplicate		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA853343	SRR19868607	hard-negative	high-duplicate		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJEB113198	ERR17349168	hard-negative	high-duplicate		ena-filereport	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	0	0		
+PRJNA1072566	SRR27843604	hard-negative	adaptase		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA517073	SRR8486306	hard-negative	adaptase		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1068029	SRR31357434	hard-negative	adaptase		ncbi-sra	4	bulk-rnaseq	q-bulk-guard;conflict-library-strategy-bulk-rnaseq	reached	0	1	0	0	0	1		ChIP-Seq
+PRJNA925130	SRR28470431	hard-negative	adaptase		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	0	0		
+PRJNA1245333	SRR32960603	hard-negative	adaptase		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB12299	ERR1199490	hard-negative	bam-derived		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA541288	SRR10326544	hard-negative	bam-derived		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	1	0	1	0	0	0		
+PRJNA731132	SRR14597018	hard-negative	bam-derived		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB76148	ERR13245224	hard-negative	bam-derived		ena-filereport	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJEB1500	ERR1939878	hard-negative	bam-derived		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB4193	ERR303420	hard-negative	bam-derived		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1265730	SRR33645511	positive	drug-seq		ncbi-sra	3		BARCODE_READ_ABSENT	not reached: BARCODE_READ_ABSENT;conflict-bulk-asserted-single-cell-observed								
+PRJNA995437	SRR25302512	positive	drug-seq		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	DRUG-seq	
+PRJNA1241214	SRR32835298	positive	drug-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	DRUG-seq	
+PRJNA887803	SRR21832107	positive	drug-seq		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	DRUG-seq	
+PRJNA762488	SRR15853483	positive	drug-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	1	1	0	DRUG-seq	
+PRJNA1121248	SRR29319974	positive	drug-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	1	0	1	0	DRUG-seq	
+PRJNA817544	SRR18365260	positive	drug-seq		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	DRUG-seq	
+PRJNA1518169	SRR40332761	positive	drug-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	1	0	1	0	DRUG-seq	
+PRJNA1373139	SRR36289576	positive	brb-seq		ncbi-sra	3		BARCODE_READ_ABSENT	not reached: BARCODE_READ_ABSENT;conflict-bulk-asserted-single-cell-observed								
+PRJNA1368764	SRR36176767	positive	brb-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	1	0	BRB-seq	
+PRJNA1168516	SRR30873068	positive	brb-seq		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJNA1011883	SRR25870949	positive	brb-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	1	0	1	0	BRB-seq	
+PRJNA706656	SRR12906073	positive	brb-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard;conflict-library-strategy-bulk-rnaseq	reached	0	0	0	0	1	1	CEL-Seq	ATAC-seq
+PRJNA1256485	SRR33343703	positive	brb-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	BRB-seq	
+PRJNA818188	SRR18396199	positive	brb-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	BRB-seq	
+PRJNA577156	SRR10270099	positive	brb-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	BRB-seq	
+PRJNA750065	SRR15262439	positive	plate-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	PLATE-seq	
+PRJNA1026607	SRR26341902	positive	plate-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	PLATE-seq	
+PRJNA740299	SRR14890373	positive	plate-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	PLATE-seq	
+PRJNA1101034	SRR28708315	positive	plate-seq		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	1	0	1	0	PLATE-seq	
+PRJNA821828	SRR18558286	positive	plate-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	PLATE-seq	
+PRJNA741223	SRR14904723	positive	plate-seq		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	PLATE-seq	
+PRJNA866485	SRR20921676	positive	prime-seq		ncbi-sra	3		BARCODE_READ_ABSENT	not reached: BARCODE_READ_ABSENT;conflict-bulk-asserted-single-cell-observed								
+PRJNA1198939	SRR31734507	positive	prime-seq		ncbi-sra	3		BARCODE_READ_ABSENT	not reached: BARCODE_READ_ABSENT;conflict-bulk-asserted-single-cell-observed								
+PRJNA1208984	SRR31954769	positive	prime-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	1	0	1	0	prime-seq	
+PRJNA1192301	SRR31555846	positive	prime-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	prime-seq	
+PRJNA868948	SRR21023817	positive	prime-seq		ncbi-sra	3		BARCODE_READ_ABSENT	not reached: BARCODE_READ_ABSENT;conflict-bulk-asserted-single-cell-observed								
+PRJNA1294227	SRR34631331	positive	mac-seq		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	MAC-seq	
+PRJNA768765	SRR16203722	positive	mac-seq	no pool in its files	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	DRUG-seq, MAC-seq	
+PRJNA1387236	SRR36466997	positive	mac-seq		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1188504	SRR31411717	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1214981	SRR32120167	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1171307	SRR30941793	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA648164	SRR12315087	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1067726	SRR27686866	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA753516	SRR15409603	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1285340	SRR34345682	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1000743	SRR25471670	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA758256	SRR15650221	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA648757	SRR12327353	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA719235	SRR14131450	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1373567	SRR36306137	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA752274	SRR15347463	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA812041	SRR18207934	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA851754	SRR19783027	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA555592	SRR9718626	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1183828	SRR31285017	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA434723	SRR6754134	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1036557	SRR26700302	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1118780	SRR29250739	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA776888	SRR16681981	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1143562	SRR30117009	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA922898	SRR23048694	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1304383	SRR34954094	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1169357	SRR30893523	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1314207	SRR35225765	bulk	bulk	not ordinary bulk	ena-filereport	0	10x-3p-gex-v3		not reached: conflict-bulk-asserted-single-cell-observed								
+PRJNA770889	SRR16312651	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1377437	SRR36353513	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1492619	SRR39551269	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA820016	SRR18487308	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA636774	SRR11908300	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1237503	SRR32905320	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1378537	SRR36390062	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1309573	SRR35103022	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1425071	SRR37267924	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1423802	SRR37238176	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA962565	SRR24326971	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1332745	SRR35564979	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1174673	SRR31037780	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJDB36936	DRR726530	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJDB40747	DRR931747	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA994437	SRR25257536	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1261791	SRR33536132	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1106841	SRR28867450	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1045302	SRR26949952	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1075323	SRR27937512	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1178826	SRR31144972	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1312077	SRR35175789	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1419572	SRR37140246	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1336267	SRR35672134	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA311724	SRR3162400	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB106614	ERR16112008	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA749774	SRR15249985	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1438197	SRR37646509	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA352039	SRR4778533	bulk	bulk	not ordinary bulk	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	CEL-Seq	
+PRJNA675351	SRR13005742	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA604501	SRR11003443	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1496757	SRR39680797	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB84384	ERR14127164	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1113626	SRR29090171	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA637575	SRR11933730	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA674511	SRR12983016	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB58896	ERR10773111	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1073933	SRR27891876	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1232811	SRR32600331	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1222442	SRR32312776	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA915071	SRR22868606	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA754151	SRR15427738	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1282645	SRR34222455	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA916476	SRR22906132	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA596473	SRR10733923	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1412558	SRR36949649	bulk	bulk	not ordinary bulk	ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJNA811580	SRR18184360	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1208459	SRR31940877	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1365012	SRR36036607	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1405456	SRR36892591	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA345263	SRR4343832	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA868595	SRR21011792	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA642415	SRR12103332	bulk	bulk	not ordinary bulk	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	1	0	0	0		
+PRJNA976292	SRR24742223	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1298364	SRR34768135	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1451864	SRR38047656	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA902008	SRR22304199	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1278787	SRR34016615	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA917717	SRR22963611	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1334380	SRR35625897	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1281079	SRR34129660	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA609705	SRR11214504	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1249052	SRR33096682	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB43610	ERR5455757	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1015691	SRR26044720	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA382743	SRR5445416	bulk	bulk	not ordinary bulk	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	CEL-Seq	
+PRJNA932235	SRR23360215	bulk	bulk		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJEB75773	ERR13110465	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB113618	ERR17328268	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1055489	SRR27321672	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1327417	SRR35356240	bulk	bulk		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJNA879131	SRR21524678	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA769591	SRR16248369	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA436922	SRR6806252	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA704410	SRR13772550	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB46437	ERR6324765	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1065313	SRR27561578	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA818507	SRR18428197	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1322350	SRR35323188	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA950973	SRR24036857	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1142611	SRR30058610	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA772976	SRR16497711	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA487456	SRR7741303	bulk	bulk		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	0	0		
+PRJNA732134	SRR14632889	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA881290	SRR21604355	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1194046	SRR31602936	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1223010	SRR32330692	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA913133	SRR22766652	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA761760	SRR15824036	bulk	bulk	not ordinary bulk	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	CEL-Seq	
+PRJNA661234	SRR12581649	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1031238	SRR26481291	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB23065	ERR2174639	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1110758	SRR29003403	bulk	bulk	not ordinary bulk	ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	0	0	0	1	0	MARS-seq	
+PRJNA1025903	SRR26321416	bulk	bulk		ncbi-sra	4	bulk-rnaseq	q-bulk-guard	reached	0	1	0	0	0	0		
+PRJNA923235	SRR23060638	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA878813	SRR21504322	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA208733	SRR902918	bulk	bulk		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJNA753480	SRR15404287	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA325325	SRR3657721	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA550425	SRR9591164	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1010748	SRR25794809	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA577725	SRR10287069	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1111507	SRR29021951	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA768402	SRR16192408	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJEB50345	ERR8093194	bulk	bulk		ena-filereport	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA765577	SRR16020785	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA958247	SRR24258270	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1179315	SRR31146552	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA646069	SRR12214767	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1395093	SRR36625235	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1434365	SRR37532232	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA613258	SRR11344386	bulk	bulk		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJNA828542	SRR22489947	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1158494	SRR30595096	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1489543	SRR39450673	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA414619	SRR6182229	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA335858	SRR3987612	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA477352	SRR7407820	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA576801	SRR10257232	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1093429	SRR28497209	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA1212513	SRR32043630	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA656205	SRR12419557	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		
+PRJNA942288	SRR23750319	bulk	bulk		ncbi-sra	3		UNSUPPORTED_TECHNOLOGY	not reached: UNSUPPORTED_TECHNOLOGY								
+PRJNA1071577	SRR27806161	bulk	bulk		ncbi-sra	0	bulk-rnaseq		reached	0	0	0	0	0	0		

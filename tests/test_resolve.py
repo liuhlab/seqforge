@@ -12,6 +12,7 @@ are siblings, and they part on disagreement (see ``resolve/records.py``); they d
 from __future__ import annotations
 
 import dataclasses
+import gzip
 import json
 import os
 import random
@@ -49,7 +50,13 @@ from seqforge.models.blocker import BlockerCode
 from seqforge.models.dataset import INDEX_ROLE, SampleGroup
 from seqforge.models.evidenced import EvidencedTaxid
 from seqforge.models.observation import Observation
-from seqforge.models.records import ArchiveRecord, RecordAttribute
+from seqforge.models.records import (
+    ArchiveRecord,
+    ArchiveRecordSet,
+    FreeText,
+    RecordAttribute,
+    SubmittedFile,
+)
 from seqforge.models.resolve import MetadataResolution, ResolvedSample, TechScore
 from seqforge.probe import probe_file
 from seqforge.resolve import (
@@ -1057,7 +1064,7 @@ def two_chemistry_multi(tmp_path_factory: pytest.TempPathFactory) -> Any:
     reg = registry_for(v3)
     paths: list[Path] = []
     for acc, spec, keys in (("SRR1", v3, ("R1", "R2")), ("SRR2", bulk, ("R1", "R2"))):
-        reads = kb.generate_reads(spec, n=400, seed=0)
+        reads = kb.generate_reads(spec, n=600, seed=0)
         for mate, role in zip(("1", "2"), keys, strict=True):
             p = tmp / f"{acc}_{mate}.fastq.gz"
             _write_fastq_gz(p, reads[role])
@@ -1302,8 +1309,9 @@ def _plate_specs(*, floor: int | None = None) -> dict[str, Spec]:
 #: Reads per run in :func:`plate_multi`. The two dissenting cells are deliberately EQUAL and
 #: deliberately under :data:`_FLOOR`, so the only thing that can move the floor tests below off their
 #: answer is how those runs are joined into Samples — which is what a threshold silently asked of the
-#: run rather than of the sample cannot see.
-_DEEP, _SHALLOW, _FLOOR = 900, 400, 500
+#: run rather than of the sample cannot see. Every run is still deep enough for the bulk guard to
+#: score.
+_DEEP, _SHALLOW, _FLOOR = 900, 600, 700
 
 
 @pytest.fixture(scope="module")
@@ -1414,9 +1422,9 @@ def test_the_read_floor_is_summed_over_a_samples_runs_and_not_asked_of_each(
 ) -> None:
     """The threshold gates the **Sample**, summed over its runs — the same bytes, two joins, two verdicts.
 
-    Both dissenting runs are 400 reads deep and the floor is 500. Join each to its own cell and both
-    cells are starved (400 < 500) and abstain; join both runs to ONE cell and it clears the floor
-    (800 >= 500) and dissents. A threshold asked of the RUN cannot tell those two apart — which is
+    Both dissenting runs are `_SHALLOW` reads deep and the floor is `_FLOOR`, which lies between one
+    run and two. Join each to its own cell and both cells are starved and abstain; join both runs to
+    ONE cell and it clears the floor and dissents. A threshold asked of the RUN cannot tell those two apart — which is
     exactly how a floor of 1000 would come to mean 500 on the 10.5% of real plates that are not
     strictly 1:1.
     """
@@ -4255,11 +4263,23 @@ def test_a_real_index_read_is_still_set_aside_and_moves_nothing(
 # ------------------------------------------------------------ unexplained recurrence in cDNA
 
 
-def _plate_run(tmp_path: Path, n: int) -> tuple[Path, Path]:
+def _plate_run(
+    tmp_path: Path,
+    n: int,
+    *,
+    poly_g: int = 0,
+    copies: int = 1,
+    umi: int = 10,
+    poly_t: int = 30,
+    dimers: int = 0,
+) -> tuple[Path, Path]:
     """A DRUG-seq run sequenced 2x150, which no KB spec describes, so bulk wins on geometry.
 
-    R1 is a 10 bp well barcode from 96 values, a 10 bp UMI, polyT and then cDNA; R2 is cDNA. Random
-    bases stand in for cDNA.
+    R1 is a 10 bp well barcode from 96 values, a ``umi`` bp UMI, ``poly_t`` T and then cDNA; R2 is
+    cDNA. Random bases stand in for cDNA. ``n`` molecules are each read ``copies`` times, in
+    shuffled order, as PCR duplicates are; ``poly_g`` more spots are all G in both reads, as a
+    two-colour sequencer reads a cluster that gave no signal; ``dimers`` more spots read one
+    adapter sequence in R1, beside cDNA of their own in R2.
     """
     rng = random.Random(7)
 
@@ -4267,11 +4287,18 @@ def _plate_run(tmp_path: Path, n: int) -> tuple[Path, Path]:
         return "".join(rng.choice("ACGT") for _ in range(k))
 
     wells = [bases(10) for _ in range(96)]
+    spots = [
+        (rng.choice(wells) + bases(umi) + "T" * poly_t + bases(140 - umi - poly_t), bases(150))
+        for _ in range(n)
+    ]
+    spots = [*(spot for spot in spots for _ in range(copies)), *[("G" * 150, "G" * 150)] * poly_g]
+    if dimers:
+        adapter = bases(150)
+        spots += [(adapter, bases(150)) for _ in range(dimers)]
+    rng.shuffle(spots)
     barcode, cdna = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
-    _write_fastq_gz(
-        barcode, [rng.choice(wells) + bases(10) + "T" * 30 + bases(100) for _ in range(n)]
-    )
-    _write_fastq_gz(cdna, [bases(150) for _ in range(n)])
+    _write_fastq_gz(barcode, [r1 for r1, _ in spots])
+    _write_fastq_gz(cdna, [r2 for _, r2 in spots])
     return barcode, cdna
 
 
@@ -4320,6 +4347,44 @@ def test_unexplained_recurrence_in_a_cdna_window_asks_a_human_naming_the_file_an
     assert "--assert-chemistry bulk-rnaseq" in question.prompt
 
 
+@pytest.mark.parametrize(
+    "shape",
+    [
+        # 50 of 650 spots read as all G: the one value holds 8% of every window, over
+        # `RECURRENCE_CONSTANT_SHARE`, the share at which a window counts as constant sequence, so
+        # no window could be scored.
+        pytest.param({"poly_g": 50}, id="poly-G-spots-over-the-constant-gate"),
+        # Every molecule read twice: half of each window's (value, flank) pairs are copies, which
+        # halves the flank diversity and the strength with it.
+        pytest.param({"copies": 2}, id="heavy-PCR-duplicates"),
+        # No UMI: the barcode is followed at once by poly-T, so the bases beside it are the same in
+        # every read and a pool of values would look like copies of a few molecules. The stretch is
+        # short because bulk sets aside a read whose barcode a long one follows (a known limit).
+        pytest.param({"umi": 0, "poly_t": 12}, id="barcode-followed-by-poly-T"),
+    ],
+)
+def test_a_pool_hidden_by_sequencer_or_pcr_artefacts_still_asks(
+    tmp_path: Path, shape: dict[str, int]
+) -> None:
+    """Spots of poly-G and copies of one molecule do not hide a well barcode from the guard.
+
+    A two-colour sequencer reads a cluster with no signal as all G, and a library amplified hard
+    holds the same molecule many times; real plate runs missed the bar for each. The guard drops a
+    spot that is mostly G in any read and keeps one of each set of identical spots before it scans,
+    so the plate asks as a clean one does.
+    """
+    barcode, cdna = _plate_run(tmp_path, 600, **shape)
+
+    out = resolve_dataset(
+        [barcode, cdna], registry=registry_for(kb.load_spec(TECH)), use_cache=False
+    )
+
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    assert f"{barcode.name} at [" in question.prompt
+
+
 def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_asserted(
     tmp_path: Path,
 ) -> None:
@@ -4346,7 +4411,12 @@ def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_ass
     winner = out.result.candidates[0]
     assert winner.technology == "bulk-rnaseq"
     assert winner.rung_resolved["chemistry"] == 0
-    [kept] = [c for c in out.result.conflicts if c.status == "resolved"]
+    [kept] = [
+        c
+        for c in out.result.conflicts
+        if c.id == "conflict-unexplained-recurrence-asserted-bulk-rnaseq"
+    ]
+    assert kept.status == "resolved"
     assert kept.resolution is not None
     assert kept.resolution.basis == "asserted"
     manifest = fill_manifest(
@@ -4366,27 +4436,373 @@ def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_ass
     assert manifest.library.chemistry.rung == 0
 
 
-def test_a_head_too_thin_to_judge_recurrence_is_noted_and_decides_as_before(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("n", "shape", "blank_index", "why"),
+    [
+        # Fewer molecules than a window needs to test, so no window gets a strength.
+        pytest.param(400, {}, 0, "reads to test", id="too-thin"),
+        # 60 of 660 barcode reads are one adapter dimer: that one value holds 9% of every window,
+        # over `RECURRENCE_CONSTANT_SHARE`, the share at which a window counts as constant sequence,
+        # so no window gets a strength.
+        pytest.param(600, {"dimers": 60}, 0, "constant sequence", id="every-window-constant"),
+        # A sample-index read bulk sets aside reads all G on 150 of the 600 spots: a spot is read i
+        # of every file, so those spots leave the barcode and cDNA reads too, too few to test.
+        pytest.param(600, {}, 150, "reads to test", id="blank-spots-in-a-set-aside-read"),
+    ],
+)
+def test_a_file_the_scan_cannot_score_asks_a_human_naming_the_file(
+    tmp_path: Path, n: int, shape: dict[str, int], blank_index: int, why: str
 ) -> None:
-    """Missing evidence is not proof of a barcodeless library, and not a reason to refuse either.
+    """Missing evidence is not proof of a barcodeless library, so a file the scan cannot score asks.
 
-    The same plate with fewer reads than a window needs: the scan cannot judge, so the guard asks
-    nothing and bulk decides on the bytes as it did before the guard, at its byte rung. The winner's
-    evidence says which file was too thin, so nobody reads the silence as a clean bill.
+    The same plate, but its barcode read has no window the scan can score: the guard cannot tell a
+    pool from cDNA there, so it stops at exit 4 with a question that names the file and why. An
+    operator who confirms bulk answers it, and the manifest keeps the unscored file as a resolved
+    Conflict, so nobody reads the silence as a clean bill.
     """
-    barcode, cdna = _plate_run(tmp_path, 400)
+    barcode, cdna = _plate_run(tmp_path, n, **shape)
+    files = [barcode, cdna]
+    if blank_index:
+        files.append(tmp_path / "SIM_3.fastq.gz")
+        _write_fastq_gz(
+            files[-1], ["G" * 8] * blank_index + _index_reads("near-constant", n - blank_index)
+        )
+    reg = registry_for(kb.load_spec(TECH))
 
-    out = resolve_dataset(
-        [barcode, cdna], registry=registry_for(kb.load_spec(TECH)), use_cache=False
+    out = resolve_dataset(files, registry=reg, use_cache=False)
+
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    assert re.search(rf"{re.escape(barcode.name)}[^.;]*{why}", question.prompt), question.prompt
+
+    asserted = resolve_dataset(
+        files,
+        registry=reg,
+        hypothesis=Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+        use_cache=False,
     )
 
+    assert asserted.exit_code() == 0
+    assert asserted.result.candidates[0].rung_resolved["chemistry"] == 0
+    assert "conflict-unscorable-file-asserted-bulk-rnaseq" in {
+        c.id for c in asserted.result.conflicts if c.status == "resolved"
+    }
+
+
+def _split_run(
+    tmp_path: Path, *, block: bool = False, tagged: bool = False, indexed: bool = False
+) -> tuple[Path, Path]:
+    """A plate split per sample before deposit: 600 random read pairs, so bulk wins on geometry.
+
+    ``block`` puts the plate's 12 bp linker at bases 8 to 20 of every R1, as a long barcode read
+    keeps it once the wells are split apart. ``tagged`` ends each read name in the molecule's own
+    8 bp UMI, as a deposit that moved the UMI out of the read writes it. ``indexed`` follows each
+    name with the comment Illumina writes, naming one sample index that every read repeats.
+    """
+    rng = random.Random(5)
+
+    def bases(k: int) -> str:
+        return "".join(rng.choice("ACGT") for _ in range(k))
+
+    linker = bases(12)
+    pairs = [
+        (bases(8) + (linker if block else bases(12)) + bases(130), bases(150), bases(8))
+        for _ in range(600)
+    ]
+    r1, r2 = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
+    for path, mate in ((r1, 0), (r2, 1)):
+        records = "".join(
+            f"@SIM:{i}{'_' + umi if tagged else ''}{' 1:N:0:ATCACG' if indexed else ''}\n"
+            f"{pair[mate]}\n+\n{'I' * 150}\n"
+            for i, (*pair, umi) in enumerate(pairs)
+        )
+        with (
+            path.open("wb") as raw,
+            gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz,
+        ):
+            gz.write(records.encode())
+    return r1, r2
+
+
+@pytest.mark.parametrize(
+    ("shape", "why", "kind"),
+    [
+        # A constant stretch at a fixed offset is a linker or a primer, and no cDNA holds one.
+        pytest.param({"block": True}, "Constant block", "constant-block", id="constant-block"),
+        # Nearly every read name ends in its own run of bases: a UMI or barcode the deposit moved.
+        pytest.param({"tagged": True}, "Read-name tag", "read-name-tag", id="read-name-tag"),
+        # The same UMI on the read's identifier, before a comment that repeats one sample index.
+        pytest.param(
+            {"tagged": True, "indexed": True},
+            "Read-name tag",
+            "read-name-tag",
+            id="read-name-tag-before-an-index",
+        ),
+    ],
+)
+def test_a_constant_block_or_a_read_name_tag_in_a_cdna_read_asks_a_human_naming_the_file(
+    tmp_path: Path, shape: dict[str, bool], why: str, kind: str
+) -> None:
+    """A plate split per sample still shows what bulk cannot explain, and the compile stops.
+
+    Once the wells are split apart, a barcode read no longer repeats a pool of values, so the scan
+    has nothing to find; what stays is the linker the read was built around, or the UMI the
+    deposit moved into the read names. Either asks a human at exit 4, naming the file, and the
+    evidence quotes neither the linker's bases nor a tag. An operator who confirms bulk answers it,
+    and the manifest keeps the reason as a resolved Conflict.
+    """
+    r1, r2 = _split_run(tmp_path, **shape)
+    reg = registry_for(kb.load_spec(TECH))
+
+    out = resolve_dataset([r1, r2], registry=reg, use_cache=False)
+
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    assert re.search(rf"{why}: [^.]*{re.escape(r1.name)}", question.prompt), question.prompt
+    assert re.search(r"[ACGTN]{6,}", question.prompt) is None, "no read, block or tag quoted"
+
+    asserted = resolve_dataset(
+        [r1, r2],
+        registry=reg,
+        hypothesis=Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+        use_cache=False,
+    )
+
+    assert asserted.exit_code() == 0
+    assert f"conflict-{kind}-asserted-bulk-rnaseq" in {
+        c.id for c in asserted.result.conflicts if c.status == "resolved"
+    }
+
+
+def _deposit(
+    *,
+    study: str,
+    experiment: str,
+    submitted: tuple[str, ...] = (),
+    strategy: str | None = None,
+    source: str | None = None,
+) -> ArchiveRecordSet:
+    """A deposit of one study, sample, experiment and run ``SRR000001``, as the archive reader
+    labels them: ``study`` is the study abstract, ``experiment`` the design description,
+    ``submitted`` the original filenames the run declares, and ``strategy`` and ``source`` the
+    experiment's library strategy and source, each left out when ``None``."""
+    return ArchiveRecordSet(
+        source="test",
+        query="PRJNA000001",
+        records=[
+            ArchiveRecord(
+                level="project",
+                accession="PRJNA000001",
+                free_text=[FreeText(label="study_abstract", text=study)],
+            ),
+            ArchiveRecord(level="sample", accession="SAMN000001", parent="PRJNA000001"),
+            ArchiveRecord(
+                level="experiment",
+                accession="SRX000001",
+                parent="SAMN000001",
+                attributes=[
+                    RecordAttribute(name=name, value=value)
+                    for name, value in (("library_strategy", strategy), ("library_source", source))
+                    if value
+                ],
+                free_text=[FreeText(label="design_description", text=experiment)],
+            ),
+            ArchiveRecord(
+                level="run",
+                accession="SRR000001",
+                parent="SRX000001",
+                submitted_files=[SubmittedFile(filename=name) for name in submitted],
+            ),
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("stem", "records", "named", "unnamed"),
+    [
+        # The run's files carry its accession, so the run links to its experiment record.
+        pytest.param(
+            "SRR000001",
+            _deposit(study="Liver bulk RNA-seq.", experiment="Libraries were made by DRUG-seq."),
+            ("SRX000001", "design_description", "DRUG-seq"),
+            ("PRJNA000001",),
+            id="experiment-names-the-method",
+        ),
+        pytest.param(
+            "SRR000001",
+            _deposit(study="We screened 384 compounds with BRB-seq.", experiment="RNA-seq."),
+            ("PRJNA000001", "study_abstract", "BRB-seq"),
+            ("SRX000001",),
+            id="study-names-the-method",
+        ),
+        # No run record claims these files, so only the study speaks for them; the experiment's
+        # text describes some other run.
+        pytest.param(
+            "SIM",
+            _deposit(study="Pooled by prime-seq.", experiment="Made by MARS-seq."),
+            ("PRJNA000001", "study_abstract", "prime-seq"),
+            ("SRX000001", "MARS-seq"),
+            id="unlinked-run-takes-the-study-only",
+        ),
+        # Most data never had an accession: with no records, the bytes are all the guard reads.
+        pytest.param("SRR000001", None, (), (), id="no-records-no-reason"),
+    ],
+)
+def test_a_record_naming_a_sample_pooled_method_asks_a_human(
+    tmp_path: Path,
+    stem: str,
+    records: ArchiveRecordSet | None,
+    named: tuple[str, ...],
+    unnamed: tuple[str, ...],
+) -> None:
+    """A deposit whose records name a sample-pooled method stops before it compiles as bulk.
+
+    The files hold nothing bulk cannot explain, as a deposit of only the cDNA read does, so only
+    the records can say the library is a pool. The run's own experiment record speaks for it, and
+    its study speaks for every run; the stop names the record, the field and the method. A record
+    never changes the winner, and a dataset with no records is judged on its bytes alone.
+    """
+    r1, r2 = (
+        path.rename(path.with_name(path.name.replace("SIM", stem))) for path in _split_run(tmp_path)
+    )
+
+    out = resolve_dataset(
+        [r1, r2], registry=registry_for(kb.load_spec(TECH)), records=records, use_cache=False
+    )
+
+    if not named:
+        assert out.exit_code() == 0
+        assert not out.result.questions
+        return
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    for text in named:
+        assert text in question.prompt, question.prompt
+    for text in unnamed:
+        assert text not in question.prompt, question.prompt
+    assert out.result.candidates[0].technology == "bulk-rnaseq"
+
+
+@pytest.mark.parametrize(
+    ("hypothesis", "answered", "strategy"),
+    [
+        # Prose naming bulk is not a person who looked at the library, so it answers nothing.
+        pytest.param(
+            Hypothesis(value="bulk-rnaseq", id="harvest", confidence=0.9),
+            False,
+            None,
+            id="harvested-bulk-answers-neither",
+        ),
+        pytest.param(
+            Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+            True,
+            None,
+            id="operator-answers-both",
+        ),
+        # The record also files the run as ATAC-seq: the same assertion settles that Conflict too.
+        pytest.param(
+            Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+            True,
+            "ATAC-seq",
+            id="operator-answers-the-strategy-too",
+        ),
+    ],
+)
+def test_a_scan_hit_and_a_method_name_stop_once_and_one_assertion_answers_both(
+    tmp_path: Path, hypothesis: Hypothesis, answered: bool, strategy: str | None
+) -> None:
+    """Every reason the guard finds in a run goes into one stop, and one assertion settles them all.
+
+    A plate whose barcode read the scan catches, deposited under records whose experiment names
+    DRUG-seq: the run links to that experiment by the original filenames its run record declares.
+    A human reads one Question listing both reasons and gives one answer; the operator's assertion
+    keeps each overruled reason as a resolved Conflict.
+    """
+    barcode, cdna = _plate_run(tmp_path, 600)
+    records = _deposit(
+        study="Compound screen.",
+        experiment="A DRUG-seq plate.",
+        submitted=(barcode.name, cdna.name),
+        strategy=strategy,
+    )
+
+    out = resolve_dataset(
+        [barcode, cdna],
+        registry=registry_for(kb.load_spec(TECH)),
+        hypothesis=hypothesis,
+        records=records,
+        use_cache=False,
+    )
+
+    if not answered:
+        assert out.exit_code() == 4
+        [question] = out.result.questions
+        assert "Unexplained recurrence:" in question.prompt, question.prompt
+        assert "Method name: SRX000001 design_description names DRUG-seq" in question.prompt
+        return
     assert out.exit_code() == 0
-    assert not out.result.questions
-    winner = out.result.candidates[0]
-    assert winner.technology == "bulk-rnaseq"
-    assert winner.rung_resolved["chemistry"] == 2
-    assert any(barcode.name in note and "too thin" in note for note in winner.evidence)
+    assert out.result.candidates[0].rung_resolved["chemistry"] == 0
+    resolved = {c.id for c in out.result.conflicts if c.status == "resolved"}
+    assert {
+        "conflict-unexplained-recurrence-asserted-bulk-rnaseq",
+        "conflict-method-name-asserted-bulk-rnaseq",
+    } <= resolved
+    assert not [c for c in out.result.conflicts if c.status == "open"]
+    assert ("conflict-library-strategy-bulk-rnaseq" in resolved) == (strategy is not None)
+
+
+@pytest.mark.parametrize(
+    ("strategy", "source", "vetoed"),
+    [
+        pytest.param("ATAC-seq", "GENOMIC", True, id="atac-seq-is-not-rna"),
+        # An absent or uninformative strategy says nothing, so it cannot disagree with the bytes.
+        pytest.param(None, None, False, id="missing-strategy"),
+        pytest.param("OTHER", "TRANSCRIPTOMIC", False, id="other"),
+        # The source is not read: thousands of RNA-Seq experiments are filed as GENOMIC.
+        pytest.param("RNA-Seq", "GENOMIC", False, id="rna-seq-filed-as-genomic"),
+        # Ribosomal RNA depleted from total RNA: an RNA library, though its name says no "RNA-Seq".
+        pytest.param("Inverse rRNA", "TRANSCRIPTOMIC", False, id="inverse-rrna-is-rna"),
+    ],
+)
+def test_a_record_declaring_a_strategy_outside_rna_is_an_open_conflict(
+    tmp_path: Path, strategy: str | None, source: str | None, vetoed: bool
+) -> None:
+    """An experiment record that files the run under a strategy that is not RNA stops a bulk win.
+
+    The bytes say bulk RNA-seq and the record says, for instance, ATAC-seq: an observed value
+    against an asserted one, which a human decides. It surfaces as an open Conflict at exit 4,
+    naming the experiment and its strategy; the winner the bytes chose does not move.
+    """
+    r1, r2 = (
+        path.rename(path.with_name(path.name.replace("SIM", "SRR000001")))
+        for path in _split_run(tmp_path)
+    )
+    records = _deposit(study="Liver.", experiment="Libraries.", strategy=strategy, source=source)
+
+    out = resolve_dataset(
+        [r1, r2], registry=registry_for(kb.load_spec(TECH)), records=records, use_cache=False
+    )
+
+    assert out.result.candidates[0].technology == "bulk-rnaseq"
+    still_open = [c for c in out.result.conflicts if c.status == "open"]
+    if not vetoed:
+        assert out.exit_code() == 0
+        assert not still_open
+        return
+    assert out.exit_code() == 4
+    [conflict] = still_open
+    assert conflict.id == "conflict-library-strategy-bulk-rnaseq"
+    assert conflict.field == "library.chemistry"
+    assert conflict.kind == "observed_vs_asserted"
+    assert {(p.value, p.basis) for p in conflict.positions} == {
+        ("bulk-rnaseq", "observed"),
+        ("ATAC-seq", "asserted"),
+    }
+    [declared] = [p for p in conflict.positions if p.basis == "asserted"]
+    assert declared.evidence == ["SRX000001"]
 
 
 def test_a_barcoded_winner_is_not_scanned_even_when_its_cdna_read_recurs(

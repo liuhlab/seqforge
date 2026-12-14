@@ -414,6 +414,123 @@ because a wider window with a lower strength overtakes a narrow one.
   head whose longest read is 6 to 11 bases breaks the rolling cut. The run is counted with no
   strength.
 
+## The bulk guard on this corpus, 2026-12-14
+
+The guard after a bulk win now runs five checks, recorded in ADR-0059. Each run went through the
+shipped resolver twice, on the same 2,000-read heads, with its archive records. The first resolve
+is what a compile gets. The second asserts `bulk-rnaseq` as a person would, so each check that
+fires leaves a resolved Conflict of its own. Records came from the lab's metadata store for 178
+runs and from ENA `filereport` for 32. ENA answered for 1 of those 32; for the other 31, the
+`filereport` row that `fetch` stored on 2026-12-11 stands in. That row has the strategy and the
+protocol, but no experiment title, library name or study title.
+
+Some runs are not what their class says. No run is deleted, so the measurement still reproduces.
+
+- **7 bulk runs are not ordinary bulk.** SRR29003403 is a bulk MARS-seq library and SRR5445416 is
+  inDrop, a modified CEL-Seq. SRR15824036 is CEL-Seq2 and SRR4778533 is CEL-seq. SRR12103332 and
+  SRR35225765 are single-cell libraries, and SRR36949649 is QIAseq UPX 3'.
+- **17 positives hold no pool in their files.** In 7 only the cDNA read was deposited, 4 were
+  split per sample, and 3 had the barcode or UMI trimmed or moved into the read names. The last 3
+  are not pooled at all: an ATAC-seq run, a QuantSeq run and a Smart-seq2 run.
+
+A stop is an ask or a refusal, so long as no Snakefile is written. In the table, a run counts as
+stopped when the first resolve exits 3 or 4. The check columns count runs where the asserted
+resolve reached the guard.
+
+| group | runs | stopped | guard reached | scan | unscorable | constant block | name tag | method name | strategy |
+|---|---|---|---|---|---|---|---|---|---|
+| ordinary bulk | 143 | 7 | 138 | 0 | 2 | 0 | 0 | 0 | 0 |
+| bulk, not ordinary | 7 | 6 | 5 | 0 | 0 | 1 | 0 | 4 | 0 |
+| hard negatives | 29 | 13 | 26 | 1 | 7 | 2 | 0 | 0 | 2 |
+| positives, pool in files | 14 | 13 | 7 | 0 | 0 | 1 | 0 | 6 | 0 |
+| positives, no pool in files | 17 | 17 | 17 | 0 | 1 | 4 | 1 | 17 | 1 |
+
+**Ordinary bulk.** Only the unscorable check asks, on SRR7741303 and SRR26321416. Five more stop
+at exit 3 before the guard runs, because no entry in the knowledge base fits their reads:
+SRR23360215 and SRR35356240 (36 and 38 bp), SRR902918, SRR11344386 and SRR23750319 (8 bp). The
+guard adds no refusal of that kind, so these come from scoring.
+
+**Hard negatives.** The scan fires on 1 run (SRR10326544), the constant block on 2 and method
+names on none. The strategy check fires on 2 runs that their records file as ChIP-Seq.
+
+**Positives.** All 31 positives stop before a Snakefile is written. At resolve, 23 stop on the
+guard's checks and 7 at exit 3, on refusals that come before it. The last, SRR36466997, is a
+MAC-seq pool whose records name no method. It passes resolve at exit 0, but `seqforge run`
+refuses it at validation with exit 3 (`NO_VALID_ROLE_ASSIGNMENT`), checked end to end on
+2026-12-14. Its barcode read, like any of 20 to 28 bp, is too short for bulk. So bulk leaves it
+unassigned and wins on the cDNA read alone, and the scan never reads the barcode. Of the 14
+positives that hold a pool, 13 stop at resolve and SRR36466997 at validation. The checks that stop
+them at resolve are method names, and the constant block on SRR28708315. The scan stops no
+positive.
+
+The per-run results are in
+[`verdicts.tsv`](unexplained-recurrence-corpus-2026-12-11/verdicts.tsv).
+
+### How often the record checks would ask across GEO
+
+The store pass read the lab's GEO/SRA metadata store, build 20261107T163933Z, in 66 seconds with
+no download. It counts experiments filed TRANSCRIPTOMIC, and the bulk-looking ones among them: no
+single-cell word in the experiment's or its study's text. A study is hit when any of its
+experiments is.
+
+| check | bulk-looking studies | TRANSCRIPTOMIC studies |
+|---|---|---|
+| method name | 538 of 100,353 (0.54%) | 1,041 of 120,616 (0.86%) |
+| strategy veto | 258 of 100,353 (0.26%) | 315 of 120,616 (0.26%) |
+
+The veto was counted before `Inverse rRNA` joined the RNA strategies. That strategy accounts for
+1 bulk-looking study, with 87 experiments. Without it the count is 257, or 258 if another
+experiment of that study is vetoed too.
+
+Bulk-looking studies by the name they match. A study can match more than one.
+
+| method name | studies |
+|---|---|
+| CEL-Seq | 144 |
+| MARS-seq | 143 |
+| BRB-seq | 81 |
+| RNAtag-seq | 51 |
+| QIAseq UPX 3' | 38 |
+| DRUG-seq | 24 |
+| prime-seq | 19 |
+| SCRB-seq | 18 |
+| PLATE-seq | 17 |
+| QuantSeq-Pool | 7 |
+| MAC-seq | 3 |
+| DeCode-seq | 1 |
+| STRT-seq | 0 |
+
+Bulk-looking studies by the strategy that vetoes them. AMPLICON and Targeted-Capture are left out
+of the RNA strategies on purpose, so they ask too.
+
+| vetoed strategy | studies |
+|---|---|
+| ATAC-seq | 80 |
+| ChIP-Seq | 78 |
+| Bisulfite-Seq | 53 |
+| AMPLICON | 21 |
+| WGS | 8 |
+| Targeted-Capture | 3 |
+| eight others | 5 or fewer each |
+
+### Where the checks' thresholds come from
+
+Each threshold was measured on these 2,000-read heads. Where a second value was measured, it is
+named.
+
+- **Poly-G spots, 80% G.** In SRR21832107, 128 of 2,000 barcode reads are all G, the blank a
+  two-colour sequencer reads. That is 6.4%, over the 5% constant gate, so the scan scored no
+  window. With spots of 80% G or more dropped, the run scores 0.83, and no bulk run reaches 0.8.
+- **Flank past a constant stretch, 85%.** This is the constant block's column share. SRR28708315
+  has a 9 bp barcode followed by poly-T, 97% T. Its score rose from 0.26 to 0.60, and bulk and the
+  hard negatives at 0.8 did not change.
+- **Constant block, 6 columns at 85%, 500 reads a column.** It fires on 2 of 150 bulk runs, 2 of
+  29 hard negatives and 10 of 31 positives. At 95% the positives fall to 7, and at 12 columns to 5;
+  neither removes a false alarm. A column needs the same 500 reads that a scan window needs.
+- **Read-name tag, 90% of names, half of the tags distinct.** In SRR15853483 every read name ends
+  in a 12-base tag, 1,563 distinct in 2,000 reads. A sample index repeated in every name has one
+  value, so the distinct share tells the two apart. No bulk run and no hard negative fires.
+
 ## Reproducing
 
 The accession list, [`accessions.tsv`](unexplained-recurrence-corpus-2026-12-11/accessions.tsv), and
@@ -436,6 +553,27 @@ pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py mea
   --accessions $D/accessions.tsv --heads $W/heads --out $W/per-file.tsv
 pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py summarize \
   --accessions $D/accessions.tsv --results $D/per-file.tsv
+```
+
+To reproduce the guard's results, run `records` and `measure` from the commit that added this
+section, then `summarize`. `S` is the root of a labdata GEO/SRA store, and `H` is the `--heads`
+folder of `fetch`.
+
+```bash
+pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py records \
+  --accessions $D/accessions.tsv --heads $H --store $S --out $W/records
+pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py measure \
+  --accessions $D/accessions.tsv --heads $H --out $W/per-file.tsv \
+  --records $W/records --verdicts $W/verdicts.tsv
+pixi run -e test python -I scripts/research/unexplained_recurrence_corpus.py summarize \
+  --accessions $D/accessions.tsv --results $W/per-file.tsv --verdicts $W/verdicts.tsv
+```
+
+The GEO-wide rates come from one pass over a labdata GEO/SRA store. It reads the store and writes
+nothing.
+
+```bash
+pixi run -e test python -I scripts/research/sample_pool_guard_store_pass.py --store $S
 ```
 
 `summarize` prints every table on this page from `per-file.tsv` alone, with no network. `fetch`

@@ -41,9 +41,10 @@ W1_LINKER = (
 #: sha256 over the canonically-serialized signal fields of ``_value_stable_fixture``'s observation.
 #: Changing this literal is never a fix — it means a probe change moved an observed value, which
 #: re-hashes every pinned manifest. Re-pin only alongside a deliberate PROBE_VERSION bump — last
-#: moved by 2026.8.1, which added `read_length.mode_share` (this fixture is fixed-length, so it reads
-#: 1.0 and no pre-existing value moved with it).
-VALUE_STABLE_DIGEST = "93d3304f1cf317ecb1ffc2fc0c5133c3e054e43e08919ffece35f5651ad11d28"
+#: moved by 2026.12.1, which added the read-name tag shares (this fixture's names all end in one
+#: sample index; with the two fields left out, the digest is the earlier one, so no pre-existing
+#: value moved with them).
+VALUE_STABLE_DIGEST = "f2e12fd206114d44aff4c3b9caee57d0e8d0a69b970931c07a85375f949fa7ef"
 #: 16 bp CB | 22 bp W1 linker | 8 bp UMI | 10 bp polyT, recovered structurally.
 VALUE_STABLE_SEGMENTS = ["RandomSegment", "ConstantSegment", "RandomSegment", "HomopolymerSegment"]
 
@@ -600,6 +601,7 @@ def test_the_signal_fields_are_value_stable(tmp_path: Path) -> None:
     assert obs.coverage.called_fraction == pytest.approx(1 - 4 / (200 * 56))
     assert obs.read_name.parsed
     assert obs.read_name.lane == 1
+    assert (obs.read_name.tag_share, obs.read_name.tag_distinct_share) == (1.0, 1 / 200)
     assert [type(s).__name__ for s in obs.segments] == VALUE_STABLE_SEGMENTS
 
 

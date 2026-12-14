@@ -1450,10 +1450,11 @@ def _two_bulk_runs(tmp_path: Path) -> Path:
     bytes: identical reads content-address to identical shas, and a manifest keyed by sha would
     silently hold two files where four were handed to it.
 
-    **400 reads a file, not the case's 3000.** Both front doors probe and score every file, so
+    **600 reads a file, not the case's 3000.** Both front doors probe and score every file, so
     depth is paid four times over and is not the subject: the contract compares two doors over the
-    same bytes. Bulk is decided by the distinct-ratio of its two cDNA mates, which 400 reads settle
-    as 3000 do (`grouping/record-less-two-libraries-two-lanes` decides bulk at 400), so the
+    same bytes. Bulk is decided by the distinct-ratio of its two cDNA mates, which 600 reads settle
+    as 3000 do (`grouping/record-less-two-libraries-two-lanes` decides bulk at 600), and 600 clears
+    `RECURRENCE_MIN_TESTED`, the reads the bulk guard's scan needs to score a window, so the
     single-cell claim a divergent reduction picks still meets bulk bytes and still stops at exit 4.
     """
     import dataclasses
@@ -1462,7 +1463,7 @@ def _two_bulk_runs(tmp_path: Path) -> Path:
     data = tmp_path / "data"
     data.mkdir(parents=True, exist_ok=True)
     for seed, accession in enumerate(CONTRACT_RUNS):
-        seeded = case.recipe.generate.model_copy(update={"seed": seed, "n": 400})
+        seeded = case.recipe.generate.model_copy(update={"seed": seed, "n": 600})
         built = materialize(
             dataclasses.replace(case, recipe=case.recipe.model_copy(update={"generate": seeded})),
             tmp_path / f"gen-{accession}",
@@ -2174,12 +2175,13 @@ def _bulk_fingerprint(tmp_path: Path) -> tuple[Path, str]:
     from seqforge import kb
     from seqforge.fingerprint.build import build_fingerprint
 
-    # n=600 with reads=400 below, not n=1500/reads=2000. bulk-rnaseq is decided by STRUCTURE
-    # alone and the chemistry call is N-invariant, so the smaller N grades identically. It
-    # also makes the docstring true: at n=1500 with reads=2000 the "slice" was the WHOLE file, so
-    # "no full FASTQ is present (only the slice)" was not being proved by anything.
+    # n=800 with reads=600 below, not n=1500/reads=2000. bulk-rnaseq is decided by STRUCTURE
+    # alone and the chemistry call is N-invariant, so the smaller N grades identically; 600 is
+    # still a slice the bulk guard's scan can score. It also makes the docstring true: at n=1500
+    # with reads=2000 the "slice" was the WHOLE file, so "no full FASTQ is present (only the
+    # slice)" was not being proved by anything.
     spec = kb.load_spec("bulk-rnaseq")
-    reads = kb.generate_reads(spec, n=600, seed=0)
+    reads = kb.generate_reads(spec, n=800, seed=0)
     src = tmp_path / "SRR12345678"
     src.mkdir(parents=True)
     paths = []
@@ -2192,7 +2194,7 @@ def _bulk_fingerprint(tmp_path: Path) -> tuple[Path, str]:
             for i, s in enumerate(seqs):
                 fh.write(f"@r{i}\n{s}\n+\n{'I' * len(s)}\n")
         paths.append(p)
-    result = build_fingerprint(paths, workspace=tmp_path / "build", reads=400, name="bulkfp")
+    result = build_fingerprint(paths, workspace=tmp_path / "build", reads=600, name="bulkfp")
     records = {
         "source": "test",
         "query": "TEST",

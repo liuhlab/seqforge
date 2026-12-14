@@ -234,9 +234,11 @@ def test_a_wrong_pdf_over_real_bytes_makes_the_whole_pipeline_refuse(tmp_path: P
     from seqforge.workspace import documents_dir, state_dir
 
     spec = kb.load_spec("bulk-rnaseq")
-    # n=200 is enough: the floor here is per-spec scoring, not reads, and it returns the identical
-    # code=4 and the identical single `document.provenance` conflict as a larger read count (#111).
-    reads = kb.generate_reads(spec, n=200, seed=0)
+    # n=600 clears `RECURRENCE_MIN_TESTED`, the reads the bulk guard's scan needs to score a window;
+    # fewer would stop the compile at resolve instead. Past that floor the read count changes
+    # nothing: a larger one returns the identical code=4 and the identical single
+    # `document.provenance` conflict (#111).
+    reads = kb.generate_reads(spec, n=600, seed=0)
     fastqs = []
     for rid, seqs in reads.items():
         p = tmp_path / f"SRRfake_{rid}.fastq.gz"

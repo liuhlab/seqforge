@@ -32,6 +32,9 @@ _HOMOPOLYMER_MIN = (
 )
 _SRA_HEADER = re.compile(r"^[SED]RR\d+\.\d+")
 _ILLUMINA_INDEX = re.compile(r"[ /]([ACGTN]{6,})(?:\+([ACGTN]{6,}))?\s*$")
+#: A tag at the end of a read name's field: 6 or more bases after ``_``, ``:`` or ``+``, before
+#: an optional mate suffix. Matched on each whitespace-separated field of a header.
+_READ_NAME_TAG = re.compile(r"[_:+]([ACGTN]{6,})(?:/[12])?$")
 
 
 def per_cycle_composition(seqs: list[str]) -> list[CycleComposition]:
@@ -416,6 +419,11 @@ def distinct_ratios(seqs: list[str], segments: list[Segment]) -> list[WindowDist
 RECURRENCE_WIDTHS = (6, 8, 10, 12)
 #: The bases beside a window whose variety tells a pool of values from copies of one molecule.
 RECURRENCE_FLANK = 8
+#: A column where one base holds at least this share of the called bases is constant sequence, and
+#: a window's flank starts past a stretch of such columns that follows it. It is the constant
+#: block's column share; on the corpus it lifted a barcode followed by poly-T and moved no bulk run
+#: or hard negative across the bar (docs/research/unexplained-recurrence-corpus-2026-12-11.md).
+RECURRENCE_FLANK_CONSTANT_SHARE = 0.85
 #: A window whose most common value holds more than this share of its tested reads is constant
 #: sequence (a linker, a homopolymer), which the scan reports but never ranks.
 RECURRENCE_CONSTANT_SHARE = 0.05
@@ -427,6 +435,42 @@ RECURRENCE_MIN_TESTED = 500
 RECURRENCE_HOLD_SHARE = 0.5
 #: The seed of the column shuffle that measures chance, fixed so that one head always scores the same.
 RECURRENCE_SHUFFLE_SEED = 0
+
+#: A spot goes before the scan when any of its reads has at least this share of its called bases
+#: as G: a two-colour sequencer reads a cluster that gave no signal as G. On the corpus it lifted a
+#: pool whose blank reads held every window over the constant gate above the bar, and left every
+#: bulk run under it (docs/research/unexplained-recurrence-corpus-2026-12-11.md).
+RECURRENCE_POLY_G_SHARE = 0.8
+
+
+def prepare_spots(heads: list[list[str]]) -> list[list[str]]:
+    """The heads of one run as the recurrence scan reads them: poly-G spots out, copies collapsed.
+
+    ``heads`` holds every file of the run, read i of each file forming spot i; a spot past the
+    shortest head is not whole and goes. A spot goes when any of its reads has at least
+    :data:`RECURRENCE_POLY_G_SHARE` of its called bases as G, because poly-G in a few percent of
+    reads holds every window over the constant-sequence gate. Poly-T stays: it follows a well
+    barcode in a real library. Identical spots then collapse to their first, because a PCR
+    duplicate repeats a value with its own flank and so lowers the flank diversity of a real
+    pool; two spots that share a barcode but differ anywhere else both stay. Returns each file's
+    kept reads, in order.
+    """
+    n = min((len(h) for h in heads), default=0)
+    seen: set[tuple[str, ...]] = set()
+    keep: list[int] = []
+    for i in range(n):
+        spot = tuple(h[i] for h in heads)
+        if spot in seen or any(_mostly_g(read) for read in spot):
+            continue
+        seen.add(spot)
+        keep.append(i)
+    return [[h[i] for i in keep] for h in heads]
+
+
+def _mostly_g(read: str) -> bool:
+    called = sum(read.count(base) for base in "ACGT")
+    return called > 0 and read.count("G") >= RECURRENCE_POLY_G_SHARE * called
+
 
 #: Base code per ASCII byte: ACGT are 0-3, anything uncalled is 4.
 _BASE_CODE = np.full(256, 4, dtype=np.int64)
@@ -483,7 +527,8 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
     repeats; random bases at k of 10 or more do not. A PCR duplicate or a highly expressed
     transcript repeats too, but it repeats with its neighbouring bases, so the flank diversity is
     what tells it from a pool of values. The flank is the :data:`RECURRENCE_FLANK` bases after the
-    window, or before it where the range ends first; a window with room for neither is not cut.
+    window, past any constant stretch that follows it at once (poly-T after a barcode), or before
+    it where the range ends first; a window with room for neither is not cut.
 
     Chance repeats narrow k-mers: at the default budget about two reads in five share a random
     6-mer with another read. Real cDNA repeats more than uniform bases do, because its first bases
@@ -507,10 +552,12 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
         null = _column_shuffled(codes, lengths, start)
         uncalled, null_uncalled = (_uncalled_before(c) for c in (codes, null))
         flanks = _rolling_codes(codes, RECURRENCE_FLANK, base=5)
+        varied = _next_varied_column(codes)
         for k in widths:
-            # The flank follows the window, or precedes it where the range ends first.
+            # The flank follows the window, past any constant stretch right after it, or precedes
+            # it where the range ends first.
             cut = [
-                (s, s + k if s + k + RECURRENCE_FLANK <= stop else s - RECURRENCE_FLANK)
+                (s, _flank_start(s, k, stop, varied))
                 for s in range(start, stop - k + 1)
                 if s + k + RECURRENCE_FLANK <= stop or s - RECURRENCE_FLANK >= start
             ]
@@ -550,6 +597,31 @@ def recurrence_scan(seqs: list[str], start: int, end: int) -> RecurrenceScan:
         bounded=None if strongest is None else _bounded(windows, strongest),
         too_thin=not any(w.n_tested >= RECURRENCE_MIN_TESTED for w in windows),
     )
+
+
+def _next_varied_column(codes: np.ndarray) -> np.ndarray:
+    """For each column, the first column at or after it that is not constant sequence.
+
+    A barcode followed at once by poly-T, or by a fixed linker, would otherwise take its flank from
+    bases every read shares, and a pool of values would look like copies of one molecule. A column
+    with no called base counts as varied, so the stretch skipped is only one the reads show.
+    """
+    counts = np.stack([(codes == base).sum(axis=0) for base in range(4)])
+    called = counts.sum(axis=0)
+    constant = (called > 0) & (counts.max(axis=0) >= RECURRENCE_FLANK_CONSTANT_SHARE * called)
+    out = np.arange(codes.shape[1] + 1)
+    for col in range(codes.shape[1] - 1, -1, -1):
+        if constant[col]:
+            out[col] = out[col + 1]
+    return out
+
+
+def _flank_start(s: int, k: int, stop: int, varied: np.ndarray) -> int:
+    """Where the flank of window ``[s, s + k)`` starts: past a constant stretch if there is room."""
+    past = int(varied[s + k])
+    if past + RECURRENCE_FLANK <= stop:
+        return past
+    return s + k if s + k + RECURRENCE_FLANK <= stop else s - RECURRENCE_FLANK
 
 
 def _padded_to(seqs: list[str], width: int) -> np.ndarray:
@@ -683,12 +755,94 @@ def _bounded(windows: list[WindowRecurrence], strongest: WindowRecurrence) -> bo
     return hi - lo + 1 < len(row)
 
 
-def parse_read_name(name: str | None) -> ReadNameGrammar:
-    """Parse an Illumina header; detect SRA-normalized headers (the index has been stripped)."""
+#: A column of a read is scored for a constant block only when this many reads carry a called base
+#: there: the recurrence scan's floor per window, so a column is judged on as many reads as a
+#: window; the block was measured with it (docs/research/unexplained-recurrence-corpus-2026-12-11.md).
+CONSTANT_BLOCK_MIN_CALLED = 500
+#: The share of a column's called bases one base must hold for the column to be constant. On the
+#: corpus, 0.95 caught fewer plate positives and removed no false alarm (same page).
+CONSTANT_BLOCK_SHARE = 0.85
+#: The fewest consecutive constant columns that make a block. On the corpus, 12 caught fewer plate
+#: positives and removed no false alarm (same page).
+CONSTANT_BLOCK_MIN_COLUMNS = 6
+
+
+@dataclass(frozen=True)
+class ConstantBlock:
+    """Consecutive columns ``[start, end)`` in each of which one base holds at least ``share``."""
+
+    start: int
+    end: int
+    share: float
+
+
+def constant_block(comps: list[CycleComposition], start: int, end: int) -> ConstantBlock | None:
+    """The longest constant block in columns ``[start, end)`` of a head, or ``None`` under the floor.
+
+    A column is constant when one base holds :data:`CONSTANT_BLOCK_SHARE` of its called bases (N
+    left out), and it is scored only when :data:`CONSTANT_BLOCK_MIN_CALLED` reads called a base
+    there; an unscored column ends a block. A homopolymer counts. ``share`` is the lowest column
+    share inside the block. Counts are recovered from the per-cycle fractions, which are exact
+    integer divisions of the head's own counts.
+    """
+    best: ConstantBlock | None = None
+    run_start: int | None = None
+    shares: list[float] = []
+    for col in range(start, min(end, len(comps)) + 1):
+        share = None
+        if col < min(end, len(comps)):
+            comp = comps[col]
+            called = round(comp.n_sampled * (1.0 - comp.n))
+            if called >= CONSTANT_BLOCK_MIN_CALLED:
+                top = max(round(f * comp.n_sampled) for f in (comp.a, comp.c, comp.g, comp.t))
+                share = top / called
+        if share is not None and share >= CONSTANT_BLOCK_SHARE:
+            if run_start is None:
+                run_start, shares = col, []
+            shares.append(share)
+            continue
+        if run_start is not None and (best is None or len(shares) > best.end - best.start):
+            best = ConstantBlock(run_start, run_start + len(shares), min(shares))
+        run_start = None
+    if best is None or best.end - best.start < CONSTANT_BLOCK_MIN_COLUMNS:
+        return None
+    return best
+
+
+def _name_tags(name_fields: list[list[str]]) -> ReadNameGrammar:
+    """The share of read names with a tag, and the share of those tags that are distinct.
+
+    Each field position of the headers is judged on its own, and the shares are those of the
+    position with the most distinct tags, more tags breaking a tie. A sample index repeated in the
+    comment then cannot mask a UMI that varies on the identifier before it.
+    """
+    if not name_fields:
+        return ReadNameGrammar(tag_share=None, tag_distinct_share=None)
+    best: list[str] = []
+    for pos in range(max(len(fields) for fields in name_fields)):
+        tags = [
+            m.group(1)
+            for fields in name_fields
+            if pos < len(fields) and (m := _READ_NAME_TAG.search(fields[pos]))
+        ]
+        if (len(set(tags)), len(tags)) > (len(set(best)), len(best)):
+            best = tags
+    return ReadNameGrammar(
+        tag_share=len(best) / len(name_fields),
+        tag_distinct_share=len(set(best)) / len(best) if best else None,
+    )
+
+
+def parse_read_name(name: str | None, name_fields: list[list[str]]) -> ReadNameGrammar:
+    """Parse an Illumina header; detect SRA-normalized headers (the index has been stripped).
+
+    ``name_fields``, the whitespace fields of every header in the head, gives the two tag shares.
+    """
+    tags = _name_tags(name_fields)
     if not name:
-        return ReadNameGrammar(parsed=False)
+        return tags
     if _SRA_HEADER.match(name):
-        return ReadNameGrammar(parsed=False, sra_normalized=True)
+        return tags.model_copy(update={"sra_normalized": True})
     fields = name.split(":")
     if len(fields) >= 7:
         index_match = _ILLUMINA_INDEX.search(name)
@@ -701,16 +855,18 @@ def parse_read_name(name: str | None) -> ReadNameGrammar:
         except ValueError:
             lane = None
             tile = None
-        return ReadNameGrammar(
-            parsed=True,
-            instrument=fields[0],
-            run=fields[1],
-            flowcell=fields[2],
-            lane=lane,
-            tile=tile,
-            index=index,
+        return tags.model_copy(
+            update={
+                "parsed": True,
+                "instrument": fields[0],
+                "run": fields[1],
+                "flowcell": fields[2],
+                "lane": lane,
+                "tile": tile,
+                "index": index,
+            }
         )
-    return ReadNameGrammar(parsed=False)
+    return tags
 
 
 def quality_encoding(
