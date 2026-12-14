@@ -443,7 +443,6 @@ def _looks_like_accession(value: str) -> bool:
 
 __all__ = [
     "DocumentSubject",
-    "link_runs",
     "records_describing",
     "resolve_metadata",
 ]

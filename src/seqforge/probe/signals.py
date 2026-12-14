@@ -813,12 +813,12 @@ def _name_tags(name_ends: list[str]) -> ReadNameGrammar:
     )
 
 
-def parse_read_name(name: str | None, name_ends: list[str] | None = None) -> ReadNameGrammar:
+def parse_read_name(name: str | None, name_ends: list[str]) -> ReadNameGrammar:
     """Parse an Illumina header; detect SRA-normalized headers (the index has been stripped).
 
     ``name_ends``, the last field of every header in the head, gives the two tag shares.
     """
-    tags = _name_tags(name_ends or [])
+    tags = _name_tags(name_ends)
     if not name:
         return tags
     if _SRA_HEADER.match(name):

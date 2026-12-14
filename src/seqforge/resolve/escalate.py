@@ -387,7 +387,7 @@ def guard_bulk_win(
     heads: dict[str, tuple[Observation, list[str]]],
     operator_value: str | None,
     hypothesis_confidence: float,
-    records: Sequence[ArchiveRecord] = (),
+    records: Sequence[ArchiveRecord],
 ) -> Escalation:
     """Ask a human before a winner with no barcode role stands, when anything gives reason to doubt it.
 
