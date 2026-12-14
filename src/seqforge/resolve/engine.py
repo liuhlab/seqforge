@@ -362,7 +362,7 @@ def resolve_dataset(
     hid = hypothesis.id if hypothesis else None
     hconf = hypothesis.confidence if hypothesis else 0.0
     esc = escalate(evaluations, observations, kb_specs, hv, hid, hconf)
-    heads = {wp.observation.file.sha256: (wp.observation.file.basename, wp.seqs) for wp in wps}
+    heads = {wp.observation.file.sha256: (wp.observation, wp.seqs) for wp in wps}
     operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
     esc = guard_bulk_win(esc, kb_specs, heads, operator_value, hconf)
 

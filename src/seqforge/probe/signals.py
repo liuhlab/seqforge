@@ -32,6 +32,9 @@ _HOMOPOLYMER_MIN = (
 )
 _SRA_HEADER = re.compile(r"^[SED]RR\d+\.\d+")
 _ILLUMINA_INDEX = re.compile(r"[ /]([ACGTN]{6,})(?:\+([ACGTN]{6,}))?\s*$")
+#: A tag at the end of a read name: 6 or more bases after ``_``, ``:`` or ``+``, before an
+#: optional mate suffix. Matched on the header's last whitespace-separated field.
+_READ_NAME_TAG = re.compile(r"[_:+]([ACGTN]{6,})(?:/[12])?$")
 
 
 def per_cycle_composition(seqs: list[str]) -> list[CycleComposition]:
@@ -748,12 +751,78 @@ def _bounded(windows: list[WindowRecurrence], strongest: WindowRecurrence) -> bo
     return hi - lo + 1 < len(row)
 
 
-def parse_read_name(name: str | None) -> ReadNameGrammar:
-    """Parse an Illumina header; detect SRA-normalized headers (the index has been stripped)."""
+#: A column of a read is scored for a constant block only when this many reads carry a called base
+#: there, as measured.
+CONSTANT_BLOCK_MIN_CALLED = 500
+#: The share of a column's called bases one base must hold for the column to be constant.
+CONSTANT_BLOCK_SHARE = 0.85
+#: The fewest consecutive constant columns that make a block.
+CONSTANT_BLOCK_MIN_COLUMNS = 6
+
+
+@dataclass(frozen=True)
+class ConstantBlock:
+    """Consecutive columns ``[start, end)`` in each of which one base holds at least ``share``."""
+
+    start: int
+    end: int
+    share: float
+
+
+def constant_block(comps: list[CycleComposition], start: int, end: int) -> ConstantBlock | None:
+    """The longest constant block in columns ``[start, end)`` of a head, or ``None`` under the floor.
+
+    A column is constant when one base holds :data:`CONSTANT_BLOCK_SHARE` of its called bases (N
+    left out), and it is scored only when :data:`CONSTANT_BLOCK_MIN_CALLED` reads called a base
+    there; an unscored column ends a block. A homopolymer counts. ``share`` is the lowest column
+    share inside the block. Counts are recovered from the per-cycle fractions, which are exact
+    integer divisions of the head's own counts.
+    """
+    best: ConstantBlock | None = None
+    run_start: int | None = None
+    shares: list[float] = []
+    for col in range(start, min(end, len(comps)) + 1):
+        share = None
+        if col < min(end, len(comps)):
+            comp = comps[col]
+            called = round(comp.n_sampled * (1.0 - comp.n))
+            if called >= CONSTANT_BLOCK_MIN_CALLED:
+                top = max(round(f * comp.n_sampled) for f in (comp.a, comp.c, comp.g, comp.t))
+                share = top / called
+        if share is not None and share >= CONSTANT_BLOCK_SHARE:
+            if run_start is None:
+                run_start, shares = col, []
+            shares.append(share)
+            continue
+        if run_start is not None and (best is None or len(shares) > best.end - best.start):
+            best = ConstantBlock(run_start, run_start + len(shares), min(shares))
+        run_start = None
+    if best is None or best.end - best.start < CONSTANT_BLOCK_MIN_COLUMNS:
+        return None
+    return best
+
+
+def _name_tags(name_ends: list[str]) -> ReadNameGrammar:
+    """The share of read names that end in a tag, and the share of those tags that are distinct."""
+    if not name_ends:
+        return ReadNameGrammar(tag_share=None, tag_distinct_share=None)
+    tags = [m.group(1) for end in name_ends if (m := _READ_NAME_TAG.search(end))]
+    return ReadNameGrammar(
+        tag_share=len(tags) / len(name_ends),
+        tag_distinct_share=len(set(tags)) / len(tags) if tags else None,
+    )
+
+
+def parse_read_name(name: str | None, name_ends: list[str] | None = None) -> ReadNameGrammar:
+    """Parse an Illumina header; detect SRA-normalized headers (the index has been stripped).
+
+    ``name_ends``, the last field of every header in the head, gives the two tag shares.
+    """
+    tags = _name_tags(name_ends or [])
     if not name:
-        return ReadNameGrammar(parsed=False)
+        return tags
     if _SRA_HEADER.match(name):
-        return ReadNameGrammar(parsed=False, sra_normalized=True)
+        return tags.model_copy(update={"sra_normalized": True})
     fields = name.split(":")
     if len(fields) >= 7:
         index_match = _ILLUMINA_INDEX.search(name)
@@ -766,16 +835,18 @@ def parse_read_name(name: str | None) -> ReadNameGrammar:
         except ValueError:
             lane = None
             tile = None
-        return ReadNameGrammar(
-            parsed=True,
-            instrument=fields[0],
-            run=fields[1],
-            flowcell=fields[2],
-            lane=lane,
-            tile=tile,
-            index=index,
+        return tags.model_copy(
+            update={
+                "parsed": True,
+                "instrument": fields[0],
+                "run": fields[1],
+                "flowcell": fields[2],
+                "lane": lane,
+                "tile": tile,
+                "index": index,
+            }
         )
-    return ReadNameGrammar(parsed=False)
+    return tags
 
 
 def quality_encoding(

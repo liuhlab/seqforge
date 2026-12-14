@@ -159,7 +159,15 @@ class WindowDistinctRatio(BaseModel):
 
 
 class ReadNameGrammar(BaseModel):
-    """Parsed Illumina header; all optional. ``sra_normalized`` flags an ``@SRR....N`` rewrite."""
+    """Parsed Illumina header; all optional. ``sra_normalized`` flags an ``@SRR....N`` rewrite.
+
+    The first header is parsed; the two tag shares are read over every header in the head. A tag is
+    6 or more bases ending a read name; ``tag_share`` is the share of reads whose name ends in one,
+    and ``tag_distinct_share`` the share of those tags that are distinct. A sample index in every
+    header is one tag repeated, and a UMI moved into the names is many. Both are required, so an
+    observation an older probe wrote fails validation and is probed again rather than reading as
+    "no tag"; ``None`` says the head had no names, or no tag to count.
+    """
 
     parsed: bool = False
     instrument: str | None = None
@@ -169,6 +177,8 @@ class ReadNameGrammar(BaseModel):
     tile: int | None = None
     index: str | None = None
     sra_normalized: bool = False
+    tag_share: Confidence | None
+    tag_distinct_share: Confidence | None
 
 
 class HeadCoverage(BaseModel):

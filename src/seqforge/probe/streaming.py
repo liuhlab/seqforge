@@ -230,12 +230,13 @@ class BoundedReader:
 
 @dataclass
 class FastqHead:
-    """What the probe keeps from one bounded head: sequences, first header, quality range, accounting.
+    """What the probe keeps from one bounded head: sequences, header ends, quality range, accounting.
 
     The signals a Tier-A observation is built from, and nothing else — headers and qualities are
-    reduced to ``first_name`` and an ordinal range rather than retained, which is what keeps a probe
-    cheap enough to run across a fork pool. A fingerprint needs the records themselves and so
-    accumulates a ``RecordSlice`` over the same :class:`BoundedReader` instead.
+    reduced to ``first_name``, each header's last field and an ordinal range rather than retained,
+    which is what keeps a probe cheap enough to run across a fork pool. A fingerprint needs the
+    records themselves and so accumulates a ``RecordSlice`` over the same :class:`BoundedReader`
+    instead.
 
     Two fields describe **the read rather than the records**: ``budget`` (what bounded it) and
     ``source_path`` (the local file it came from, ``None`` for a stream). They are here because a head
@@ -247,6 +248,9 @@ class FastqHead:
 
     seqs: list[str] = field(default_factory=list)
     first_name: str | None = None
+    #: The last whitespace-separated field of every read's header, where a deposit that moved a UMI
+    #: or barcode out of the read writes it; the rest of each header is not kept.
+    name_ends: list[str] = field(default_factory=list)
     qual_min_ord: int | None = None
     qual_max_ord: int | None = None
     n_reads: int = 0
@@ -270,8 +274,10 @@ class FastqHead:
         reader = BoundedReader(fileobj, budget or Budget())
         head = cls(budget=reader.budget, source_path=source_path)
         for header, seq, _plus, qual in reader:
+            name = header.decode("ascii", "replace")
             if head.first_name is None:
-                head.first_name = header.decode("ascii", "replace").lstrip("@")
+                head.first_name = name.lstrip("@")
+            head.name_ends.append(name.rsplit(None, 1)[-1] if name.strip() else "")
             head.seqs.append(seq.decode("ascii", "replace"))
             head._observe_qual(qual.decode("ascii", "replace"))
         head.n_reads = reader.n_reads

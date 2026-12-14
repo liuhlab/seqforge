@@ -41,10 +41,13 @@ from ..models.conflict import Conflict, ConflictPosition, Resolution
 from ..models.observation import Observation
 from ..models.resolve import Candidate, Question, RoleAssignment
 from ..probe.signals import (
+    CONSTANT_BLOCK_MIN_COLUMNS,
+    CONSTANT_BLOCK_SHARE,
     RECURRENCE_CONSTANT_SHARE,
     RECURRENCE_MIN_TESTED,
     RecurrenceScan,
     WindowRecurrence,
+    constant_block,
     prepare_spots,
     recurrence_scan,
 )
@@ -370,7 +373,7 @@ class GuardReason:
 def guard_bulk_win(
     esc: Escalation,
     specs: dict[str, Spec],
-    heads: dict[str, tuple[str, list[str]]],
+    heads: dict[str, tuple[Observation, list[str]]],
     operator_value: str | None,
     hypothesis_confidence: float,
 ) -> Escalation:
@@ -380,11 +383,13 @@ def guard_bulk_win(
     byte by geometry and wins with nothing standing against it; the plate then compiles as one
     sample. So once such a winner stands with no Blocker and no open Conflict, the guard collects
     every reason to doubt it, then decides once: **Unexplained recurrence** in a window the winner
-    declares cDNA (see :func:`_unexplained_recurrence`), and a file in which the scan could score
-    no window at all (see :func:`_unscorable_files`). Any reason asks one Question listing them
-    all, and the compile stops at exit 4. A barcoded winner, or one whose sample is one cell, is
-    never checked, so its verdict cannot move; nor is a winner outside
-    :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks were never measured on.
+    declares cDNA (see :func:`_unexplained_recurrence`), a file in which the scan could score no
+    window at all (see :func:`_unscorable_files`), a constant block in such a read (see
+    :func:`_constant_blocks`), and read names that end in tags that differ (see
+    :func:`_read_name_tags`). Any reason asks one Question listing them all, and the compile stops
+    at exit 4. A barcoded winner, or one whose sample is one cell, is never checked, so its verdict
+    cannot move; nor is a winner outside :data:`RECURRENCE_BAR_MEASURED_ON`, whose runs the checks
+    were never measured on.
 
     An operator's assertion that names the winner (``operator_value``) answers the question before
     it is asked: the chemistry is then settled at rung 0 on an ``asserted`` basis with one resolved
@@ -405,7 +410,14 @@ def guard_bulk_win(
         return esc
     top = next(c for c in esc.candidates if c.technology == esc.winner)
     scans = _scan_cdna(top, specs[esc.winner], heads)
-    reasons = [r for r in (_unexplained_recurrence(top, scans), _unscorable_files(top, scans)) if r]
+    declared = _declared_cdna(top, specs[esc.winner], heads)
+    checks = (
+        _unexplained_recurrence(top, scans),
+        _unscorable_files(top, scans),
+        _constant_blocks(top, declared),
+        _read_name_tags(top, declared),
+    )
+    reasons = [r for r in checks if r]
     if not reasons:
         return esc
     if resolve_chemistry_id(operator_value, specs) == esc.winner:
@@ -439,12 +451,12 @@ class _CdnaScan:
 
 
 def _scan_cdna(
-    top: Candidate, spec: Spec, heads: dict[str, tuple[str, list[str]]]
+    top: Candidate, spec: Spec, heads: dict[str, tuple[Observation, list[str]]]
 ) -> list[_CdnaScan]:
     """Scan each fixed range the winner declares cDNA, in every assigned file with a head.
 
-    ``heads`` maps a file hash to its basename and the reads already in memory. The run's files are
-    prepared together by :func:`prepare_spots`, which drops poly-G spots and collapses copies, so
+    ``heads`` maps a file hash to its Observation and the reads already in memory. The run's files
+    are prepared together by :func:`prepare_spots`, which drops poly-G spots and collapses copies, so
     a spot dropped or collapsed goes from every file. A floating cDNA element is out of reach.
     """
     reads = {r.id: r for r in spec.reads}
@@ -462,7 +474,7 @@ def _scan_cdna(
                 continue
             end = el.end or read.max_len or max((len(s) for s in head), default=0)
             scan = recurrence_scan(head, el.start, end)
-            scans.append(_CdnaScan(heads[sha][0], sha, el.start, end, scan))
+            scans.append(_CdnaScan(heads[sha][0].file.basename, sha, el.start, end, scan))
     return scans
 
 
@@ -542,6 +554,119 @@ def _unscorable_files(top: Candidate, scans: list[_CdnaScan]) -> GuardReason | N
         ),
         finding="a file the winner declares cDNA has no window the scan could score, so nothing "
         "showed it holds no pool of barcode values",
+    )
+
+
+#: A file's read names carry a moved UMI or barcode when this share of them end in a tag ...
+NAME_TAG_SHARE = 0.9
+#: ... and at least this share of those tags differ, so one sample index repeated is not one.
+NAME_TAG_DISTINCT_SHARE = 0.5
+
+
+def _declared_cdna(
+    top: Candidate, spec: Spec, heads: dict[str, tuple[Observation, list[str]]]
+) -> list[tuple[Observation, list[tuple[int, int]]]]:
+    """Each assigned file whose read the winner declares cDNA, with its fixed cDNA ranges.
+
+    These checks read the raw head the probe summarised, as the measurement did, and not the
+    spots the recurrence scan prepares.
+    """
+    reads = {r.id: r for r in spec.reads}
+    out: list[tuple[Observation, list[tuple[int, int]]]] = []
+    for role, sha in sorted(top.role_assignment.assignment.items()):
+        if sha not in heads or role not in reads:
+            continue
+        read = reads[role]
+        cdna = [el for el in read.elements if el.type == "cdna"]
+        if not cdna:
+            continue
+        obs = heads[sha][0]
+        width = len(obs.per_cycle_composition)
+        ranges = [
+            (el.start, el.end or read.max_len or width) for el in cdna if el.start is not None
+        ]
+        out.append((obs, ranges))
+    return out
+
+
+def _constant_blocks(
+    top: Candidate, declared: list[tuple[Observation, list[tuple[int, int]]]]
+) -> GuardReason | None:
+    """A constant block inside a read the winner declares cDNA: a linker, primer or poly-T.
+
+    A plate split per sample before deposit keeps the long barcode read it was built around, and
+    its barcode no longer repeats a pool of values once one well is left; what stays is the fixed
+    sequence beside it. All such files of the run fold into one reason, naming each block's columns
+    and its share, never its bases.
+    """
+    found = [
+        (obs, block)
+        for obs, ranges in declared
+        for start, end in ranges
+        if (block := constant_block(obs.per_cycle_composition, start, end)) is not None
+    ]
+    if not found:
+        return None
+    evidence = "; ".join(
+        f"{obs.file.basename} at [{b.start},{b.end}), each column at least {b.share:.2f} one base"
+        for obs, b in found
+    )
+    files = list({obs.file.sha256: obs.file.basename for obs, _b in found}.items())
+    winner = top.technology
+    return GuardReason(
+        kind="constant-block",
+        prompt=(
+            f"Constant block: {evidence} (a block is {CONSTANT_BLOCK_MIN_COLUMNS} or more columns, "
+            f"each with at least {CONSTANT_BLOCK_SHARE:.2f} of its called bases one base). "
+            f"{winner} calls this read cDNA, and cDNA holds no fixed sequence at a fixed offset, so "
+            f"a human must review the library before it compiles as {winner}."
+        ),
+        observed=ConflictPosition(
+            value=f"constant block in {', '.join(name for _sha, name in files)}",
+            basis="observed",
+            evidence=[sha for sha, _name in files],
+            confidence=1.0,
+        ),
+        finding="a read the winner declares cDNA holds a constant block at a fixed offset",
+    )
+
+
+def _read_name_tags(
+    top: Candidate, declared: list[tuple[Observation, list[tuple[int, int]]]]
+) -> GuardReason | None:
+    """Read names that end in a tag of bases that differ from read to read: a moved UMI or barcode.
+
+    All such files of the run fold into one reason, naming each file's shares, never a tag.
+    """
+    tagged = [
+        obs
+        for obs, _ranges in declared
+        if (obs.read_name.tag_share or 0.0) >= NAME_TAG_SHARE
+        and (obs.read_name.tag_distinct_share or 0.0) >= NAME_TAG_DISTINCT_SHARE
+    ]
+    if not tagged:
+        return None
+    evidence = "; ".join(
+        f"{obs.file.basename}: {obs.read_name.tag_share or 0.0:.2f} of the read names end in a "
+        f"tag of bases, {obs.read_name.tag_distinct_share or 0.0:.2f} of those tags distinct"
+        for obs in tagged
+    )
+    winner = top.technology
+    return GuardReason(
+        kind="read-name-tag",
+        prompt=(
+            f"Read-name tag: {evidence} (the bar is {NAME_TAG_SHARE:.2f} tagged and "
+            f"{NAME_TAG_DISTINCT_SHARE:.2f} distinct). A tag that differs from read to read is a "
+            "UMI or barcode moved out of the read, which bulk RNA-seq does not carry, so a human "
+            f"must review the library before it compiles as {winner}."
+        ),
+        observed=ConflictPosition(
+            value=f"read-name tag in {', '.join(obs.file.basename for obs in tagged)}",
+            basis="observed",
+            evidence=[obs.file.sha256 for obs in tagged],
+            confidence=1.0,
+        ),
+        finding="the read names of a file the winner declares cDNA end in tags that differ",
     )
 
 

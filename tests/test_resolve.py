@@ -12,6 +12,7 @@ are siblings, and they part on disagreement (see ``resolve/records.py``); they d
 from __future__ import annotations
 
 import dataclasses
+import gzip
 import json
 import os
 import random
@@ -4403,7 +4404,12 @@ def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_ass
     winner = out.result.candidates[0]
     assert winner.technology == "bulk-rnaseq"
     assert winner.rung_resolved["chemistry"] == 0
-    [kept] = [c for c in out.result.conflicts if c.status == "resolved"]
+    [kept] = [
+        c
+        for c in out.result.conflicts
+        if c.id == "conflict-unexplained-recurrence-asserted-bulk-rnaseq"
+    ]
+    assert kept.status == "resolved"
     assert kept.resolution is not None
     assert kept.resolution.basis == "asserted"
     manifest = fill_manifest(
@@ -4463,6 +4469,81 @@ def test_a_file_the_scan_cannot_score_asks_a_human_naming_the_file(
     assert asserted.exit_code() == 0
     assert asserted.result.candidates[0].rung_resolved["chemistry"] == 0
     assert "conflict-unscorable-file-asserted-bulk-rnaseq" in {
+        c.id for c in asserted.result.conflicts if c.status == "resolved"
+    }
+
+
+def _split_run(tmp_path: Path, *, block: bool = False, tagged: bool = False) -> tuple[Path, Path]:
+    """A plate split per sample before deposit: 600 random read pairs, so bulk wins on geometry.
+
+    ``block`` puts the plate's 12 bp linker at bases 8 to 20 of every R1, as a long barcode read
+    keeps it once the wells are split apart. ``tagged`` ends each read name in the molecule's own
+    8 bp UMI, as a deposit that moved the UMI out of the read writes it.
+    """
+    rng = random.Random(5)
+
+    def bases(k: int) -> str:
+        return "".join(rng.choice("ACGT") for _ in range(k))
+
+    linker = bases(12)
+    pairs = [
+        (bases(8) + (linker if block else bases(12)) + bases(130), bases(150), bases(8))
+        for _ in range(600)
+    ]
+    r1, r2 = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
+    for path, mate in ((r1, 0), (r2, 1)):
+        records = "".join(
+            f"@SIM:{i}{'_' + umi if tagged else ''}\n{pair[mate]}\n+\n{'I' * 150}\n"
+            for i, (*pair, umi) in enumerate(pairs)
+        )
+        with (
+            path.open("wb") as raw,
+            gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz,
+        ):
+            gz.write(records.encode())
+    return r1, r2
+
+
+@pytest.mark.parametrize(
+    ("shape", "why", "kind"),
+    [
+        # A constant stretch at a fixed offset is a linker or a primer, and no cDNA holds one.
+        pytest.param({"block": True}, "Constant block", "constant-block", id="constant-block"),
+        # Nearly every read name ends in its own run of bases: a UMI or barcode the deposit moved.
+        pytest.param({"tagged": True}, "Read-name tag", "read-name-tag", id="read-name-tag"),
+    ],
+)
+def test_a_constant_block_or_a_read_name_tag_in_a_cdna_read_asks_a_human_naming_the_file(
+    tmp_path: Path, shape: dict[str, bool], why: str, kind: str
+) -> None:
+    """A plate split per sample still shows what bulk cannot explain, and the compile stops.
+
+    Once the wells are split apart, a barcode read no longer repeats a pool of values, so the scan
+    has nothing to find; what stays is the linker the read was built around, or the UMI the
+    deposit moved into the read names. Either asks a human at exit 4, naming the file, and the
+    evidence quotes neither the linker's bases nor a tag. An operator who confirms bulk answers it,
+    and the manifest keeps the reason as a resolved Conflict.
+    """
+    r1, r2 = _split_run(tmp_path, **shape)
+    reg = registry_for(kb.load_spec(TECH))
+
+    out = resolve_dataset([r1, r2], registry=reg, use_cache=False)
+
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    assert re.search(rf"{why}: [^.]*{re.escape(r1.name)}", question.prompt), question.prompt
+    assert re.search(r"[ACGTN]{6,}", question.prompt) is None, "no read, block or tag quoted"
+
+    asserted = resolve_dataset(
+        [r1, r2],
+        registry=reg,
+        hypothesis=Hypothesis(value="bulk-rnaseq", id="operator", confidence=1.0),
+        use_cache=False,
+    )
+
+    assert asserted.exit_code() == 0
+    assert f"conflict-{kind}-asserted-bulk-rnaseq" in {
         c.id for c in asserted.result.conflicts if c.status == "resolved"
     }
 

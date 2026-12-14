@@ -207,7 +207,7 @@ def build_observation(head: FastqHead, file: WholeFile) -> tuple[Observation, li
     segments = sig.segment(comps, head.n_reads)
     read_length = sig.read_length_profile(head.seqs)
     windows = sig.distinct_ratios(head.seqs, segments)
-    read_name = sig.parse_read_name(head.first_name)
+    read_name = sig.parse_read_name(head.first_name, head.name_ends)
     quality = sig.quality_encoding(head.qual_min_ord, head.qual_max_ord)
     coverage = sig.head_coverage(comps, head.n_reads)
 
