@@ -31,6 +31,12 @@ _Avoid_: demultiplexed (every Illumina run is sample-demultiplexed at bcl2fastq)
 one-cell-one-file; and never as a second name for `identity.sample_is_cell`, which is the field that
 declares the property and is not it
 
+**Sample-pooled library**:
+A **Library** holding several **Sample**s that a barcode inside a read tells apart, not an index
+read, as in DRUG-seq or BRB-seq. It is still one when the archive received one file per sample.
+_Avoid_: plate (a plate need not pool), multiplexed (every Illumina run is), pooled alone (a pool of
+index-tagged libraries is ordinary bulk); and never **Pre-demultiplexed**, which splits cells
+
 **Run**:
 One sequencing run — one **Library** on one pass of a sequencer, spanning every **Lane** it was
 loaded into. The grouping is derived from filenames, and with no **Archive record** that grouping is
