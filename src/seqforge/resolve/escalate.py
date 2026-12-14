@@ -418,8 +418,9 @@ def guard_bulk_win(
     if esc.winner not in RECURRENCE_BAR_MEASURED_ON:
         return esc
     top = next(c for c in esc.candidates if c.technology == esc.winner)
-    scans = _scan_cdna(top, specs[esc.winner], heads)
-    declared = _declared_cdna(top, specs[esc.winner], heads)
+    cdna = _cdna_reads(top, specs[esc.winner], heads)
+    scans = _scan_cdna(cdna, heads)
+    declared = _declared_cdna(cdna, heads)
     checks = (
         _unexplained_recurrence(top, scans),
         _unscorable_files(top, scans),
@@ -470,31 +471,50 @@ class _CdnaScan:
     scan: RecurrenceScan
 
 
-def _scan_cdna(
+#: Each assigned file whose read the winner declares cDNA, by hash, with the fixed cDNA ranges of
+#: that read; an end is ``None`` when neither the element nor the read declares one.
+_CdnaReads = list[tuple[str, list[tuple[int, int | None]]]]
+
+
+def _cdna_reads(
     top: Candidate, spec: Spec, heads: dict[str, tuple[Observation, list[str]]]
+) -> _CdnaReads:
+    """Each assigned file with a head whose read the winner declares cDNA, and its fixed ranges.
+
+    A floating cDNA element has no fixed range, so a read holding only those comes with none.
+    """
+    reads = {r.id: r for r in spec.reads}
+    out: _CdnaReads = []
+    for role, sha in sorted(top.role_assignment.assignment.items()):
+        if sha not in heads or role not in reads:
+            continue
+        read = reads[role]
+        cdna = [el for el in read.elements if el.type == "cdna"]
+        if cdna:
+            ranges = [(el.start, el.end or read.max_len) for el in cdna if el.start is not None]
+            out.append((sha, ranges))
+    return out
+
+
+def _scan_cdna(
+    cdna: _CdnaReads, heads: dict[str, tuple[Observation, list[str]]]
 ) -> list[_CdnaScan]:
     """Scan each fixed range the winner declares cDNA, in every assigned file with a head.
 
     ``heads`` maps a file hash to its Observation and the reads already in memory. Every file of
     the run is prepared together by :func:`prepare_spots`, a file the winner left unassigned
-    included, so a spot dropped or collapsed goes from every file. A floating cDNA element is out of
-    reach.
+    included, so a spot dropped or collapsed goes from every file. A range with no declared end
+    runs to the longest prepared read.
     """
-    reads = {r.id: r for r in spec.reads}
     shas = sorted(heads)
     prepared = dict(zip(shas, prepare_spots([heads[sha][1] for sha in shas]), strict=True))
     scans: list[_CdnaScan] = []
-    for role, sha in sorted(top.role_assignment.assignment.items()):
-        if sha not in heads or role not in reads:
-            continue
+    for sha, ranges in cdna:
         head = prepared[sha]
-        read = reads[role]
-        for el in read.elements:
-            if el.type != "cdna" or el.start is None:
-                continue
-            end = el.end or read.max_len or max((len(s) for s in head), default=0)
-            scan = recurrence_scan(head, el.start, end)
-            scans.append(_CdnaScan(heads[sha][0].file.basename, sha, el.start, end, scan))
+        for start, declared_end in ranges:
+            end = declared_end or max((len(s) for s in head), default=0)
+            scan = recurrence_scan(head, start, end)
+            scans.append(_CdnaScan(heads[sha][0].file.basename, sha, start, end, scan))
     return scans
 
 
@@ -522,14 +542,13 @@ def _unexplained_recurrence(top: Candidate, scans: list[_CdnaScan]) -> GuardReas
         prompt=(
             f"Unexplained recurrence: {evidence} (the bar is {UNEXPLAINED_RECURRENCE_BAR:.2f}). "
             f"{winner} calls this read cDNA, and no validated read layout or whitelist explains "
-            "values that repeat at a fixed offset, so a human must review the library before it "
-            f"compiles as {winner}. The window is a candidate for review, not a coordinate for a "
+            "values that repeat at a fixed offset, "
+            f"{_must_review(winner)}. The window is a candidate for review, not a coordinate for a "
             "read layout or a STARsolo parameter."
         ),
-        observed=ConflictPosition(
-            value=f"unexplained recurrence in {name} at [{w.start},{w.start + w.k})",
-            basis="observed",
-            evidence=[sha],
+        observed=_observed(
+            f"unexplained recurrence in {name} at [{w.start},{w.start + w.k})",
+            [sha],
             confidence=min(w.strength or 0.0, 1.0),
         ),
         finding="a window the winner declares cDNA repeats beyond chance and nothing in the KB "
@@ -563,15 +582,10 @@ def _unscorable_files(top: Candidate, scans: list[_CdnaScan]) -> GuardReason | N
         kind="unscorable-file",
         prompt=(
             f"Unscorable file: {evidence}. {winner} calls each read named here cDNA, but with no "
-            "window scored the scan cannot tell cDNA from a pool of barcode values there, so a human "
-            f"must review the library before it compiles as {winner}."
+            "window scored the scan cannot tell cDNA from a pool of barcode values there, "
+            f"{_must_review(winner)}."
         ),
-        observed=ConflictPosition(
-            value=f"no window scored in {names}",
-            basis="observed",
-            evidence=[ranges[0].sha for ranges in unscored],
-            confidence=1.0,
-        ),
+        observed=_observed(f"no window scored in {names}", [ranges[0].sha for ranges in unscored]),
         finding="a file the winner declares cDNA has no window the scan could score, so nothing "
         "showed it holds no pool of barcode values",
     )
@@ -584,28 +598,18 @@ NAME_TAG_DISTINCT_SHARE = 0.5
 
 
 def _declared_cdna(
-    top: Candidate, spec: Spec, heads: dict[str, tuple[Observation, list[str]]]
+    cdna: _CdnaReads, heads: dict[str, tuple[Observation, list[str]]]
 ) -> list[tuple[Observation, list[tuple[int, int]]]]:
     """Each assigned file whose read the winner declares cDNA, with its fixed cDNA ranges.
 
     These checks read the raw head the probe summarised, as the measurement did, and not the
-    spots the recurrence scan prepares.
+    spots the recurrence scan prepares. A range with no declared end runs to the head's width.
     """
-    reads = {r.id: r for r in spec.reads}
     out: list[tuple[Observation, list[tuple[int, int]]]] = []
-    for role, sha in sorted(top.role_assignment.assignment.items()):
-        if sha not in heads or role not in reads:
-            continue
-        read = reads[role]
-        cdna = [el for el in read.elements if el.type == "cdna"]
-        if not cdna:
-            continue
+    for sha, ranges in cdna:
         obs = heads[sha][0]
         width = len(obs.per_cycle_composition)
-        ranges = [
-            (el.start, el.end or read.max_len or width) for el in cdna if el.start is not None
-        ]
-        out.append((obs, ranges))
+        out.append((obs, [(start, end or width) for start, end in ranges]))
     return out
 
 
@@ -638,14 +642,12 @@ def _constant_blocks(
         prompt=(
             f"Constant block: {evidence} (a block is {CONSTANT_BLOCK_MIN_COLUMNS} or more columns, "
             f"each with at least {CONSTANT_BLOCK_SHARE:.2f} of its called bases one base). "
-            f"{winner} calls this read cDNA, and cDNA holds no fixed sequence at a fixed offset, so "
-            f"a human must review the library before it compiles as {winner}."
+            f"{winner} calls this read cDNA, and cDNA holds no fixed sequence at a fixed offset, "
+            f"{_must_review(winner)}."
         ),
-        observed=ConflictPosition(
-            value=f"constant block in {', '.join(name for _sha, name in files)}",
-            basis="observed",
-            evidence=[sha for sha, _name in files],
-            confidence=1.0,
+        observed=_observed(
+            f"constant block in {', '.join(name for _sha, name in files)}",
+            [sha for sha, _name in files],
         ),
         finding="a read the winner declares cDNA holds a constant block at a fixed offset",
     )
@@ -677,14 +679,12 @@ def _read_name_tags(
         prompt=(
             f"Read-name tag: {evidence} (the bar is {NAME_TAG_SHARE:.2f} tagged and "
             f"{NAME_TAG_DISTINCT_SHARE:.2f} distinct). A tag that differs from read to read is a "
-            "UMI or barcode moved out of the read, which bulk RNA-seq does not carry, so a human "
-            f"must review the library before it compiles as {winner}."
+            "UMI or barcode moved out of the read, which bulk RNA-seq does not carry, "
+            f"{_must_review(winner)}."
         ),
-        observed=ConflictPosition(
-            value=f"read-name tag in {', '.join(obs.file.basename for obs in tagged)}",
-            basis="observed",
-            evidence=[obs.file.sha256 for obs in tagged],
-            confidence=1.0,
+        observed=_observed(
+            f"read-name tag in {', '.join(obs.file.basename for obs in tagged)}",
+            [obs.file.sha256 for obs in tagged],
         ),
         finding="the read names of a file the winner declares cDNA end in tags that differ",
     )
@@ -728,8 +728,7 @@ def _method_names(top: Candidate, records: Sequence[ArchiveRecord]) -> GuardReas
         kind="method-name",
         prompt=(
             f"Method name: {evidence}. A sample-pooled method holds several samples in one library, "
-            "told apart by a barcode inside a read, so a human must review the library before it "
-            f"compiles as {winner}."
+            f"told apart by a barcode inside a read, {_must_review(winner)}."
         ),
         observed=ConflictPosition(
             value=f"the records name {names}",
@@ -823,6 +822,16 @@ def _settle_strategy_veto(veto: Conflict, winner: str) -> Conflict:
             ),
         }
     )
+
+
+def _must_review(winner: str) -> str:
+    """The clause every reason's prompt closes on."""
+    return f"so a human must review the library before it compiles as {winner}"
+
+
+def _observed(value: str, evidence: list[str], *, confidence: float = 1.0) -> ConflictPosition:
+    """What the bytes showed, the side of a reason an operator's assertion overrules."""
+    return ConflictPosition(value=value, basis="observed", evidence=evidence, confidence=confidence)
 
 
 def _unscored_evidence(c: _CdnaScan) -> str:
