@@ -89,3 +89,8 @@ package.json
 /.claude/settings.local.json
 # A running session's lock on its scheduled tasks: process state, gone when the session is.
 /.claude/scheduled_tasks.lock
+
+# Provider keys for a local gateway (`OPENAI_API_KEY`, `TYPESAFE_API_KEY`, ...). Never committed.
+.env
+.env.*
+!.env.example
