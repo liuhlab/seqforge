@@ -29,6 +29,7 @@ A blank cell means the command needs none of these.
 | `seqforge study check-bounds` | Check one bounds file against its format | |
 | `seqforge study check-reading` | Check one reading file against its format | `liulab-data` installed |
 | `seqforge study relations` | Print the relations between the samples of one reading: replicates, contrasts, series and controls | `liulab-data` installed |
+| `seqforge study compare` | Compare the readings of several writers with a reference writer's, and what each cost | |
 | `seqforge standard-set list` | List the 50 studies of the standard set, from each study's files | |
 
 The few options you need for `study run` are `--studies` (the folder), `--ceiling-usd` (the most

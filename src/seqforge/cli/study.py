@@ -6,8 +6,9 @@ reading file from the reading pass's, as ``seqforge pass start study-reading`` l
 writes over a file already there. ``run`` chains the four: both passes under one ceiling, each
 followed by its write. ``check-bounds`` and ``check-reading``
 each say whether one file is in the current format, and what is wrong with it when it is not.
-``relations`` checks a reading the same way, then prints the relations between its samples. The
-checks read the one file and nothing else: no store, no network, no model, and they write no file.
+``relations`` checks a reading the same way, then prints the relations between its samples.
+``compare`` reads finished reading tasks and says how far each writer's readings are from a
+reference writer's. The checks read the one file and nothing else: no store, no network, no model, and they write no file.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from ._common import _emit, _StageOut
 from .root import study_app
 
 if TYPE_CHECKING:
-    from labllm import TaskHolder
+    from labllm import TaskHolder, TaskReader
 
 
 def _content(file: Path) -> tuple[object, list[dict[str, str]]]:
@@ -359,3 +360,58 @@ def study_relations(
         _verdict(file, reading.FORMAT, problems)
         return
     _verdict(file, reading.FORMAT, [], relations=relations(read))
+
+
+@study_app.command("compare")
+def study_compare(
+    arm: list[str] = typer.Option(
+        ...,
+        "--arm",
+        metavar="NAME=TASK",
+        help=(
+            "One reading task of an arm, repeatable. Give an arm's name again for each further "
+            "replicate, each in its own task folder."
+        ),
+    ),
+    reference: str = typer.Option(
+        ..., "--reference", help="The arm the others are compared with. It needs two replicates."
+    ),
+    margin: float | None = typer.Option(
+        None,
+        "--margin",
+        min=0.0,
+        help=(
+            "How much more than the reference's own repeats an arm may disagree, as a share of "
+            "claims, and still be non-inferior. Choose it before any reading is compared."
+        ),
+    ),
+) -> None:
+    """Compare the readings of several writers with a reference writer's, and what each cost.
+
+    Prints one JSON object. Each arm has its cost per study, the share of claims it disagrees on
+    with the reference, and its excess over the disagreement among the reference's own repeats,
+    with an interval from drawing whole studies again. It says nothing of whether a reading is
+    right: the reference is a model too. It reads the tasks only, with the gateway down. Exit 0
+    with the report; 2 for a folder that holds no task or tasks that cannot be compared.
+    """
+    from contextlib import ExitStack
+
+    from ..passes import SetupRefused
+    from ..passes.task import read_task
+    from ..study.compare import compare
+    from ..study.reader import KIND_NAME
+
+    try:
+        with ExitStack() as opened:
+            arms: dict[str, list[TaskReader]] = {}
+            for text in arm:
+                name, _, folder = text.partition("=")
+                if not name or not folder:
+                    raise SetupRefused(f"--arm {text!r}: write it as NAME=TASK")
+                task = opened.enter_context(read_task(Path(folder), KIND_NAME))
+                arms.setdefault(name, []).append(task)
+            said = compare(arms, reference, margin=margin)
+    except (SetupRefused, ValueError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from exc
+    _emit(_StageOut(said, 0))
