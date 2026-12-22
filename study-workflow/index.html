@@ -1046,6 +1046,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compare-writers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare writers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#after-the-chain" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1686,6 +1697,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compare-writers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare writers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#after-the-chain" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2184,6 +2206,34 @@ the gateway's cache at no cost. A file already written is kept.</p>
 <p>Each run of the standard set is measured in a dated note under <code>docs/research/</code>: what it cost,
 how long it took and how each study ended. The latest is the
 <a href="https://github.com/liuhlab/seqforge/blob/main/docs/research/study-chain-on-the-50-2026-11-27.md">note on the run of 2026-11-27</a>.</p>
+<h2 id="compare-writers">Compare writers<a class="headerlink" href="#compare-writers" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>seqforge<span class="w"> </span>study<span class="w"> </span>compare<span class="w"> </span>--reference<span class="w"> </span>large<span class="w"> </span>--margin<span class="w"> </span>&lt;share&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>--arm<span class="w"> </span><span class="nv">large</span><span class="o">=</span>&lt;task-1&gt;<span class="w"> </span>--arm<span class="w"> </span><span class="nv">large</span><span class="o">=</span>&lt;task-2&gt;<span class="w"> </span>--arm<span class="w"> </span><span class="nv">small</span><span class="o">=</span>&lt;task-3&gt;<span class="w"> </span>--arm<span class="w"> </span><span class="nv">small</span><span class="o">=</span>&lt;task-4&gt;
+</code></pre></div>
+<p>No person has read the studies, so this command compares writers with a <strong>reference</strong> writer and
+not with the truth. An <strong>arm</strong> is one set of models. Each task folder holds one replicate of one
+arm: run each with its own <code>--task</code>, and the later ones with <code>--replicate</code>. The command reads the
+tasks only, so it works with the gateway down.</p>
+<ul>
+<li><strong>A claim</strong> is one label of one sample, over the labels every sample has and the writer lists. It
+  leaves out the labels code writes and the labels of the study's own.</li>
+<li><strong>Two claims agree</strong> when both mark the same gap, or when they carry the same ontology ids. If
+  either has no id, their numbers and units must match. If either has no number, their words must
+  match, apart from case, spacing and punctuation.</li>
+<li><strong>A disagreement is counted two ways.</strong> <code>strict</code> counts values that differ in words alone as
+  different. <code>meaning</code> counts them as the same when a model of closed questions says so. For it, add
+  <code>--judge PROVIDER/NAME</code> and <code>--ceiling-usd</code>, which need the gateway. The judge is asked twice, plain
+  and negated, and any doubt leaves the values different.</li>
+<li><strong>An arm's excess</strong> in a study is the share of claims it disagrees on with the reference, less the
+  share on which the reference's own replicates disagree. <code>excess_interval</code> holds the 5% and 95%
+  ends of its mean, from drawing whole studies again.</li>
+<li><strong>An arm is <code>non_inferior</code></strong> when the upper end of that interval is below <code>--margin</code>. Choose the
+  margin before you compare any reading. With few studies the interval is too narrow, so read the
+  result of a small pilot as a guide only.</li>
+</ul>
+<p>A refused study disagrees on every claim. A study that a replicate never finished is under
+<code>missing</code>, and an arm that lacks one gets no verdict. <code>differences</code> counts what told the claims
+apart, and <code>factor_disagreement</code> compares how the factors split the samples, whatever their names.</p>
 <h2 id="after-the-chain">After the chain<a class="headerlink" href="#after-the-chain" title="Permanent link">&para;</a></h2>
 <p>Two commands use a study folder once the chain has written it:</p>
 <ul>
