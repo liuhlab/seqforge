@@ -25,10 +25,10 @@ because the provider or the gateway is down — is reported with a `MODEL_CALLS_
 instead of a grade, and the run exits 3. A rerun replays every answered request from the gateway's
 cache at no cost. `--no-llm` reaches no gateway and spends nothing.
 
-**The cache also answers repeated trials.** Each trial of `--trials N` sends the requests the first
-trial sent, so trials after the first get the first trial's replies, and `stability` and `unstable`
-cannot show a model that answers differently from one request to the next. Only DeepSeek has been
-run through the gateway so far.
+**Each trial is answered fresh.** Trial k of `--trials N` asks the gateway for replicate k, which has
+its own place in the cache, so `stability` and `unstable` compare N separate answers and N trials cost
+about N times one. A rerun replays each trial as it was first answered. Only DeepSeek has been run
+through the gateway so far.
 
 **`-C` gives the run a directory**, under `seqforge/eval/`: `report.json` — byte-identical to what the
 command printed — and `transcripts/<case>.jsonl` for every case that reached a model. That is where a

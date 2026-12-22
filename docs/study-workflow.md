@@ -338,8 +338,9 @@ studies of one folder:
 
 `--studies` is required. With no `--keys`, the command runs the studies that the folder's
 `pick.yaml` lists. One `--ceiling-usd` covers both passes: bounding spends first, and reading gets
-what is left. `--model`, `--units-at-once` and `--off-peak-only` work as they do for
-`pass start`. A `--model` role goes to each pass whose kind has that role.
+what is left. `--model`, `--units-at-once`, `--off-peak-only` and `--replicate` work as they do for
+`pass start`. A `--model` role goes to each pass whose kind has that role. Run each replicate in its
+own folder with its own `--studies`, since a file already written is never replaced.
 
 Each pass uses its default task, `seqforge/passes/<kind>/` in the current folder. The command adds
 no check of its own. It always writes the folder's own `bounds.yaml` and `reading.yaml`, so it

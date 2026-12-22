@@ -64,7 +64,8 @@ The options:
 | `--only ENDINGS` | Run only the units whose current ending is one of these, comma-separated, such as `unsettled,refused`. You cannot give both `--keys` and `--only`. |
 | `--units-at-once` | How many units run at once. Default: 32. |
 | `--off-peak-only` | Send calls only outside the model's peak hours. A call made in peak hours waits for them to end. |
-| `--label` | The pass's name in the gateway's record. Default: the kind's name. |
+| `--replicate N` | Which repeat of the chat answers to ask for. Default: 1, the plain request. Replicate 2 is answered fresh and then replays under its own number. Closed questions take no replicate: one already answered replays. Give each replicate its own `--task`, since a task's current answer is its latest. |
+| `--label` | The pass's name in the gateway's record. Default: the kind's name. A replicate past the first is added to it, as in `study-reading replicate 2`. |
 | `--task DIR` | The task folder. Default: `seqforge/passes/<kind>/` in the current folder. |
 
 A role that you do not name with `--model` takes the kind's default model. A role that you do name
