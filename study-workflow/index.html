@@ -2147,8 +2147,9 @@ studies of one folder:</p>
 </ol>
 <p><code>--studies</code> is required. With no <code>--keys</code>, the command runs the studies that the folder's
 <code>pick.yaml</code> lists. One <code>--ceiling-usd</code> covers both passes: bounding spends first, and reading gets
-what is left. <code>--model</code>, <code>--units-at-once</code> and <code>--off-peak-only</code> work as they do for
-<code>pass start</code>. A <code>--model</code> role goes to each pass whose kind has that role.</p>
+what is left. <code>--model</code>, <code>--units-at-once</code>, <code>--off-peak-only</code> and <code>--replicate</code> work as they do for
+<code>pass start</code>. A <code>--model</code> role goes to each pass whose kind has that role. Run each replicate in its
+own folder with its own <code>--studies</code>, since a file already written is never replaced.</p>
 <p>Each pass uses its default task, <code>seqforge/passes/&lt;kind&gt;/</code> in the current folder. The command adds
 no check of its own. It always writes the folder's own <code>bounds.yaml</code> and <code>reading.yaml</code>, so it
 cannot write the standard set's <code>job-bounds.yaml</code> and <code>job-reading.yaml</code>. Use steps 1 and 3 with

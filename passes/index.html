@@ -1598,8 +1598,12 @@ studies that the folder's <code>pick.yaml</code> lists, in that order. The folde
 <td>Send calls only outside the model's peak hours. A call made in peak hours waits for them to end.</td>
 </tr>
 <tr>
+<td><code>--replicate N</code></td>
+<td>Which repeat of the chat answers to ask for. Default: 1, the plain request. Replicate 2 is answered fresh and then replays under its own number. Closed questions take no replicate: one already answered replays. Give each replicate its own <code>--task</code>, since a task's current answer is its latest.</td>
+</tr>
+<tr>
 <td><code>--label</code></td>
-<td>The pass's name in the gateway's record. Default: the kind's name.</td>
+<td>The pass's name in the gateway's record. Default: the kind's name. A replicate past the first is added to it, as in <code>study-reading replicate 2</code>.</td>
 </tr>
 <tr>
 <td><code>--task DIR</code></td>
