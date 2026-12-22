@@ -64,8 +64,22 @@ def pass_start(
     off_peak_only: bool = typer.Option(
         False, "--off-peak-only", help="Send calls only outside the model's peak hours."
     ),
+    replicate: int = typer.Option(
+        1,
+        "--replicate",
+        min=1,
+        help=(
+            "Which repeat of the writer's answers to ask for: 1 is the plain request, and each "
+            "later one is answered fresh, then replays under its own number."
+        ),
+    ),
     label: str | None = typer.Option(
-        None, "--label", help="The pass's label in the gateway's record. Default: the kind's name."
+        None,
+        "--label",
+        help=(
+            "The pass's label in the gateway's record. Default: the kind's name. A replicate past "
+            "the first is added to it."
+        ),
     ),
     task: Path | None = typer.Option(
         None, "--task", help="The task's folder. Default: seqforge/passes/<kind>/ here."
@@ -91,6 +105,7 @@ def pass_start(
             only=only,
             units_at_once=units_at_once,
             off_peak_only=off_peak_only,
+            replicate=replicate,
             label=label,
             task=task,
         )
@@ -107,6 +122,7 @@ def _pass_start(
     only: str | None,
     units_at_once: int,
     off_peak_only: bool,
+    replicate: int,
     label: str | None,
     task: Path | None,
 ) -> _StageOut:
@@ -116,6 +132,7 @@ def _pass_start(
     from ..gateway import check_ceiling, make_gateway
     from ..passes.model_text import parse_models
     from ..passes.progress import run_with_progress
+    from ..passes.replicate import ReplicateGateway
     from ..passes.status import pass_json
     from ..study.folder import default_set_dir
 
@@ -134,6 +151,10 @@ def _pass_start(
             keys = list(kind.default_keys(folder))
         check_ceiling(ceiling_usd)
         client = make_gateway()
+        named_label = label or kind.name
+        if replicate > 1:
+            client = ReplicateGateway(client, replicate)
+            named_label = f"{named_label} replicate {replicate}"
         built = kind.build(folder)
         # Whatever ends the pass from here, a refused setup included, the build releases what it
         # opened, once the task is closed.
@@ -159,7 +180,7 @@ def _pass_start(
                     keys,
                     models=models,
                     ceiling_usd=ceiling_usd,
-                    label=label or kind.name,
+                    label=named_label,
                     off_peak_only=off_peak_only,
                     units_at_once=units_at_once,
                     note=built.store_build,

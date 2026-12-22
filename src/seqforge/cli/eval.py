@@ -111,8 +111,8 @@ def eval_run(
         1,
         "--trials",
         min=1,
-        help="Re-run each prose case N times. Each trial sends the requests the first sent, so the "
-        "gateway's cache answers trials after the first with the first's replies.",
+        help="Run each prose case N times. Trial k asks for replicate k, so each trial is answered "
+        "fresh and paid for; a rerun replays every trial from the gateway's cache.",
     ),
     jobs: int | None = typer.Option(
         None,

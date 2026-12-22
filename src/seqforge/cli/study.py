@@ -199,6 +199,15 @@ def study_run(
     off_peak_only: bool = typer.Option(
         False, "--off-peak-only", help="Send calls only outside the model's peak hours."
     ),
+    replicate: int = typer.Option(
+        1,
+        "--replicate",
+        min=1,
+        help=(
+            "Which repeat of the writer's answers to ask for: 1 is the plain request, and each "
+            "later one is answered fresh, then replays under its own number."
+        ),
+    ),
 ) -> None:
     """Bound and read the studies of a folder: four existing verbs, in order, under one ceiling.
 
@@ -219,6 +228,7 @@ def study_run(
             keys_file=keys_file,
             units_at_once=units_at_once,
             off_peak_only=off_peak_only,
+            replicate=replicate,
         )
     )
 
@@ -231,6 +241,7 @@ def _study_run(
     keys_file: Path | None,
     units_at_once: int,
     off_peak_only: bool,
+    replicate: int,
 ) -> _StageOut:
     """The body of ``study run``: every setup refusal first, then each pass and its write."""
     from ..gateway import check_ceiling
@@ -273,6 +284,7 @@ def _study_run(
             only=None,
             units_at_once=units_at_once,
             off_peak_only=off_peak_only,
+            replicate=replicate,
             label=None,
             task=None,
         )

@@ -138,6 +138,20 @@ def test_a_pass_stopped_at_its_ceiling_exits_3_and_its_rerun_replays_answers_at_
     assert out["cache_hits"] == 1
 
 
+def test_a_later_replicate_is_answered_fresh_and_each_replicate_replays_itself(
+    echo_kind: Any, echo_gateway: FakeGateway
+) -> None:
+    def spent(*more: str) -> tuple[int, int, str]:
+        code, out = seqforge(*PASS_START, *more)
+        assert code == 0, out
+        return out["requests"], out["cache_hits"], out["label"]
+
+    assert spent() == (4, 0, "echo")
+    assert spent("--replicate", "1") == (0, 4, "echo")
+    assert spent("--replicate", "2") == (4, 0, "echo replicate 2")
+    assert spent("--replicate", "2", "--label", "mine") == (0, 4, "mine replicate 2")
+
+
 def test_only_unsettled_and_refused_runs_those_units_on_a_stronger_model_and_skips_reviewed_ones(
     echo_kind: Any, echo_gateway: FakeGateway
 ) -> None:
@@ -509,6 +523,19 @@ def test_study_run_writes_the_bounds_before_the_reading_pass_reads_them(
         {"u4": "atled"},
         {"u4": "delta"},
     )
+
+
+def test_study_run_sends_its_replicate_to_both_passes(
+    studies: Path, echo_gateway: FakeGateway
+) -> None:
+    run = ("study", "run", "--ceiling-usd", "1", "--studies")
+    assert seqforge(*run, str(studies))[0] == 0
+
+    # The same study run again in another folder replays; its second replicate is answered fresh.
+    for folder, more, hits in (("again", (), (4, 3)), ("second", ("--replicate", "2"), (0, 0))):
+        code, out = seqforge(*run, str(studies.parent / folder), *more)
+        assert code == 0, out
+        assert tuple(out["steps"][i]["cache_hits"] for i in (0, 2)) == hits
 
 
 #: A ceiling the bounding pass finishes under, with too little left for the reading pass to finish:
