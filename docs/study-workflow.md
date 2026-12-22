@@ -364,6 +364,38 @@ Each run of the standard set is measured in a dated note under `docs/research/`:
 how long it took and how each study ended. The latest is the
 [note on the run of 2026-11-27](https://github.com/liuhlab/seqforge/blob/main/docs/research/study-chain-on-the-50-2026-11-27.md).
 
+## Compare writers
+
+```bash
+seqforge study compare --reference large --margin <share> \
+  --arm large=<task-1> --arm large=<task-2> --arm small=<task-3> --arm small=<task-4>
+```
+
+No person has read the studies, so this command compares writers with a **reference** writer and
+not with the truth. An **arm** is one set of models. Each task folder holds one replicate of one
+arm: run each with its own `--task`, and the later ones with `--replicate`. The command reads the
+tasks only, so it works with the gateway down.
+
+- **A claim** is one label of one sample, over the labels every sample has and the writer lists. It
+  leaves out the labels code writes and the labels of the study's own.
+- **Two claims agree** when both mark the same gap, or when they carry the same ontology ids. If
+  either has no id, their numbers and units must match. If either has no number, their words must
+  match, apart from case, spacing and punctuation.
+- **A disagreement is counted two ways.** `strict` counts values that differ in words alone as
+  different. `meaning` counts them as the same when a model of closed questions says so. For it, add
+  `--judge PROVIDER/NAME` and `--ceiling-usd`, which need the gateway. The judge is asked twice, plain
+  and negated, and any doubt leaves the values different.
+- **An arm's excess** in a study is the share of claims it disagrees on with the reference, less the
+  share on which the reference's own replicates disagree. `excess_interval` holds the 5% and 95%
+  ends of its mean, from drawing whole studies again.
+- **An arm is `non_inferior`** when the upper end of that interval is below `--margin`. Choose the
+  margin before you compare any reading. With few studies the interval is too narrow, so read the
+  result of a small pilot as a guide only.
+
+A refused study disagrees on every claim. A study that a replicate never finished is under
+`missing`, and an arm that lacks one gets no verdict. `differences` counts what told the claims
+apart, and `factor_disagreement` compares how the factors split the samples, whatever their names.
+
 ## After the chain
 
 Two commands use a study folder once the chain has written it:
