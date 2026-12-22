@@ -46,10 +46,10 @@ count. The pilot's six studies had shown the opposite.
 This section is **exploratory**: the breakdown by label was registered, and its reading was not.
 
 **One label carries about a third of the excess.** `development_stage` gives 2.2 of the 6.8 points.
-In most of those studies `sol` wrote a stage, such as `adult`, and `luna` wrote that no stage is
-stated. In 6 of them (GSE125850, GSE132886, GSE142633, GSE329430, GSE77720 and GSE97461) `sol` also
-gave an age, such as 6 months, so the two differ on whether an age is enough to name a stage. That is
-a question the job's instructions could settle, and not one a dearer writer has to.
+In the first replicates it differs in 20 studies. In 9 of them `sol` wrote a stage, such as `adult`,
+and `luna` wrote that no stage is stated. In 6 of those 9 (GSE125850, GSE132886, GSE142633, GSE329430,
+GSE77720 and GSE97461) `sol` also gave an age, such as 6 months. There the two differ on whether an
+age is enough to name a stage, which the job's instructions or its code could settle for any writer.
 
 **Leaving that label out does not rescue `luna`.** Over the other 14 labels the strict excess is still
 5.0 points. The next largest shares are `strain`, `cell_type`, `genotype` and `assay`.
