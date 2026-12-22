@@ -381,6 +381,10 @@ tasks only, so it works with the gateway down.
 - **Two claims agree** when both mark the same gap, or when they carry the same ontology ids. If
   either has no id, their numbers and units must match. If either has no number, their words must
   match, apart from case, spacing and punctuation.
+- **A disagreement is counted two ways.** `strict` counts values that differ in words alone as
+  different. `meaning` counts them as the same when a model of closed questions says so. For it, add
+  `--judge PROVIDER/NAME` and `--ceiling-usd`, which need the gateway. The judge is asked twice, plain
+  and negated, and any doubt leaves the values different.
 - **An arm's excess** in a study is the share of claims it disagrees on with the reference, less the
   share on which the reference's own replicates disagree. `excess_interval` holds the 5% and 95%
   ends of its mean, from drawing whole studies again.

@@ -93,22 +93,25 @@ def test_an_arm_is_measured_against_the_references_own_noise(
     tmp_path: Path, reference: list[str]
 ) -> None:
     same = _task(tmp_path / "same", "small", lambda *_: {})
-    worse = _task(tmp_path / "worse", "tiny", lambda *_: {"sex": quoted("male", term="male")})
+    wrong = _task(tmp_path / "worse", "tiny", lambda *_: {"sex": quoted("male", term="male")})
     said = _compare(
-        *reference, "--arm", f"same={same}", "--arm", f"worse={worse}", "--margin", "0.05"
+        *reference, "--arm", f"same={same}", "--arm", f"worse={wrong}", "--margin", "0.05"
     )
 
     arms = said["arms"]
     # The reference's repeats differ on one label of one study of two.
-    assert arms["ref"]["disagreement"] == pytest.approx(ONE_LABEL / 2)
+    assert arms["ref"]["strict"]["disagreement"] == pytest.approx(ONE_LABEL / 2)
     assert arms["ref"]["differences"] == {"term": SAMPLES}
     # An arm that always answers as the first replicate is nearer to the pair than they are.
-    assert arms["same"]["excess"] == pytest.approx(-ONE_LABEL / 4)
-    assert arms["same"]["non_inferior"] is True
+    assert arms["same"]["strict"]["excess"] == pytest.approx(-ONE_LABEL / 4)
+    assert arms["same"]["strict"]["non_inferior"] is True
     # One more label wrong everywhere: above the margin in both studies.
-    assert arms["worse"]["excess"] == pytest.approx(ONE_LABEL * 3 / 4)
-    assert arms["worse"]["excess_interval"] == pytest.approx([ONE_LABEL / 2, ONE_LABEL])
-    assert arms["worse"]["non_inferior"] is False
+    worse = arms["worse"]["strict"]
+    assert worse["excess"] == pytest.approx(ONE_LABEL * 3 / 4)
+    assert worse["excess_interval"] == pytest.approx([ONE_LABEL / 2, ONE_LABEL])
+    assert worse["non_inferior"] is False
+    # With no judge, nothing says which rewordings mean the same.
+    assert "meaning" not in arms["worse"]
     assert arms["worse"]["studies"]["GSE1"]["first_cost_usd"][0] > 0
     assert arms["worse"]["models"] == {"writer": "openai/tiny"}
 
@@ -121,7 +124,7 @@ def test_a_refusal_disagrees_on_every_claim_and_a_study_not_run_gives_no_verdict
     assert arm["studies"]["GSE2"] == {
         "endings": ["refused"],
         "first_cost_usd": arm["studies"]["GSE2"]["first_cost_usd"],
-        "disagreement": 1.0,
+        "strict": 1.0,
         "factor_disagreement": 1.0,
     }
 
@@ -133,7 +136,39 @@ def test_a_refusal_disagrees_on_every_claim_and_a_study_not_run_gives_no_verdict
     lacks = _task(tmp_path / "lacks", "tiny", breaks)
     arm = _compare(*reference, "--arm", f"lacks={lacks}", "--margin", "0.9")["arms"]["lacks"]
     assert arm["missing"] == {"GSE2": ["unfinished"]}
-    assert arm["non_inferior"] is None
+    assert arm["strict"]["non_inferior"] is None
+
+
+def test_a_judge_takes_a_rewording_as_the_same_only_when_both_askings_agree(
+    tmp_path: Path, reference: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    changed = {"dose": quoted("one per side"), "strain": quoted("C57"), "duration": quoted("a day")}
+    arm = f"small={_task(tmp_path / 'small', 'small', lambda *_: changed)}"
+
+    def judge(form: dict[str, Any]) -> dict[str, Any]:
+        # The dose is only reworded; the duration's two askings contradict each other.
+        text = json.dumps(form)
+        same, different = (0.9, 0.1) if "one per side" in text else (0.9, 0.8)
+        return {"same": {"noul": same}, "different": {"noul": different}}
+
+    fake = gateway_kit.install(monkeypatch, judge, prices={"decides": Price(0.0001, 0.0)})
+    asked = ("--arm", arm, "--margin", "0.15", "--judge", "openai/decides")
+    result = runner.invoke(app, ["study", "compare", *reference, *asked, "--ceiling-usd", "0"])
+    assert result.exit_code == 3
+    assert json.loads(result.stdout)["stopped"] == "ceiling_reached"
+
+    said = _compare(*reference, *asked, "--ceiling-usd", "5")
+
+    small = said["arms"]["small"]
+    # Every replicate pair: the strain is a value for a gap, so no judge is asked about it.
+    assert small["differences"]["reworded"] == small["differences"]["words"] == 4 * SAMPLES
+    assert small["strict"]["disagreement"] - small["meaning"]["disagreement"] == pytest.approx(
+        ONE_LABEL
+    )
+    assert (small["strict"]["non_inferior"], small["meaning"]["non_inferior"]) == (False, True)
+    # One request for each distinct pair of texts, once the ceiling lets it through.
+    assert sum(x.cost_usd > 0 for x in fake.record) == 2
+    assert said["judge"]["spent_usd"] > 0
 
 
 def test_arms_that_cannot_be_compared_exit_2(tmp_path: Path, reference: list[str]) -> None:

@@ -385,20 +385,37 @@ def study_compare(
             "claims, and still be non-inferior. Choose it before any reading is compared."
         ),
     ),
+    judge: str | None = typer.Option(
+        None,
+        "--judge",
+        metavar="PROVIDER/NAME",
+        help=(
+            "Also count disagreement by meaning: this model of closed questions says which values "
+            "that differ in words alone mean the same. Needs the gateway and --ceiling-usd."
+        ),
+    ),
+    ceiling_usd: float | None = typer.Option(
+        None, "--ceiling-usd", help="The most the judge may spend, in dollars."
+    ),
 ) -> None:
     """Compare the readings of several writers with a reference writer's, and what each cost.
 
     Prints one JSON object. Each arm has its cost per study, the share of claims it disagrees on
     with the reference, and its excess over the disagreement among the reference's own repeats,
     with an interval from drawing whole studies again. It says nothing of whether a reading is
-    right: the reference is a model too. It reads the tasks only, with the gateway down. Exit 0
-    with the report; 2 for a folder that holds no task or tasks that cannot be compared.
+    right: the reference is a model too. Without --judge it reads the tasks only, with the gateway
+    down. Exit 0 with the report; 2 for a folder that holds no task or tasks that cannot be
+    compared; 3 when the judge's calls stopped. A rerun replays its answers at no cost.
     """
     from contextlib import ExitStack
 
+    from labllm import Rejected, Stopped
+
+    from .. import gateway
     from ..passes import SetupRefused
+    from ..passes.model_text import parse_model
     from ..passes.task import read_task
-    from ..study.compare import compare
+    from ..study.compare import Judge, compare, judge_with
     from ..study.reader import KIND_NAME
 
     try:
@@ -410,8 +427,26 @@ def study_compare(
                     raise SetupRefused(f"--arm {text!r}: write it as NAME=TASK")
                 task = opened.enter_context(read_task(Path(folder), KIND_NAME))
                 arms.setdefault(name, []).append(task)
-            said = compare(arms, reference, margin=margin)
-    except (SetupRefused, ValueError) as exc:
+            judged: Judge | None = None
+            if judge is not None:
+                if ceiling_usd is None:
+                    raise SetupRefused("--judge calls a model, so it needs --ceiling-usd")
+                gateway.check_ceiling(ceiling_usd)
+                _, model = parse_model(f"judge={judge}")
+                meter = gateway.make_gateway().meter("study-compare", ceiling_usd=ceiling_usd)
+                judged = judge_with(meter, model)
+            said = compare(arms, reference, margin=margin, judge=judged)
+            if judge is not None:
+                said["judge"] = {
+                    "model": judge,
+                    "meter": meter.id,
+                    "spent_usd": meter.spent_usd,
+                    "first_cost_usd": meter.first_cost_usd,
+                }
+    except (SetupRefused, ValueError, Rejected) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(2) from exc
+    except Stopped as exc:
+        _emit(_StageOut({"stopped": exc.reason, "message": str(exc)}, 3))
+        return
     _emit(_StageOut(said, 0))
