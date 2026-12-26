@@ -22,6 +22,7 @@ from ..models.observation import (
     RandomSegment,
     ReadLengthProfile,
     ReadNameGrammar,
+    ReadNameTagShares,
     Segment,
     WindowDistinctRatio,
 )
@@ -809,40 +810,39 @@ def constant_block(comps: list[CycleComposition], start: int, end: int) -> Const
     return best
 
 
-def _name_tags(name_fields: list[list[str]]) -> ReadNameGrammar:
-    """The share of read names with a tag, and the share of those tags that are distinct.
+def _name_tags(name_fields: list[list[str]]) -> list[ReadNameTagShares]:
+    """The tags at each field position of the read names that holds any, in field order.
 
-    Each field position of the headers is judged on its own, and the shares are those of the
-    position with the most distinct tags, more tags breaking a tie. A sample index repeated in the
-    comment then cannot mask a UMI that varies on the identifier before it.
+    Every position is kept, because which one matters is the reader's question: a sample index
+    repeated in the comment, or a varied tag that some names lack, must not mask a UMI on the
+    identifier before it.
     """
-    if not name_fields:
-        return ReadNameGrammar(tag_share=None, tag_distinct_share=None)
-    best: list[str] = []
-    for pos in range(max(len(fields) for fields in name_fields)):
+    found: list[ReadNameTagShares] = []
+    for pos in range(max((len(fields) for fields in name_fields), default=0)):
         tags = [
             m.group(1)
             for fields in name_fields
             if pos < len(fields) and (m := _READ_NAME_TAG.search(fields[pos]))
         ]
-        if (len(set(tags)), len(tags)) > (len(set(best)), len(best)):
-            best = tags
-    return ReadNameGrammar(
-        tag_share=len(best) / len(name_fields),
-        tag_distinct_share=len(set(best)) / len(best) if best else None,
-    )
+        if tags:
+            found.append(
+                ReadNameTagShares(
+                    share=len(tags) / len(name_fields), distinct_share=len(set(tags)) / len(tags)
+                )
+            )
+    return found
 
 
 def parse_read_name(name: str | None, name_fields: list[list[str]]) -> ReadNameGrammar:
     """Parse an Illumina header; detect SRA-normalized headers (the index has been stripped).
 
-    ``name_fields``, the whitespace fields of every header in the head, gives the two tag shares.
+    ``name_fields``, the whitespace fields of every header in the head, gives the tags.
     """
     tags = _name_tags(name_fields)
     if not name:
-        return tags
+        return ReadNameGrammar(tags=tags)
     if _SRA_HEADER.match(name):
-        return tags.model_copy(update={"sra_normalized": True})
+        return ReadNameGrammar(sra_normalized=True, tags=tags)
     fields = name.split(":")
     if len(fields) >= 7:
         index_match = _ILLUMINA_INDEX.search(name)
@@ -855,18 +855,17 @@ def parse_read_name(name: str | None, name_fields: list[list[str]]) -> ReadNameG
         except ValueError:
             lane = None
             tile = None
-        return tags.model_copy(
-            update={
-                "parsed": True,
-                "instrument": fields[0],
-                "run": fields[1],
-                "flowcell": fields[2],
-                "lane": lane,
-                "tile": tile,
-                "index": index,
-            }
+        return ReadNameGrammar(
+            parsed=True,
+            instrument=fields[0],
+            run=fields[1],
+            flowcell=fields[2],
+            lane=lane,
+            tile=tile,
+            index=index,
+            tags=tags,
         )
-    return tags
+    return ReadNameGrammar(tags=tags)
 
 
 def quality_encoding(

@@ -89,6 +89,7 @@ from .observation import (
     RandomSegment,
     ReadLengthProfile,
     ReadNameGrammar,
+    ReadNameTagShares,
     WindowDistinctRatio,
 )
 from .processing import (
@@ -232,6 +233,7 @@ __all__ = [  # noqa: RUF022 - grouped by concept under comments, not alphabetica
     "ReadLengthProfile",
     "WindowDistinctRatio",
     "ReadNameGrammar",
+    "ReadNameTagShares",
     "HeadCoverage",
     "GzipIntegrity",
     # assertion

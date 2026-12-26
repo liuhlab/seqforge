@@ -4491,7 +4491,12 @@ def test_a_file_the_scan_cannot_score_asks_a_human_naming_the_file(
 
 
 def _split_run(
-    tmp_path: Path, *, block: bool = False, tagged: bool = False, indexed: bool = False
+    tmp_path: Path,
+    *,
+    block: bool = False,
+    tagged: bool = False,
+    indexed: bool = False,
+    sparse: bool = False,
 ) -> tuple[Path, Path]:
     """A plate split per sample before deposit: 600 random read pairs, so bulk wins on geometry.
 
@@ -4499,6 +4504,8 @@ def _split_run(
     keeps it once the wells are split apart. ``tagged`` ends each read name in the molecule's own
     8 bp UMI, as a deposit that moved the UMI out of the read writes it. ``indexed`` follows each
     name with the comment Illumina writes, naming one sample index that every read repeats.
+    ``sparse`` gives four comments of five a tag of their own instead, and repeats every third UMI,
+    so the comments hold more distinct tags than the UMIs but not in enough names to pass.
     """
     rng = random.Random(5)
 
@@ -4510,12 +4517,17 @@ def _split_run(
         (bases(8) + (linker if block else bases(12)) + bases(130), bases(150), bases(8))
         for _ in range(600)
     ]
+    umis = [umi for *_, umi in pairs]
+    comments = [" 1:N:0:ATCACG" if indexed else ""] * 600
+    if sparse:
+        umis = [umis[i - 1] if i % 3 == 2 else umi for i, umi in enumerate(umis)]
+        comments = [f" 1:N:0:{bases(8) if i % 5 else 1}" for i in range(600)]
     r1, r2 = tmp_path / "SIM_1.fastq.gz", tmp_path / "SIM_2.fastq.gz"
     for path, mate in ((r1, 0), (r2, 1)):
         records = "".join(
-            f"@SIM:{i}{'_' + umi if tagged else ''}{' 1:N:0:ATCACG' if indexed else ''}\n"
+            f"@SIM:{i}{'_' + umis[i] if tagged else ''}{comments[i]}\n"
             f"{pair[mate]}\n+\n{'I' * 150}\n"
-            for i, (*pair, umi) in enumerate(pairs)
+            for i, pair in enumerate(pairs)
         )
         with (
             path.open("wb") as raw,
@@ -4538,6 +4550,13 @@ def _split_run(
             "Read-name tag",
             "read-name-tag",
             id="read-name-tag-before-an-index",
+        ),
+        # The same UMI, before a comment whose tags are more varied but missing from some names.
+        pytest.param(
+            {"tagged": True, "sparse": True},
+            "Read-name tag",
+            "read-name-tag",
+            id="read-name-tag-before-a-sparse-tag",
         ),
     ],
 )

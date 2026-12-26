@@ -41,7 +41,7 @@ from ..models.blocker import (
     BlockerSubject,
 )
 from ..models.conflict import Conflict, ConflictPosition, Resolution
-from ..models.observation import Observation
+from ..models.observation import Observation, ReadNameTagShares
 from ..models.records import ArchiveRecord
 from ..models.resolve import Candidate, Question, RoleAssignment
 from ..probe.signals import (
@@ -672,20 +672,21 @@ def _read_name_tags(
 ) -> GuardReason | None:
     """Read names that carry a tag of bases that differs from read to read: a moved UMI or barcode.
 
-    All such files of the run fold into one reason, naming each file's shares, never a tag.
+    One field position of the names is enough, whatever the others hold. All such files of the run
+    fold into one reason, naming each file's shares, never a tag.
     """
-    tagged = [
-        obs
-        for obs, _ranges in declared
-        if (obs.read_name.tag_share or 0.0) >= NAME_TAG_SHARE
-        and (obs.read_name.tag_distinct_share or 0.0) >= NAME_TAG_DISTINCT_SHARE
-    ]
+    tagged: list[tuple[Observation, ReadNameTagShares]] = []
+    for obs, _ranges in declared:
+        for tag in obs.read_name.tags:
+            if tag.share >= NAME_TAG_SHARE and tag.distinct_share >= NAME_TAG_DISTINCT_SHARE:
+                tagged.append((obs, tag))
+                break
     if not tagged:
         return None
     evidence = "; ".join(
-        f"{obs.file.basename}: {obs.read_name.tag_share or 0.0:.2f} of the read names carry a "
-        f"tag of bases, {obs.read_name.tag_distinct_share or 0.0:.2f} of those tags distinct"
-        for obs in tagged
+        f"{obs.file.basename}: {tag.share:.2f} of the read names carry a "
+        f"tag of bases, {tag.distinct_share:.2f} of those tags distinct"
+        for obs, tag in tagged
     )
     winner = top.technology
     return GuardReason(
@@ -697,8 +698,8 @@ def _read_name_tags(
             f"{_must_review(winner)}."
         ),
         observed=_observed(
-            f"read-name tag in {', '.join(obs.file.basename for obs in tagged)}",
-            [obs.file.sha256 for obs in tagged],
+            f"read-name tag in {', '.join(obs.file.basename for obs, _tag in tagged)}",
+            [obs.file.sha256 for obs, _tag in tagged],
         ),
         finding="the read names of a file the winner declares cDNA end in tags that differ",
     )
