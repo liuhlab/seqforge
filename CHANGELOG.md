@@ -122,6 +122,8 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- `manifest fill` and `run` no longer report that a paper "claims a different study" when you type
+  in lowercase the `--accession` it names, such as `gse200001`.
 - The read-name check that runs when bulk RNA-seq wins now tests each part of the read names on its
   own. It used to test only the part with the most distinct tags. When that part had a tag in fewer
   than 90% of the names, it hid a tag that every name carried elsewhere, and the run could compile
