@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from conftest import write_fastq_gz
 from seqforge import kb
 from seqforge.cli.manifest import _dataset_document_texts, _fill_manifest_pipeline
@@ -151,6 +153,27 @@ def test_a_paper_naming_the_geo_series_matches_records_fetched_by_bioproject() -
         winning_techs=set(),
         specs=_SPECS,
         document_texts={_PAPER: "The data are deposited in GEO under accession GSE207085."},
+    )
+
+    assert conflicts == []
+    assert blockers == []
+
+
+@pytest.mark.parametrize("named", ["GSE200001", "GSE200002"])
+def test_a_paper_naming_one_of_several_accessions_the_user_passed_matches(named: str) -> None:
+    """Each accession of a merged record set's query counts as the dataset's own.
+
+    No record names either series, as with a SuperSeries: its runs' SRA study names the SubSeries.
+    """
+    records = _records().model_copy(update={"query": "GSE200001, GSE200002"})
+
+    conflicts, blockers = check_provenance(
+        assertions=[],
+        subjects=_DATASET_SUBJECT,
+        records=records,
+        winning_techs=set(),
+        specs=_SPECS,
+        document_texts={_PAPER: f"The data are deposited in GEO under {named}."},
     )
 
     assert conflicts == []

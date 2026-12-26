@@ -56,10 +56,11 @@ def _own_accessions(records: ArchiveRecordSet) -> set[str]:
     """Every accession the dataset can legitimately call its own — generous on purpose.
 
     A larger "own" set means fewer false mismatches: if the paper names an accession cross-referenced
-    anywhere in our records (a record id, the query, or an id printed in free text / attributes /
-    filenames), that counts as the paper naming *us*.
+    anywhere in our records (a record id, or an id printed in the query / free text / attributes /
+    filenames), that counts as the paper naming *us*. The query is scanned like the rest because one
+    merged from several accessions names each of them in one string.
     """
-    own = {records.query}
+    own = {m.group(0) for m in _ACCESSION.finditer(records.query)}
     for r in records.records:
         own.add(r.accession)
         for ft in r.free_text:

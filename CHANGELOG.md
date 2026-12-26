@@ -122,6 +122,9 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- `manifest fill` and `run` no longer report that a paper "claims a different study" when you pass
+  several `--accession` and the paper names one that no record names, such as a GEO SuperSeries.
+  Each accession you pass now counts as the dataset's own, as a single one already did.
 - The checks that run when bulk RNA-seq wins now read every lane of a read called cDNA. A run
   sequenced on several lanes has several files for each read, and the checks read only one of
   them, while the manifest listed them all. A repeated value, a constant block or a read-name tag
