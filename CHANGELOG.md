@@ -122,6 +122,11 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- The read-name check that runs when bulk RNA-seq wins now tests each part of the read names on its
+  own. It used to test only the part with the most distinct tags. When that part had a tag in fewer
+  than 90% of the names, it hid a tag that every name carried elsewhere, and the run could compile
+  as bulk. `PROBE_VERSION` is now 2026.12.2, so cached observations are probed again, and
+  `RESOLVE_VERSION` is now 2026.12.5.
 - `manifest fill` and `run` no longer report that a paper "claims a different study" when you pass
   several `--accession` and the paper names one that no record names, such as a GEO SuperSeries.
   Each accession you pass now counts as the dataset's own, as a single one already did.
