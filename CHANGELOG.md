@@ -127,8 +127,11 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   on several lanes then kept its PCR duplicates, and a library that pools many samples could
   compile as bulk. Blank reads in one lane also took reads from the others, which could leave them
   too thin to check and stop an ordinary bulk run. `RESOLVE_VERSION` is now 2026.12.6.
-- `manifest fill` and `run` no longer report that a paper "claims a different study" when you type
-  in lowercase the `--accession` it names, such as `gse200001`.
+- `manifest fill` and `run` no longer report that a paper "claims a different study" when the
+  accession it names is spelled another way in your input. An accession now counts in lowercase, as in
+  `gse200001`, and before an underscore, as in `GSE200001_R1.fastq.gz`. This holds for `--accession`,
+  the paper or README, and the record set. A document that names only another study in one of these
+  spellings used to pass. It now stops the compile, as it does in the usual spelling.
 - The read-name check that runs when bulk RNA-seq wins now tests each part of the read names on its
   own. It used to test only the part with the most distinct tags. When that part had a tag in fewer
   than 90% of the names, it hid a tag that every name carried elsewhere, and the run could compile

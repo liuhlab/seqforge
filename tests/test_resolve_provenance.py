@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -24,7 +25,13 @@ from seqforge.cli.manifest import _dataset_document_texts, _fill_manifest_pipeli
 from seqforge.io import archive
 from seqforge.kb.loader import load_all_specs
 from seqforge.models.assertion import Assertion, ExtractorProvenance, SourceSpan
-from seqforge.models.records import ArchiveRecord, ArchiveRecordSet, FreeText, RecordAttribute
+from seqforge.models.records import (
+    ArchiveRecord,
+    ArchiveRecordSet,
+    FreeText,
+    RecordAttribute,
+    SubmittedFile,
+)
 from seqforge.resolve.provenance import check_provenance
 from seqforge.resolve.records import DocumentSubject
 
@@ -76,7 +83,8 @@ def test_a_matching_paper_raises_nothing() -> None:
     assert blockers == []
 
 
-def test_the_wrong_pdf_same_organism_same_assay_surfaces_an_open_conflict() -> None:
+@pytest.mark.parametrize("foreign", ["GSE999999", "gse999999"])
+def test_the_wrong_pdf_same_organism_same_assay_surfaces_an_open_conflict(foreign: str) -> None:
     # D2: a daf-2 paper staged over a whole-body (N2) worm dataset. Same organism, same 10x assay, but
     # the paper names a foreign study accession -> a human should look.
     conflicts, blockers = check_provenance(
@@ -88,7 +96,7 @@ def test_the_wrong_pdf_same_organism_same_assay_surfaces_an_open_conflict() -> N
         records=_records(),
         winning_techs={"10x-3p-gex-v3"},
         specs=_SPECS,
-        document_texts={_PAPER: "This snRNA-seq study of daf-2 mutants is archived as GSE999999."},
+        document_texts={_PAPER: f"This snRNA-seq study of daf-2 mutants is archived as {foreign}."},
     )
     assert blockers == []
     assert len(conflicts) == 1
@@ -159,28 +167,47 @@ def test_a_paper_naming_the_geo_series_matches_records_fetched_by_bioproject() -
     assert blockers == []
 
 
+_NAMES_US = "The data are deposited in GEO under GSE200001."
+
+
 @pytest.mark.parametrize(
-    ("query", "named"),
+    ("query", "record", "text"),
     [
-        ("GSE200001, GSE200002", "GSE200001"),
-        ("GSE200001, GSE200002", "GSE200002"),
-        ("gse200001", "GSE200001"),
+        pytest.param("GSE200001, GSE200002", {}, _NAMES_US, id="first-of-the-query"),
+        pytest.param("GSE200002, GSE200001", {}, _NAMES_US, id="last-of-the-query"),
+        pytest.param("gse200001", {}, _NAMES_US, id="lowercase-query"),
+        pytest.param(
+            "my-plate", {"accession": "gse200001"}, _NAMES_US, id="lowercase-hand-written-id"
+        ),
+        # GEO and most depositors follow the accession in a file name with an underscore.
+        pytest.param(
+            "my-plate",
+            {"submitted_files": [SubmittedFile(filename="GSE200001_R1.fastq.gz")]},
+            _NAMES_US,
+            id="file-name-with-an-underscore",
+        ),
+        pytest.param(
+            "GSE200001", {}, "Our data are gse200001; compare GSE888888.", id="lowercase-document"
+        ),
     ],
 )
-def test_a_paper_naming_an_accession_the_user_passed_matches(query: str, named: str) -> None:
-    """Each accession in a record set's query counts as the dataset's own, in upper or lower case.
+def test_the_datasets_own_accession_matches_however_it_is_written(
+    query: str, record: dict[str, Any], text: str
+) -> None:
+    """The gate knows the dataset's accession in any spelling, on either side of the comparison.
 
-    No record names either series, as with a SuperSeries: its runs' SRA study names the SubSeries.
+    A query names each accession a merged record set came from, and no record need repeat one: a
+    SuperSeries' runs carry an SRA study that names only the SubSeries.
     """
-    records = _records().model_copy(update={"query": query})
+    project = ArchiveRecord(**{"level": "project", "accession": "PRJNA111111", **record})
 
     conflicts, blockers = check_provenance(
         assertions=[],
         subjects=_DATASET_SUBJECT,
-        records=records,
+        records=ArchiveRecordSet(source="test", query=query, records=[project]),
         winning_techs=set(),
         specs=_SPECS,
-        document_texts={_PAPER: f"The data are deposited in GEO under {named}."},
+        document_texts={_PAPER: text},
     )
 
     assert conflicts == []

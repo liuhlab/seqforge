@@ -45,11 +45,21 @@ from .records import DocumentSubject, _organism
 
 Signal = Literal["match", "mismatch", "abstain"]
 
-# Any accession-like token; the study-level subset (GSE / PRJ) is what uniquely names a *study*, so a
-# paper about a different study names a different one of these. SRR/SRX/SAMN are collected too (they
-# widen the dataset's "own" set, never trigger a mismatch on their own).
-_ACCESSION = re.compile(r"\b([SED]R[RXPS]\d+|GS[EM]\d+|PRJ[A-Z]{2}\d+|SAM[NED][A-Z]?\d+)\b")
-_STUDY_LEVEL = re.compile(r"\b(GSE\d+|PRJ[A-Z]{2}\d+)\b")
+# Any accession-like token, in uppercase text. The edges are spelled out because `\b` counts `_` as
+# part of a word, and a file name mostly follows its accession with one: `GSE200001_R1.fastq.gz`.
+_ACCESSION = re.compile(
+    r"(?<![A-Z0-9])([SED]R[RXPS]\d+|GS[EM]\d+|PRJ[A-Z]{2}\d+|SAM[NED][A-Z]?\d+)(?![A-Z0-9])"
+)
+
+# The study-level subset is what uniquely names a *study*, so a paper about a different study names a
+# different one of these. SRR/SRX/SAMN are collected too (they widen the dataset's "own" set, never
+# trigger a mismatch on their own).
+_STUDY_LEVEL = ("GSE", "PRJ")
+
+
+def _accessions(text: str) -> set[str]:
+    """Every accession ``text`` names, in uppercase, because a person may type one in either case."""
+    return set(_ACCESSION.findall(text.upper()))
 
 
 def _own_accessions(records: ArchiveRecordSet) -> set[str]:
@@ -58,24 +68,19 @@ def _own_accessions(records: ArchiveRecordSet) -> set[str]:
     A larger "own" set means fewer false mismatches: if the paper names an accession cross-referenced
     anywhere in our records (a record id, or an id printed in the query / free text / attributes /
     filenames), that counts as the paper naming *us*. The query is scanned like the rest because one
-    merged from several accessions names each of them in one string, and uppercased first because it
-    holds what the user typed.
+    merged from several accessions names each of them in one string.
     """
-    own = {m.group(0) for m in _ACCESSION.finditer(records.query.upper())}
+    own = _accessions(records.query)
     for r in records.records:
-        own.add(r.accession)
-        for ft in r.free_text:
-            own.update(m.group(0) for m in _ACCESSION.finditer(ft.text))
-        for attr in r.attributes:
-            own.update(m.group(0) for m in _ACCESSION.finditer(attr.value))
-        for fn in r.filenames:
-            own.update(m.group(0) for m in _ACCESSION.finditer(fn))
-    return {a for a in own if a}
+        printed = [ft.text for ft in r.free_text] + [attr.value for attr in r.attributes]
+        for text in (r.accession, *printed, *r.filenames):
+            own |= _accessions(text)
+    return own
 
 
 def _accession_signal(text: str, own: set[str]) -> Signal:
     """Does the paper name a study-level accession, and is any of them ours?"""
-    named_study = {m.group(0) for m in _STUDY_LEVEL.finditer(text)}
+    named_study = {a for a in _accessions(text) if a.startswith(_STUDY_LEVEL)}
     if not named_study:
         return "abstain"  # many harvested papers print no accession at all
     return "match" if named_study & own else "mismatch"
