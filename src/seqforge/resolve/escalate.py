@@ -386,6 +386,7 @@ def guard_bulk_win(
     specs: dict[str, Spec],
     heads: dict[str, tuple[Observation, list[str]]],
     seated: dict[str, str],
+    lanes: list[list[str]],
     operator_value: str | None,
     hypothesis_confidence: float,
     records: Sequence[ArchiveRecord],
@@ -402,7 +403,8 @@ def guard_bulk_win(
     :func:`_read_name_tags`), and an archive record of the run that names a sample-pooled method
     (see :func:`_method_names`). ``seated`` maps each file of the run to the role the manifest will
     give it, a surplus lane that joins a role after the assignment included, so every lane of a
-    cDNA read is judged. ``records`` are the experiment and study records the join links to
+    cDNA read is judged. ``lanes`` groups the run's files so that read i of each file in a group is
+    one spot. ``records`` are the experiment and study records the join links to
     the run; they only add a reason, and never enter the evidence or move the winner. Any reason
     asks one Question listing them all, and the compile stops at exit 4. A barcoded winner, or one
     whose sample is one cell, is never checked, so its verdict cannot move; nor is a winner outside
@@ -430,7 +432,7 @@ def guard_bulk_win(
         return esc
     top = next(c for c in esc.candidates if c.technology == esc.winner)
     cdna = _cdna_reads(seated, specs[esc.winner], heads)
-    scans = _scan_cdna(cdna, heads)
+    scans = _scan_cdna(cdna, heads, lanes)
     declared = _declared_cdna(cdna, heads)
     checks = (
         _unexplained_recurrence(top, scans),
@@ -509,17 +511,20 @@ def _cdna_reads(
 
 
 def _scan_cdna(
-    cdna: _CdnaReads, heads: dict[str, tuple[Observation, list[str]]]
+    cdna: _CdnaReads, heads: dict[str, tuple[Observation, list[str]]], lanes: list[list[str]]
 ) -> list[_CdnaScan]:
     """Scan each fixed range the winner declares cDNA, in every seated file with a head.
 
-    ``heads`` maps a file hash to its Observation and the reads already in memory. Every file of
-    the run is prepared together by :func:`prepare_spots`, a file the winner left unassigned
-    included, so a spot dropped or collapsed goes from every file. A range with no declared end
-    runs to the longest prepared read.
+    ``heads`` maps a file hash to its Observation and the reads already in memory. The files of
+    each group in ``lanes`` are prepared together by :func:`prepare_spots`, a file the winner left
+    unassigned included, so a spot dropped or collapsed goes from every file of its group and from
+    no other. A range with no declared end runs to the longest prepared read.
     """
-    shas = sorted(heads)
-    prepared = dict(zip(shas, prepare_spots([heads[sha][1] for sha in shas]), strict=True))
+    prepared = {
+        sha: head
+        for lane in lanes
+        for sha, head in zip(lane, prepare_spots([heads[sha][1] for sha in lane]), strict=True)
+    }
     scans: list[_CdnaScan] = []
     for sha, ranges in cdna:
         head = prepared[sha]

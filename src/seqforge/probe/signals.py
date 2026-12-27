@@ -445,10 +445,11 @@ RECURRENCE_POLY_G_SHARE = 0.8
 
 
 def prepare_spots(heads: list[list[str]]) -> list[list[str]]:
-    """The heads of one run as the recurrence scan reads them: poly-G spots out, copies collapsed.
+    """The heads of one lane as the recurrence scan reads them: poly-G spots out, copies collapsed.
 
-    ``heads`` holds every file of the run, read i of each file forming spot i; a spot past the
-    shortest head is not whole and goes. A spot goes when any of its reads has at least
+    ``heads`` holds the files of one lane, read i of each file forming spot i; a spot past the
+    shortest head is not whole and goes. Read i of another lane is a different molecule, so a run
+    of several lanes takes one call for each. A spot goes when any of its reads has at least
     :data:`RECURRENCE_POLY_G_SHARE` of its called bases as G, because poly-G in a few percent of
     reads holds every window over the constant-sequence gate. Poly-T stays: it follows a well
     barcode in a real library. Identical spots then collapse to their first, because a PCR
