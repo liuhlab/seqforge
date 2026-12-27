@@ -361,6 +361,9 @@ def test_a_template_is_portable_but_a_bound_one_refuses_a_foreign_dataset(tmp_pa
             "ce11", "WS298", 6239, 50000, ["GENOME_ORGANISM_MISMATCH"], id="a-worm-genome"
         ),
         pytest.param(
+            "BDGP6", "flybase_r6_69", 7227, None, ["GENOME_ORGANISM_MISMATCH"], id="a-fly-genome"
+        ),
+        pytest.param(
             "ce11_ecHT115", "WS298", None, 50000, [], id="a-chimera-is-more-than-one-organism"
         ),
         pytest.param(
