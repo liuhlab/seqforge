@@ -448,6 +448,11 @@ def _split_designation(basename: str) -> tuple[str, str | None]:
     return name[: found.start(1)] + name[found.end(1) :], found.group(1).upper()
 
 
+#: The suffix Trim Galore adds to a trimmed pair, which numbers it again after the designation it
+#: came with: ``x_R1_001.fastq.gz`` -> ``x_R1_001_val_1.fq.gz``.
+_TRIM_GALORE = re.compile(r"_val_[12](?=\.f(?:ast)?q\b)", re.IGNORECASE)
+
+
 def lane_groups(files: Iterable[FileIdentity]) -> list[list[str]]:
     """One run's files, by hash, grouped so that read i of each file in a group is one spot.
 
@@ -457,7 +462,7 @@ def lane_groups(files: Iterable[FileIdentity]) -> list[list[str]]:
     says which belong together. Files with no designation group by their lane token, apart from
     those with one: they are a pair a trimmer renamed, or the unpaired reads beside a pair.
     """
-    split = [(f, *_split_designation(f.basename)) for f in files]
+    split = [(f, *_split_designation(_TRIM_GALORE.sub("", f.basename))) for f in files]
     designations = [designation for _, _, designation in split if designation is not None]
     several = len(set(designations)) < len(designations)
     groups: dict[tuple[bool, str], list[FileIdentity]] = {}

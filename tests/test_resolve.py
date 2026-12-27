@@ -4439,8 +4439,16 @@ def test_pcr_duplicates_in_a_run_of_two_lanes_do_not_hide_a_pool(tmp_path: Path)
         pytest.param([["x_R1"], ["x_R1"], ["x_R2"], ["x_R2"]], id="one-name-in-two-folders"),
         # fasterq-dump writes the reads whose mate failed to a third file.
         pytest.param([["SRR1"], ["SRR1_1", "SRR1_2"]], id="unpaired-reads-beside-a-pair"),
-        # A trimmer writes its own suffix after the designation, or hides it.
-        pytest.param([["SRR1_1_val_1", "SRR1_2_val_2"]], id="a-pair-a-trimmer-numbered-again"),
+        # Trim Galore numbers the pair again after the designation.
+        pytest.param(
+            [
+                ["SRR1_L001_R1_001_val_1", "SRR1_L001_R2_001_val_2"],
+                ["SRR1_L002_R1_001_val_1", "SRR1_L002_R2_001_val_2"],
+            ],
+            id="two-lanes-of-pairs-a-trimmer-numbered-again",
+        ),
+        # A pair alone is one lane, whatever else differs between its names.
+        pytest.param([["x_R1_clean_1", "x_R2_clean_2"]], id="a-pair-renamed-another-way"),
         pytest.param([["SRR1_1.clean", "SRR1_2.clean"]], id="a-pair-with-no-designation-left"),
         pytest.param([["x_L001"], ["x_L002"]], id="two-lanes-with-no-designation"),
     ],
