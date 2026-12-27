@@ -67,10 +67,10 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   ran on every push to `main`.
 - `pixi run check` runs the three test lanes one after another, as CI does, so each lane is timed
   with the machine to itself.
-- liulab-genome is now pinned at `2026.11.1.dev15+gb88e2c40e`, up from
+- liulab-genome is now pinned at `2026.11.1.dev23+gf06a39df7`, up from
   `2026.8.1.dev2+g30e302516`. seqforge now imports from `genome.assembly.metadata` and
-  `genome.assembly.chimera`, so an installed liulab-genome older than this pin fails with an
-  `ImportError`.
+  `genome.assembly.chimera`, so an installed liulab-genome older than
+  `2026.11.1.dev15+gb88e2c40e` fails with an `ImportError`.
 - `harvest extract`, `run` and `eval run --llm` now call their model through the lab gateway, at
   `LABLLM_GATEWAY`, instead of calling a provider directly. A machine that reads prose needs a
   tunnel to the gateway and no provider key; `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY` and the
@@ -122,6 +122,11 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- A recipe that names the wrong genome is now refused for seven more species: rat `GRCr8`, fruit fly
+  `BDGP6`, zebrafish `GRCz13ab`, *Arabidopsis* `TAIR10`, rhesus macaque `T2TMMU8`, marmoset
+  `calJac240` and chimpanzee `mPanTro3`. The liulab-genome that seqforge pinned before did not list
+  these genomes, so the check had no species to compare and let a rat dataset through with the fruit
+  fly genome. It now stops with `GENOME_ORGANISM_MISMATCH`.
 - The scan for repeated values that runs when bulk RNA-seq wins now prepares each lane on its own.
   It used to pair the reads of different lanes as if they came from one molecule. A run sequenced
   on several lanes then kept its PCR duplicates, and a library that pools many samples could

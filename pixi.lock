@@ -336,7 +336,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.0-pyhcf101f3_0.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/59/a1/18fad0ca587eef5ba25a207db5f9730058365825bfdd1fc6650ab2b25609/py2bit-1.0.1-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/70/21/61dd2876bbaa69cf77d7b5c620e52e8b25faae7096f4d2e4a812b52095d7/duckdb-1.5.6-cp313-cp313-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/98/d6/33a411115b61dbfc16ad6ad73e71730f6fea654ee3667673bc53ab0e2fe7/pyarrow-25.0.1-cp313-cp313-manylinux_2_28_x86_64.whl
@@ -628,7 +628,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/zstd-1.5.7-h3eecb57_6.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/0c/6d/5466a2b53ddd557644dfa47a763f68748efccdf282e6ae7c4f1bcfb3da69/duckdb-1.5.6-cp313-cp313-macosx_10_13_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/36/a4/d6dc96557e53c45e8853cd86ddeaf9ae2907e6950cd876581e5a0d510c18/fastobo-0.14.2-cp312-abi3-macosx_12_0_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/46/3b/9dedd2e35cebcd4eb3539514b5ac674fd45654404839e6f9eff6e25d67c7/py2bit-1.0.1.tar.gz
@@ -919,7 +919,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.5.7-hbf9d68e_6.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/44/71/26a251e1ad500831b7828d4063a16da9ea9efa12c4fb3f57839314b29c64/fastobo-0.14.2-cp312-abi3-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/46/3b/9dedd2e35cebcd4eb3539514b5ac674fd45654404839e6f9eff6e25d67c7/py2bit-1.0.1.tar.gz
       - pypi: https://files.pythonhosted.org/packages/c8/e7/1ddb7d38efeb1ba74b2cc28c11d71e2f12bef349987b4bdb92bd15425c18/liulab_llms-2026.11.10-py3-none-any.whl
@@ -1421,7 +1421,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.0-pyhcf101f3_0.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/59/a1/18fad0ca587eef5ba25a207db5f9730058365825bfdd1fc6650ab2b25609/py2bit-1.0.1-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/70/21/61dd2876bbaa69cf77d7b5c620e52e8b25faae7096f4d2e4a812b52095d7/duckdb-1.5.6-cp313-cp313-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/98/d6/33a411115b61dbfc16ad6ad73e71730f6fea654ee3667673bc53ab0e2fe7/pyarrow-25.0.1-cp313-cp313-manylinux_2_28_x86_64.whl
@@ -1687,7 +1687,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/zstd-1.5.7-h3eecb57_6.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/0c/6d/5466a2b53ddd557644dfa47a763f68748efccdf282e6ae7c4f1bcfb3da69/duckdb-1.5.6-cp313-cp313-macosx_10_13_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/36/a4/d6dc96557e53c45e8853cd86ddeaf9ae2907e6950cd876581e5a0d510c18/fastobo-0.14.2-cp312-abi3-macosx_12_0_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/46/3b/9dedd2e35cebcd4eb3539514b5ac674fd45654404839e6f9eff6e25d67c7/py2bit-1.0.1.tar.gz
@@ -1952,7 +1952,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.5.7-hbf9d68e_6.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/44/71/26a251e1ad500831b7828d4063a16da9ea9efa12c4fb3f57839314b29c64/fastobo-0.14.2-cp312-abi3-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/46/3b/9dedd2e35cebcd4eb3539514b5ac674fd45654404839e6f9eff6e25d67c7/py2bit-1.0.1.tar.gz
       - pypi: https://files.pythonhosted.org/packages/c8/e7/1ddb7d38efeb1ba74b2cc28c11d71e2f12bef349987b4bdb92bd15425c18/liulab_llms-2026.11.10-py3-none-any.whl
@@ -2241,7 +2241,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.0-pyhcf101f3_0.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/59/a1/18fad0ca587eef5ba25a207db5f9730058365825bfdd1fc6650ab2b25609/py2bit-1.0.1-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/70/21/61dd2876bbaa69cf77d7b5c620e52e8b25faae7096f4d2e4a812b52095d7/duckdb-1.5.6-cp313-cp313-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/98/d6/33a411115b61dbfc16ad6ad73e71730f6fea654ee3667673bc53ab0e2fe7/pyarrow-25.0.1-cp313-cp313-manylinux_2_28_x86_64.whl
@@ -2496,7 +2496,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/zstd-1.5.7-h3eecb57_6.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/0c/6d/5466a2b53ddd557644dfa47a763f68748efccdf282e6ae7c4f1bcfb3da69/duckdb-1.5.6-cp313-cp313-macosx_10_13_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/36/a4/d6dc96557e53c45e8853cd86ddeaf9ae2907e6950cd876581e5a0d510c18/fastobo-0.14.2-cp312-abi3-macosx_12_0_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/46/3b/9dedd2e35cebcd4eb3539514b5ac674fd45654404839e6f9eff6e25d67c7/py2bit-1.0.1.tar.gz
@@ -2750,7 +2750,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.5.7-hbf9d68e_6.conda
       - pypi: ./
       - pypi: git+https://github.com/liuhlab/liulab-data.git#6377bd229e8e13fb5419e56baa2a1a63bcbe1317
-      - pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+      - pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
       - pypi: https://files.pythonhosted.org/packages/44/71/26a251e1ad500831b7828d4063a16da9ea9efa12c4fb3f57839314b29c64/fastobo-0.14.2-cp312-abi3-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/46/3b/9dedd2e35cebcd4eb3539514b5ac674fd45654404839e6f9eff6e25d67c7/py2bit-1.0.1.tar.gz
       - pypi: https://files.pythonhosted.org/packages/c8/e7/1ddb7d38efeb1ba74b2cc28c11d71e2f12bef349987b4bdb92bd15425c18/liulab_llms-2026.11.10-py3-none-any.whl
@@ -13927,9 +13927,9 @@ packages:
   - snakemake>=8
   - typer>=0.12
   requires_python: '>=3.13'
-- pypi: git+https://github.com/liuhlab/liulab-genome.git#b88e2c40e9a32d6b8cff02717d44a1e9483ea760
+- pypi: git+https://github.com/liuhlab/liulab-genome.git#f06a39df738d1e6989dda89914fdfd265b10e5c9
   name: liulab-genome
-  version: 2026.11.1.dev15+gb88e2c40e
+  version: 2026.11.1.dev23+gf06a39df7
   requires_dist:
   - numpy>=2
   - pandas>=2.1,<3
