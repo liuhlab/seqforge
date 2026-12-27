@@ -25,7 +25,7 @@ from ..models.assertion import Assertion
 from ..models.blocker import Blocker, BlockerCode, BlockerSubject
 from ..models.conflict import Conflict, ConflictPosition, Resolution
 from ..models.dataset import INDEX_ROLE
-from ..models.observation import Observation
+from ..models.observation import FileIdentity, Observation
 from ..models.records import ArchiveRecord, ArchiveRecordSet
 from ..models.resolve import Candidate, MetadataResolution, ResolveResult
 from ..probe import DEFAULT_MAX_BYTES, DEFAULT_MAX_READS, PROBE_VERSION, probe_sample
@@ -46,6 +46,7 @@ from .escalate import (
     is_sample_index,
 )
 from .geometry import length_feasible
+from .group import lane_of
 from .records import records_describing
 from .scoring import TechEvaluation, build_tech_evaluation
 from .window import WindowProbe
@@ -371,11 +372,12 @@ def resolve_dataset(
     heads = {wp.observation.file.sha256: (wp.observation, wp.seqs) for wp in wps}
     operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
     described = records_describing([o.file for o in observations], records)
-    # The guard reads every file the manifest will seat, a surplus lane included. The map is built
+    # The guard reads every file the manifest will seat, a surplus lane included. Both are built
     # here and passed in because the guard's module sits below this one and cannot import it.
     top = next((c for c in esc.candidates if c.technology == esc.winner), None)
     seated = index_tagged_roles(top, observations) if top is not None else {}
-    esc = guard_bulk_win(esc, kb_specs, heads, seated, operator_value, hconf, described)
+    lanes = lane_groups([o.file for o in observations])
+    esc = guard_bulk_win(esc, kb_specs, heads, seated, lanes, operator_value, hconf, described)
 
     result = ResolveResult(
         dataset_id=ds_id,
@@ -429,19 +431,50 @@ def read_designation(basename: str) -> str | None:
     several flowcells (GSE208154), which stripping the ``_L\d{3}`` lane token alone could not: the
     flowcell id differs between them, so their de-laned names differed and the surplus stayed unassigned.
     """
+    return _split_designation(basename)[1]
+
+
+def _split_designation(basename: str) -> tuple[str, str | None]:
+    """A basename with its extension and its read designation cut out, and that designation."""
     name = basename
     lowered = name.lower()
     for ext in _FASTQ_EXTS:
         if lowered.endswith(ext):
             name = name[: -len(ext)]
             break
-    illumina = _ILLUMINA_DESIGNATION.search(name)
-    if illumina is not None:
-        return illumina.group(1).upper()
-    numeric = _NUMERIC_DESIGNATION.search(name)
-    if numeric is not None:
-        return numeric.group(1)
-    return None
+    found = _ILLUMINA_DESIGNATION.search(name) or _NUMERIC_DESIGNATION.search(name)
+    if found is None:
+        return name, None
+    return name[: found.start(1)] + name[found.end(1) :], found.group(1).upper()
+
+
+#: The suffix Trim Galore adds to a trimmed pair, which numbers it again after the designation it
+#: came with: ``x_R1_001.fastq.gz`` -> ``x_R1_001_val_1.fq.gz``.
+_TRIM_GALORE = re.compile(r"_val_[12](?=\.f(?:ast)?q\b)", re.IGNORECASE)
+
+
+def lane_groups(files: Iterable[FileIdentity]) -> list[list[str]]:
+    """One run's files, by hash, grouped so that read i of each file in a group is one spot.
+
+    A run holds a second lane when two of its files share a read designation, and its files then
+    group by all of their name but the designation: the lane token alone would join two flowcells,
+    which each have an ``L001``. Files with one name, from two folders, go alone, because nothing
+    says which belong together. Files with no designation group by their lane token, apart from
+    those with one: they are a pair a trimmer renamed, or the unpaired reads beside a pair.
+    """
+    split = [(f, *_split_designation(_TRIM_GALORE.sub("", f.basename))) for f in files]
+    designations = [designation for _, _, designation in split if designation is not None]
+    several = len(set(designations)) < len(designations)
+    groups: dict[tuple[bool, str], list[FileIdentity]] = {}
+    for f, rest, designation in split:
+        lane = lane_of(f.basename) if designation is None else rest if several else ""
+        groups.setdefault((designation is None, lane), []).append(f)
+    out: list[list[str]] = []
+    for group in groups.values():
+        shas = [f.sha256 for f in group]
+        one_name = len({f.basename for f in group}) < len(group)
+        out.extend([[sha] for sha in shas] if one_name else [shas])
+    return out
 
 
 def index_tagged_roles(winner: Candidate, observations: Iterable[Observation]) -> dict[str, str]:

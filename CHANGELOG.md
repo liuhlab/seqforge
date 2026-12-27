@@ -122,6 +122,11 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Fixed
 
+- The scan for repeated values that runs when bulk RNA-seq wins now prepares each lane on its own.
+  It used to pair the reads of different lanes as if they came from one molecule. A run sequenced
+  on several lanes then kept its PCR duplicates, and a library that pools many samples could
+  compile as bulk. Blank reads in one lane also took reads from the others, which could leave them
+  too thin to check and stop an ordinary bulk run. `RESOLVE_VERSION` is now 2026.12.6.
 - `manifest fill` and `run` no longer report that a paper "claims a different study" when you type
   in lowercase the `--accession` it names, such as `gse200001`.
 - The read-name check that runs when bulk RNA-seq wins now tests each part of the read names on its

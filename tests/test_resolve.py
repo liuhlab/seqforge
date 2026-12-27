@@ -49,7 +49,7 @@ from seqforge.manifest import (
 from seqforge.models.blocker import BlockerCode
 from seqforge.models.dataset import INDEX_ROLE, SampleGroup
 from seqforge.models.evidenced import EvidencedTaxid
-from seqforge.models.observation import Observation
+from seqforge.models.observation import FileIdentity, Observation
 from seqforge.models.records import (
     ArchiveRecord,
     ArchiveRecordSet,
@@ -70,7 +70,12 @@ from seqforge.resolve import (
 )
 from seqforge.resolve.assign import AssignmentResult, _brute, _hungarian_assign, best_assignment
 from seqforge.resolve.confuse import accepts_at_rungs_0_2
-from seqforge.resolve.engine import MultiRunOutput, index_tagged_roles, read_designation
+from seqforge.resolve.engine import (
+    MultiRunOutput,
+    index_tagged_roles,
+    lane_groups,
+    read_designation,
+)
 from seqforge.resolve.escalate import _pretrimmed_blockers, escalate
 from seqforge.resolve.evaluators import Outcome, evaluate
 from seqforge.resolve.geometry import (
@@ -4272,6 +4277,7 @@ def _plate_run(
     umi: int = 10,
     poly_t: int = 30,
     dimers: int = 0,
+    seed: int = 7,
 ) -> tuple[Path, Path]:
     """A DRUG-seq run sequenced 2x150, which no KB spec describes, so bulk wins on geometry.
 
@@ -4281,7 +4287,7 @@ def _plate_run(
     two-colour sequencer reads a cluster that gave no signal; ``dimers`` more spots read one
     adapter sequence in R1, beside cDNA of their own in R2.
     """
-    rng = random.Random(7)
+    rng = random.Random(seed)
 
     def bases(k: int) -> str:
         return "".join(rng.choice("ACGT") for _ in range(k))
@@ -4383,6 +4389,88 @@ def test_a_pool_hidden_by_sequencer_or_pcr_artefacts_still_asks(
     [question] = out.result.questions
     assert question.options == ["bulk-rnaseq"]
     assert f"{barcode.name} at [" in question.prompt
+
+
+def test_pcr_duplicates_in_a_run_of_two_lanes_do_not_hide_a_pool(tmp_path: Path) -> None:
+    """A spot is read i of one lane's files; read i of another lane is a different molecule.
+
+    Each lane holds each of its molecules twice, in an order of its own. Read as one spot across
+    lanes, a copy looks new because the other lane does not repeat there, so no copy would collapse,
+    the flank diversity would halve and the plate would compile as bulk. The reads hold no poly-T,
+    which would ask on its own as a constant block.
+    """
+    files: list[Path] = []
+    for seed, lane in enumerate(("L001", "L002")):
+        (made := tmp_path / lane).mkdir()
+        pair = _plate_run(made, 600, copies=2, poly_t=0, seed=seed)
+        files += [
+            path.rename(tmp_path / f"SIM_S1_{lane}_{read}_001.fastq.gz")
+            for path, read in zip(pair, ("R1", "R2"), strict=True)
+        ]
+
+    out = resolve_dataset(files, registry=registry_for(kb.load_spec(TECH)), use_cache=False)
+
+    assert out.exit_code() == 4
+    [question] = out.result.questions
+    assert question.options == ["bulk-rnaseq"]
+    assert "Unexplained recurrence: " in question.prompt, question.prompt
+    assert all(f"{barcode.name} at [" in question.prompt for barcode in files[::2])
+
+
+@pytest.mark.parametrize(
+    "groups",
+    [
+        pytest.param(
+            [
+                ["x_S1_L001_I1_001", "x_S1_L001_R1_001", "x_S1_L001_R2_001"],
+                ["x_S1_L002_I1_001", "x_S1_L002_R1_001", "x_S1_L002_R2_001"],
+            ],
+            id="two-lanes-with-their-index-reads",
+        ),
+        # Each flowcell numbers its lanes from one, so the lane token does not name the lane.
+        pytest.param(
+            [
+                ["SRR1_A_S1_L001_R1_001", "SRR1_A_S1_L001_R2_001"],
+                ["SRR1_B_S1_L001_R1_001", "SRR1_B_S1_L001_R2_001"],
+            ],
+            id="one-lane-number-on-two-flowcells",
+        ),
+        # A library sequenced again and delivered in a second folder: no name says which R2 is whose.
+        pytest.param([["x_R1"], ["x_R1"], ["x_R2"], ["x_R2"]], id="one-name-in-two-folders"),
+        # fasterq-dump writes the reads whose mate failed to a third file.
+        pytest.param([["SRR1"], ["SRR1_1", "SRR1_2"]], id="unpaired-reads-beside-a-pair"),
+        # Trim Galore numbers the pair again after the designation.
+        pytest.param(
+            [
+                ["SRR1_L001_R1_001_val_1", "SRR1_L001_R2_001_val_2"],
+                ["SRR1_L002_R1_001_val_1", "SRR1_L002_R2_001_val_2"],
+            ],
+            id="two-lanes-of-pairs-a-trimmer-numbered-again",
+        ),
+        # A pair alone is one lane, whatever else differs between its names.
+        pytest.param([["x_R1_clean_1", "x_R2_clean_2"]], id="a-pair-renamed-another-way"),
+        pytest.param([["SRR1_1.clean", "SRR1_2.clean"]], id="a-pair-with-no-designation-left"),
+        pytest.param([["x_L001"], ["x_L002"]], id="two-lanes-with-no-designation"),
+    ],
+)
+def test_the_files_of_a_run_group_by_lane_from_their_names(groups: list[list[str]]) -> None:
+    """Files group only when read i of each is one spot: the reads of one lane, whatever its name.
+
+    A group that spans two lanes takes unrelated reads for one molecule, and a lane split in two
+    drops a blank read or a copy from one of its files and not from the other.
+    """
+    files = [
+        FileIdentity(sha256=f"{g:032x}{i:032x}", size_bytes=1, basename=f"{name}.fastq.gz")
+        for g, names in enumerate(groups)
+        for i, name in enumerate(names)
+    ]
+
+    found = lane_groups(sorted(files, key=lambda f: f.basename))
+
+    expected = [
+        {f.sha256 for f in files if int(f.sha256[:32], 16) == g} for g in range(len(groups))
+    ]
+    assert sorted(map(sorted, found)) == sorted(map(sorted, expected))
 
 
 def test_asserting_bulk_over_unexplained_recurrence_records_the_chemistry_as_asserted(

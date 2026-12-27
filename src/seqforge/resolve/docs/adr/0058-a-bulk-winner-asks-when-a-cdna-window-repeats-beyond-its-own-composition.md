@@ -2,7 +2,7 @@
 
 When a chemistry with no barcode role wins and its sample is not one cell, today only `bulk-rnaseq`,
 the resolver asks a human at exit 4 if a window it declares cDNA shows **Unexplained recurrence** at
-strength 0.8 or more on the 2,000-read head. Before the scan, a spot (read i of every file) goes
+strength 0.8 or more on the 2,000-read head. Before the scan, a spot (read i of one lane) goes
 when any read is at least 80% G of its called bases (a two-colour sequencer's blank), and
 identical spots collapse to one, so PCR copies do not lower the flank diversity; poly-T stays. A
 window's flank starts past a constant stretch that follows it, such as poly-T after a barcode.
