@@ -159,13 +159,20 @@ def test_a_paper_naming_the_geo_series_matches_records_fetched_by_bioproject() -
     assert blockers == []
 
 
-@pytest.mark.parametrize("named", ["GSE200001", "GSE200002"])
-def test_a_paper_naming_one_of_several_accessions_the_user_passed_matches(named: str) -> None:
-    """Each accession of a merged record set's query counts as the dataset's own.
+@pytest.mark.parametrize(
+    ("query", "named"),
+    [
+        ("GSE200001, GSE200002", "GSE200001"),
+        ("GSE200001, GSE200002", "GSE200002"),
+        ("gse200001", "GSE200001"),
+    ],
+)
+def test_a_paper_naming_an_accession_the_user_passed_matches(query: str, named: str) -> None:
+    """Each accession in a record set's query counts as the dataset's own, in upper or lower case.
 
     No record names either series, as with a SuperSeries: its runs' SRA study names the SubSeries.
     """
-    records = _records().model_copy(update={"query": "GSE200001, GSE200002"})
+    records = _records().model_copy(update={"query": query})
 
     conflicts, blockers = check_provenance(
         assertions=[],

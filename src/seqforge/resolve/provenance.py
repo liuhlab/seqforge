@@ -58,9 +58,10 @@ def _own_accessions(records: ArchiveRecordSet) -> set[str]:
     A larger "own" set means fewer false mismatches: if the paper names an accession cross-referenced
     anywhere in our records (a record id, or an id printed in the query / free text / attributes /
     filenames), that counts as the paper naming *us*. The query is scanned like the rest because one
-    merged from several accessions names each of them in one string.
+    merged from several accessions names each of them in one string, and uppercased first because it
+    holds what the user typed.
     """
-    own = {m.group(0) for m in _ACCESSION.finditer(records.query)}
+    own = {m.group(0) for m in _ACCESSION.finditer(records.query.upper())}
     for r in records.records:
         own.add(r.accession)
         for ft in r.free_text:
