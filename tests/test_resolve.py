@@ -949,6 +949,8 @@ _RUN_KEYS = [
     # `_L\d+` would fuse the stages wherever the mate strip leaves one trailing, which is this pair.
     pytest.param("worm_L2_R1_001.fastq.gz", "worm_L2", id="two-digits-is-no-lane-trailing-either"),
     pytest.param("worm_L0001_R1_001.fastq.gz", "worm_L0001", id="nor-is-four"),
+    # Read as mate 1, chunk 1, this would fuse replicate 1 with replicate 2.
+    pytest.param("x_R1_1.fastq.gz", "x_R1", id="a-replicate-before-the-mate-stays"),
     pytest.param("L001_R1_001.fastq.gz", "L001", id="a-name-that-is-only-a-lane-keeps-it"),
     pytest.param("L001.fastq.gz", "L001", id="and-keeps-it-with-no-mate-token-either"),
 ]  # fmt: skip
@@ -4359,10 +4361,10 @@ def test_unexplained_recurrence_in_a_cdna_window_asks_a_human_naming_the_file_an
         # 50 of 650 spots read as all G: the one value holds 8% of every window, over
         # `RECURRENCE_CONSTANT_SHARE`, the share at which a window counts as constant sequence, so
         # no window could be scored.
-        pytest.param({"poly_g": 50}, id="poly-G-spots-over-the-constant-gate"),
+        pytest.param({"poly_g": 50, "poly_t": 0}, id="poly-G-spots-over-the-constant-gate"),
         # Every molecule read twice: half of each window's (value, flank) pairs are copies, which
         # halves the flank diversity and the strength with it.
-        pytest.param({"copies": 2}, id="heavy-PCR-duplicates"),
+        pytest.param({"copies": 2, "poly_t": 0}, id="heavy-PCR-duplicates"),
         # No UMI: the barcode is followed at once by poly-T, so the bases beside it are the same in
         # every read and a pool of values would look like copies of a few molecules. The stretch is
         # short because bulk sets aside a read whose barcode a long one follows (a known limit).
@@ -4377,7 +4379,8 @@ def test_a_pool_hidden_by_sequencer_or_pcr_artefacts_still_asks(
     A two-colour sequencer reads a cluster with no signal as all G, and a library amplified hard
     holds the same molecule many times; real plate runs missed the bar for each. The guard drops a
     spot that is mostly G in any read and keeps one of each set of identical spots before it scans,
-    so the plate asks as a clean one does.
+    so the plate asks as a clean one does. Neither of those rows holds poly-T, which would ask on its
+    own as a constant block.
     """
     barcode, cdna = _plate_run(tmp_path, 600, **shape)
 
@@ -4388,6 +4391,7 @@ def test_a_pool_hidden_by_sequencer_or_pcr_artefacts_still_asks(
     assert out.exit_code() == 4
     [question] = out.result.questions
     assert question.options == ["bulk-rnaseq"]
+    assert "Unexplained recurrence: " in question.prompt, question.prompt
     assert f"{barcode.name} at [" in question.prompt
 
 

@@ -40,6 +40,9 @@ from pathlib import Path
 #: 10x run (I1/I2/R1/R2), and a `_3` that failed to match here would become its own bogus "run"
 #: instead of joining its siblings. Extra files inside a group are fine — a leftover is what
 #: `resolve`'s assignment penalty is for; a leftover in a group of its own is not.
+#:
+#: `S_R1_1` keys to `S_R1` on purpose, although it can look like mate 1, chunk 1: in submitted names
+#: `R1` there is nearly always replicate 1 and `_1` the mate, 919 of 969 archive runs (#764).
 _MATE = re.compile(r"^(?P<stem>.+?)[._](?:R|read[-_]?)?(?P<mate>[1-4])(?:[._]\d{3})?$", re.I)
 
 #: Extensions to strip before looking for a mate token. Longest first — `.fastq.gz` before `.gz`.
