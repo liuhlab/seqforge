@@ -144,9 +144,9 @@ test was considered and declined, and is the fallback if the bar drifts.
 - **Comments: name the idea, never the number** — no rule number and no document section number in
   `src/`, `tests/`, `skills/`, `evals/` or `pyproject.toml`; a guard in
   `tests/test_repo_invariants.py` fails on one. A number is a mutable label; write the term instead.
-- **Versioning: CalVer (`YYYY.M.PATCH`), never SemVer** — including every component stamp
-  (`PROBE_VERSION`, `kb_version`, `resolve_version`, `workflow_version`), *because* they
-  fold into the content-addressed caches — and, but for `kb_version`, into `run_id`, which folds a
-  hash of the deciding spec instead: a date-stamped identity, not a promise.
+- **Versioning: CalVer (`YYYY.M.PATCH`), never SemVer** — including every component stamp: a
+  date-stamped identity, not a promise. `PROBE_VERSION`, `kb_version` and `resolve_version` fold into
+  the content-addressed caches; only `workflow_version` folds into `run_id`, beside a hash of the
+  deciding spec.
 - **Issues live on GitHub**; the triage labels are
   [`.github/ISSUE-CONVENTIONS.md`](.github/ISSUE-CONVENTIONS.md).
