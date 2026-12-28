@@ -9,6 +9,11 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Added
 
+- The verdict file, `library_verdicts.yaml`, has a written format, on the new page "The verdict file".
+  It says for each library of a dataset whether seqforge processes it, asks a person about it or
+  refuses it, with the reasons and the quotes that back them. `seqforge verdicts validate` checks a
+  file against the format. It exits 0 for a valid file, 3 for a rejected one and 2 for one it cannot
+  read. No command writes the file yet, and seqforge gives no verdicts yet.
 - `seqforge pass start <kind>` runs one pass of a seqforge unit kind through the lab gateway, with
   a dollar ceiling you must give (`--ceiling-usd`), the models per role (`--model`), and which units
   to run (`--keys FILE`, `--only unsettled,refused`, or the kind's own). It prints one JSON object
