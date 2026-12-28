@@ -59,6 +59,12 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   A `sample_mark` that says `second_library` also names the library that holds the tags. To move a
   file of your own, delete it and run `seqforge study run` again, or add the labels by hand and run
   `check-reading`, which names each claim that still breaks a rule.
+- The study reading job writes format 3. It asks Jev about the four new labels for every sample, even
+  when the writer lists nothing for them. It also reads `Sample_data_processing`, and it judges every
+  species that a GEO record lists instead of taking the first. When a claim quotes only the records of
+  other samples, the job looks for the line of the sample's own record that says the value. It quotes
+  that line, or writes `unknown` with the value that it dropped. Its questions are new, so the next
+  pass finds none of its answers in the gateway's cache and pays for them.
 - `seqforge manifest validate` prints `file`, `format`, `valid` and `problems`, with `blockers` and
   `warnings` once the shape of the file is right, as `study check-bounds` does. It printed `ok`,
   `blockers`, `conflicts` and `warnings`. It exits 0 for a valid file, 3 for a rejected one and 2

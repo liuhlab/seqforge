@@ -62,8 +62,10 @@ sequenced, such as a microarray sample, is left out. The reading holds three kin
 
 Two models write a reading. A writer model (DeepSeek Flash, with its reasoning mode on) reads the
 records and the papers. It lists the factors, every value each label takes, and a quote for each
-value. Jev then picks each sample's level and value from those lists. Papers are read in full when
-the lab's paper store holds the full text, and by their abstract otherwise.
+value. Jev then picks each sample's level and value from those lists. It is asked about the four
+labels that the rule for refusing a library reads even when the writer lists nothing for them,
+because a point that nobody noticed would let the library through. Papers are read in full when the
+lab's paper store holds the full text, and by their abstract otherwise.
 
 Some facts follow from the labels, so no file stores them. Code works them out from a valid
 reading each time: which samples are replicates, which groups a comparison sets side by side, which
@@ -88,6 +90,11 @@ each run of spaces and line breaks counts as one space. Second, Jev reads the fo
 the claim and judges whether the passage says so. A quote that code cannot find is dropped, so the
 claim can be at most `inferred`. A found passage that speaks against a claim is listed under
 `against`, so a reader sees the disagreement.
+
+A quote about one sample says nothing about another. So when a claim quotes only the records of
+other samples, Jev looks for the line of the sample's own record that says the value. The claim then
+quotes that line. When no line says it, the claim becomes `unknown`, and its note names the value
+that was dropped.
 
 Labels such as tissue, cell type and disease also get an ontology term, a standard id from a
 public vocabulary. The terms come from the lab's ontology store. Its search offers candidates for
@@ -120,7 +127,7 @@ sample's other labels are asked once.
 | --- | --- | --- |
 | Settled | Jev's two answers agree on every record. | The two askings agree on every factor, baseline and level. |
 | Unsettled | The two answers disagree on at least one record. | The two askings disagree on at least one of those questions, or one went unanswered. |
-| Refused | The linked group holds more than 50 Series, Jev gives no answer about a record, or the file fails its format check. | The writer's answer cannot be used after one retry, the study has no sequenced sample, the writer lists more than 25 values for one label, or the file fails its format check. |
+| Refused | The linked group holds more than 50 Series, Jev gives no answer about a record, or the file fails its format check. | The writer's answer cannot be used after one retry, the study has no sequenced sample, the writer lists more than 25 values for one label, a pooled library has more than 25 libraries of tags to choose from, or the file fails its format check. |
 
 A refused study gets no file. A settled or unsettled study gets a file that passes its format
 check. The ending is kept in the job's record of the run, not in the file, and the report does not

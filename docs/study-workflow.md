@@ -211,6 +211,10 @@ Two models and code share the work.
 2. **Jev answers every closed question.** It says whether each factor was varied on purpose,
    which level is the baseline, and whether the levels are in order. Then, for each sample, it
    picks the sample's level on each factor and its value on each label, from the writer's lists.
+   The four labels that the [refusal rule](how-it-works/refusal.md) reads are asked about for every
+   sample, even when the writer lists nothing for them. Each fixed word is an answer, so Jev can
+   still find a point that the writer missed. For `other_species`, Jev judges each species that the
+   GEO record or the writer names beside the sample's own.
 3. **Some questions are asked twice.** Whether a factor was varied is asked plain and negated.
    Its baseline, and each sample's level, are asked with the options in order and then reversed.
    Each sample's label values are asked once.
@@ -218,7 +222,12 @@ Two models and code share the work.
    character. A quote from a paper must be in the paper once each run of spaces and line breaks is
    one space. Jev then judges whether each found passage backs its claim, or speaks against it.
    A claim is `quoted` only from a found passage that backs it. Otherwise it is `inferred`.
-5. **Code writes the reading.** It drops a factor level that no sample is at, copies each sample's
+5. **Each quoted claim gets a quote that covers its sample.** The writer gives each value one quote,
+   which can come from the record of another sample. For such a claim, Jev picks the line of the
+   sample's own record that says the value, and code quotes that line. When no line says it, the
+   claim becomes `unknown`, and its note names the value that was dropped. When a second library
+   holds the tags of a pooled one, Jev also picks which library that is.
+6. **Code writes the reading.** It drops a factor level that no sample is at, copies each sample's
    BioSample accession, and runs the format check.
 
 A sample's **BioSample accession** is the `SAMN` id that its GEO record links. Code copies it into
@@ -276,12 +285,14 @@ refuses while a pass holds the task.
 | --- | --- | --- |
 | Settled | Jev's two answers agree on every question asked twice, and Jev answered every question asked once | Written |
 | Unsettled | Jev's two answers disagree on whether a factor was varied on purpose, on its baseline, or on a sample's level. Or Jev left a question asked once unanswered. A missing answer, or a probability of exactly 0.5, never agrees | Written, with each probability |
-| Refused | The writer's answer cannot be used after one retry, the store holds no sequenced sample of the study, the writer lists more than 25 values for one label, or the reading fails the format check | None. `write-reading` prints the reason |
+| Refused | The writer's answer cannot be used after one retry, the store holds no sequenced sample of the study, the writer lists more than 25 values for one label, a pooled library has more than 25 libraries of tags to choose from, or the reading fails the format check | None. `write-reading` prints the reason |
 | Held | The key is not a GEO Series, the study's bounds file is missing or fails its check, the record store does not hold a kept Series, or the study has papers and no paper store is set | None. `seqforge pass status study-reading` lists the study under `not_done` |
 
 A question asked once is one of these: a sample's value on a label, a label with no listed value,
-where the libraries' material came from, whether a factor's levels are in order, a passage check,
-a tie, or a term pick. When Jev leaves one unanswered, its claim is `unknown` with no probability.
+whether another species is in a library, where the libraries' material came from, whether a factor's
+levels are in order, a passage check, a tie, a term pick, the line of a sample's record that backs a
+claim, or the library that holds another's tags. When Jev leaves one unanswered, its claim is
+`unknown` with no probability.
 
 ## 4. Check the reading
 
