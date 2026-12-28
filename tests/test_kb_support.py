@@ -205,12 +205,18 @@ def test_kb_lint_says_what_is_wrong_with_a_broken_list(
 @pytest.mark.repo
 def test_the_support_page_shows_the_list() -> None:
     page = (_REPO / "docs/kb/index.md").read_text(encoding="utf-8")
-    stale = [
-        name
-        for name, table in support.support_tables().items()
-        if f"<!-- table: {name} -->\n\n{table}\n\n<!-- end of table -->" not in page
-    ]
-    assert not stale, (
-        f"docs/kb/index.md differs from the support list in {stale}. "
+    assert support.page_with_tables(page) == page, (
+        "docs/kb/index.md differs from the support list. "
         "Run `pixi run -e test python scripts/write_support_page.py`"
     )
+
+
+@pytest.mark.repo
+def test_a_table_that_never_ends_stops_the_writer_of_the_support_page() -> None:
+    """The text after the last table is written by hand. Without that table's closing mark, all of it
+    would count as part of the table and be gone from the page."""
+    before, _, after = (_REPO / "docs/kb/index.md").read_text("utf-8").rpartition(support.END)
+    assert after.strip()
+
+    with pytest.raises(ValueError, match="combined references"):
+        support.page_with_tables(before + after)

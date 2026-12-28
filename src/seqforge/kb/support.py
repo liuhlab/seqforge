@@ -416,7 +416,28 @@ _RNA_IN_WORDS: dict[RnaType, str] = {
 }
 
 
-def support_tables() -> dict[str, str]:
+#: What closes a table on the page. ``<!-- table: NAME -->`` opens it.
+END = "<!-- end of table -->"
+
+
+def page_with_tables(page: str) -> str:
+    """``docs/kb/index.md`` with each of its tables written again, and the text around them kept.
+
+    Raises ``ValueError`` when a table has no place of its own on the page, or no end there.
+    """
+    for name, table in _tables().items():
+        start = f"<!-- table: {name} -->"
+        if page.count(start) != 1:
+            raise ValueError(f"the page needs one place for the table {name!r}: {start}")
+        before, rest = page.split(start)
+        old, end, after = rest.partition(END)
+        if not end or "<!-- table:" in old:
+            raise ValueError(f"the table {name!r} has no end on the page: {END}")
+        page = f"{before}{start}\n\n{table}\n\n{END}{after}"
+    return page
+
+
+def _tables() -> dict[str, str]:
     """The Markdown tables of the support page, by the name in the comment above each."""
     listed = support_list()
     runnable = set(runnable_spec_ids())

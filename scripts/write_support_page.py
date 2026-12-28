@@ -12,23 +12,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from seqforge.kb.support import support_tables
+from seqforge.kb.support import page_with_tables
 
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "kb" / "index.md"
 
 
 def main() -> None:
-    """Replace every table on the page, and stop when the page has no place for one."""
-    page = PAGE.read_text(encoding="utf-8")
-    end = "<!-- end of table -->"
-    for name, table in support_tables().items():
-        start = f"<!-- table: {name} -->"
-        if page.count(start) != 1:
-            raise SystemExit(f"{PAGE.name} needs one place for the table {name!r}: {start}")
-        before, rest = page.split(start)
-        _, _, after = rest.partition(end)
-        page = f"{before}{start}\n\n{table}\n\n{end}{after}"
-    PAGE.write_text(page, encoding="utf-8")
+    """Write every table on the page again."""
+    PAGE.write_text(page_with_tables(PAGE.read_text(encoding="utf-8")), encoding="utf-8")
 
 
 if __name__ == "__main__":
