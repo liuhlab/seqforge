@@ -115,18 +115,39 @@ Declare each one on both entries. A plain paired-end entry, `bulk-rnaseq`, accep
 reads, so a new barcoded entry usually needs a `processing_divergent` edge to it, told apart by
 `onlist`.
 
+## Put the entry on the support list
+
+`src/seqforge/kb/support_list.yaml` says which technologies seqforge processes, and with which kinds
+of RNA. An entry with a pipeline has to be on exactly one line. Add its id to the line of its
+technology, or write a new line:
+
+```yaml
+- technology: My new method
+  entries: [my-new-method]
+  takes:
+  - {rna_type: whole_cell}   # RNA of whole cells or tissue
+  - {rna_type: nuclear}      # RNA of nuclei
+```
+
+Then write the tables of the [knowledge base page](../kb/index.md) again:
+
+```bash
+pixi run -e test python scripts/write_support_page.py
+```
+
 ## Run the self-test
 
 These run on your machine and need nothing else.
 
 ```bash
-pixi run -- seqforge kb lint                       # every spec against the schema
+pixi run -- seqforge kb lint                       # every spec, and the support list
 pixi run -- seqforge kb roundtrip <technology-id>  # declared == recovered
 pixi run -- seqforge kb show <technology-id>       # read it back as seqforge loaded it
 ```
 
 - `kb lint` checks every entry against the schema. It fails at the line where a typo or an unknown
-  word sits, and on any counting setting in `backend.params`. It exits 3 if any entry is invalid.
+  word sits, and on any counting setting in `backend.params`. It also checks the support list, and
+  names an entry with a pipeline that is on no line. It exits 3 if anything is invalid.
 - `kb roundtrip` writes synthetic reads from your `reads` section, runs them through the same code
   that reads real files, and compares what comes back with what you declared. It exits 3 on any
   difference. A linker sequence one base longer than its window shifts every later element, and
@@ -139,7 +160,7 @@ pixi run -e test pytest tests/test_kb.py -k "confusable or biconditional"
 ```
 
 They report each pair of entries whose reads overlap with no declared relationship. They pick up a
-new entry because its folder exists, so there is nothing to register.
+new entry because its folder exists.
 
 ## Before you open a pull request
 

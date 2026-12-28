@@ -19,8 +19,7 @@ for the library.
 - **Only what the support list names is processed.** The support list has a line for each technology,
   with the kinds of RNA that the line takes, and a table of species. A line can have a condition of
   its own. For example, SPLiT-seq passes only with one sample per library. The
-  [knowledge base page](../kb/index.md) lists the technologies. It does not list the kinds of RNA,
-  the species or the conditions.
+  [knowledge base page](../kb/index.md#what-seqforge-processes) shows the whole list.
 - **Each library is judged on its own.** A study with one library to refuse still gets its ordinary
   libraries processed.
 - **A missed refusal is the worst error.** Its numbers look normal, and nobody looks again.

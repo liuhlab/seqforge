@@ -20,6 +20,7 @@ from .loader import (
 from .match import curated_forms, resolve_chemistry, resolve_chemistry_id
 from .roundtrip import roundtrip_checks, run_roundtrip
 from .schema import Spec
+from .support import support_list, support_problems
 
 #: CalVer YYYY.M.PATCH; bump when spec semantics change.
 #: History: `docs/research/kb-version-history-2026-11-25.md`.
@@ -43,4 +44,6 @@ __all__ = [
     "roundtrip_checks",
     "run_roundtrip",
     "runnable_spec_ids",
+    "support_list",
+    "support_problems",
 ]
