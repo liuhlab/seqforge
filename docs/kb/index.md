@@ -5,12 +5,142 @@ technology: the layout of each read, where the barcodes sit, and which barcode l
 seqforge scores your files against every entry and picks the one the bytes match. That entry
 decides how your data is aligned.
 
-You do not choose an entry. The bytes do. This page answers "is my assay supported?", and helps you
-read seqforge's answer when it tells you what your data is. A supported assay is not always enough:
-[When seqforge refuses a library](../how-it-works/refusal.md) says which libraries not to process,
-such as one that pools several samples.
+You do not choose an entry. The bytes do. This page answers "is my library supported?", and helps you
+read seqforge's answer when it tells you what your data is.
 
-## Supported assays
+## What seqforge processes
+
+seqforge processes a library when three things hold:
+
+- its reads and its records fit the same line of the list below
+- its species is in [the species table](#the-species)
+- [the refusal rule](../how-it-works/refusal.md) gives no ground to refuse it, such as several samples
+  in one library
+
+**seqforge gives no verdicts yet.** This list is the rule that a verdict follows. A run today can
+still compile a library that the list leaves out, with no warning. So check your library against the
+list before you trust its counts.
+
+### The technologies
+
+Each line names a technology, the RNA it takes, and a condition of its own if it has one. seqforge
+does not process RNA that the line does not name. A method that nobody thought of therefore stops,
+instead of passing as ordinary bulk RNA-seq.
+
+<!-- table: technologies -->
+
+| Technology | RNA it takes | Its own condition | Knowledge base entries |
+| --- | --- | --- | --- |
+| 10x Chromium 3' gene expression | cells or nuclei | | `10x-3p-gex-v2`, `10x-3p-gex-v3`, `10x-3p-gex-v3.1`, `10x-gemx-3p-v4` |
+| 10x Chromium 5' gene expression | cells or nuclei | | `10x-5p-gex-v2`, `10x-5p-gex-v3` |
+| 10x Multiome, gene expression | nuclei | | `10x-multiome-gex` |
+| 10x Multiome, ATAC | none, it takes open chromatin | | `10x-multiome-atac` |
+| BD Rhapsody whole transcriptome | cells or nuclei | | `bd-rhapsody-wta`, `bd-rhapsody-wta-enhanced-v1`, `bd-rhapsody-wta-enhanced-v2` |
+| SPLiT-seq, as published in 2018 | cells or nuclei | one sample per library | `splitseq` |
+| Smart-seq3 | cells or nuclei | | `smartseq3` |
+| Bulk RNA-seq | the 6 kinds in the next table | | `bulk-rnaseq` |
+
+<!-- end of table -->
+
+The entry names show the versions that a line covers. `10x-5p-gex-v2` also covers 5' v1.
+[How seqforge tells the entries apart](#how-seqforge-tells-the-entries-apart) has the read layout of
+each entry.
+
+The Multiome ATAC line is the only one that gives no counts per gene. Its pipeline writes a fragments
+file.
+
+### The RNA that the bulk line takes
+
+A library whose records name no kind of RNA counts as ordinary.
+
+<!-- table: kinds of RNA -->
+
+| Kind of RNA | Kits and methods it covers by name | What the metadata adds |
+| --- | --- | --- |
+| Ordinary libraries, made with poly(A) selection or rRNA depletion | | nothing |
+| Low-input kits that copy the full length | SMARTer, SMART-Seq, Smart-seq2, Ovation, NEBNext Single Cell/Low Input | "one cell per file", when that is so |
+| 3' end kits | QuantSeq, TagSeq | only the 3' end was read |
+| RNA of nuclei | | introns are not counted |
+| Ribosome-bound mRNA, as in TRAP-seq, RiboTag and polysome RNA | TRAP-seq, RiboTag, polysome RNA-seq | what was enriched, how, and from which cells |
+| mRNA from one part of the cell, such as cytoplasm, synaptosomes or axons | | which part |
+
+<!-- end of table -->
+
+With a 3' end kit such as QuantSeq, each transcript gives
+[one fragment](https://www.lexogen.com/quantseq-3mRNA%20sequencing/). So nobody should correct these
+counts for gene length.
+
+The bulk line does not take:
+
+- small RNA, ribosome footprints, m6A, circular RNA or long reads
+- RNA labelled with 4sU, which marks new RNA
+- pooled plate methods such as QuantSeq-Pool and DRUG-seq, because one library holds several samples
+- kits that capture chosen genes with probes or primers, and RNA from extracellular vesicles. Nobody
+  has checked these two yet.
+
+### The species
+
+<!-- table: species -->
+
+| Species | Reference genomes |
+| --- | --- |
+| *Homo sapiens* | hg38, hg19 |
+| *Mus musculus* | mm39, mm10 |
+| *Caenorhabditis elegans* | ce11 |
+| *Saccharomyces cerevisiae* | sacCer3 |
+| *Drosophila melanogaster* | BDGP6 |
+| *Rattus norvegicus* | GRCr8 |
+| *Danio rerio* | GRCz13ab |
+| *Arabidopsis thaliana* | TAIR10 |
+| *Macaca mulatta* | T2TMMU8 |
+| *Callithrix jacchus* | calJac240 |
+| *Pan troglodytes* | mPanTro3 |
+
+<!-- end of table -->
+
+`liulab-genome`, the lab's genome package, pins the genome and the gene annotation of each species
+with an address and a checksum. By the rule, seqforge refuses a library of any other species, and the
+refusal names the species. To add one, pin its genome in that package first, then add a row to the
+support list. The macaque genome has no mitochondrion, so macaque counts hold no mitochondrial genes.
+
+Two species in one library need a pinned reference built from both genomes. These species have one,
+and only the pipeline of the entry beside them can use it. The *E. coli* in it is strain HT115.
+
+<!-- table: combined references -->
+
+| Species in one library | The entry that can use their reference |
+| --- | --- |
+| *Caenorhabditis elegans* with *Escherichia coli* | `smartseq3` |
+
+<!-- end of table -->
+
+### Match a library to a line
+
+The reads have to fit the read layout of a line, and the records have to agree with that line. The
+records are the archive's records, the paper, the study's reading, and what a person states. The
+reads alone are not enough, because almost any library without a cell barcode fits the bulk line.
+
+| The reads fit | The records say | Verdict | Example |
+| --- | --- | --- | --- |
+| one line | the same technology | process | GSE234962. Its reads are 10x 3' v3, the archive files it as RNA-Seq, and the text says 10x |
+| the bulk line | only RNA-Seq | process | most bulk RNA-seq studies |
+| the bulk line | a method or a kind of RNA that is not on the list | refuse | GSE128273, NASC-seq |
+| no line | anything | refuse | GSE131351, sci-fate |
+| two lines | nothing that tells the two apart | ask | GSE126954, 10x 3' v2 or 5' v2 |
+| one line | the archive's category names a method that is not on the list, and the text names one that is | ask | GSE222638, filed as RIP-Seq, and the text says RiboTag |
+
+- **RNA-Seq names no line.** The archive files most 10x libraries under that word, so it agrees with
+  every line that takes RNA.
+- **A general name fits several lines.** When the records say only "10x Genomics" or "scRNA-seq", the
+  reads pick one of the lines that the name fits.
+- **The reads fit one line and the records name another.** seqforge asks. It refuses in one case: the
+  records name a technology with cell barcodes, and the archive has no barcode read. For
+  `SRR20172077` in GSE208154, the barcodes are only in the depositor's BAM file.
+- **The two differ only in a version on the same line.** The reads decide, and seqforge asks nobody.
+- **No record says what the library is.** seqforge asks. An archive category of OTHER, or an empty
+  one, says nothing.
+
+## How seqforge tells the entries apart
 
 These are the technologies seqforge can compile today, from `seqforge kb list`. A barcode read is
 the read that carries the cell barcode and the UMI (unique molecular identifier, a random tag on

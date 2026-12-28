@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from ..kb.support import names_assembly
 from ..models.blocker import (
     MISSING_TECHNICAL_READ_REMEDY,
     Blocker,
@@ -360,11 +361,13 @@ def validate_processing(
     carries no single taxid because it is more than one organism. Both stay silent here rather than
     growing a refusal of their own.
 
-    A correct recipe can still block when the organism came from prose: the organism-name->taxid seed
-    resolves *Saccharomyces cerevisiae* to the species ``4932`` while the assembly table carries the
-    S288C strain ``559292``, and the same split exists for *E. coli* HT115. That is accepted rather
-    than papered over with lineage or rank normalization — a loud refusal naming both exits beats a
-    silent matrix in the wrong coordinate space, which is the whole reason for this check.
+    **One mismatch passes: the pair that the support list names.** The organism-name->taxid seed
+    resolves *Saccharomyces cerevisiae* to the species ``4932``, while the assembly table carries the
+    S288C strain ``559292``, so every yeast recipe used to stop here until a person passed
+    ``--organism 559292``. The support list says which assemblies belong to which species, and a
+    person wrote each pair down once. Nothing here normalizes ranks or lineages: a strain that no pair
+    covers, such as *E. coli* HT115, still stops, because a loud refusal naming both exits beats a
+    silent matrix in the wrong coordinate space.
     """
     blockers: list[Blocker] = []
     open_conflicts = [c for c in (conflicts or []) if c.status == "open"]
@@ -389,7 +392,11 @@ def validate_processing(
                 )
             )
         organism = dataset.experiment.organism.value
-        if genome.ncbi_taxid is not None and genome.ncbi_taxid != organism:
+        if (
+            genome.ncbi_taxid is not None
+            and genome.ncbi_taxid != organism
+            and not names_assembly(organism, genome.assembly)
+        ):
             blockers.append(
                 Blocker(
                     id="blk-genome-organism",

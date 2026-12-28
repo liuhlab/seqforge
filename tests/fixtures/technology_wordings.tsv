@@ -1,0 +1,267 @@
+# How people write a technology, and the name that the lookup gives each wording. Written by hand from
+# the rule and from records, before the lookup ran.
+# wording | the place that holds it | its standard name. "-" is a wording that no place holds.
+10x Flex	technology_names	10x Flex
+10x Chromium Fixed RNA Profiling (Flex)	technology_names	10x Flex
+GEM-X Flex	technology_names	10x Flex
+10x Genomics Flex Gene Expression	technology_names	10x Flex
+10x 3' v3 Flex	technology_names	10x Flex
+10x Chromium Single Cell 5' V(D)J	technology_names	V(D)J
+10x 5' V(D)J enrichment	technology_names	V(D)J
+Chromium Next GEM Single Cell 5' Kit v2 V(D)J	technology_names	V(D)J
+10x Chromium 5' v2 V(D)J (TCR)	technology_names	V(D)J
+scTCR-seq (10x 5' v2)	technology_names	V(D)J
+10x 5' v2 TCR	technology_names	V(D)J
+BD Rhapsody TCR/BCR	technology_names	V(D)J
+10x Chromium 3' v3 Feature Barcode (ADT)	support_list	10x Chromium 3' gene expression
+10x 3' v3 CellPlex (CMO)	support_list	10x Chromium 3' gene expression
+10x 3' v3.1 hashtag oligo (HTO)	support_list	10x Chromium 3' gene expression
+CITE-seq (10x 3' v3) ADT library	support_list	10x Chromium 3' gene expression
+CITE-seq (10x 3' v3)	support_list	10x Chromium 3' gene expression
+10x Visium	technology_names	10x Visium
+10x Visium 3'	technology_names	10x Visium
+Visium Spatial Gene Expression	technology_names	10x Visium
+10x Chromium Single Cell ATAC v1	technology_names	single-cell ATAC-seq
+10x scATAC-seq	technology_names	single-cell ATAC-seq
+10x Multiome ATAC	support_list	10x Multiome, ATAC
+BD Rhapsody Targeted mRNA	technology_names	BD Rhapsody Targeted
+BD Rhapsody Immune Response Panel (targeted)	technology_names	BD Rhapsody Targeted
+BD Rhapsody AbSeq	support_list	BD Rhapsody whole transcriptome
+BD Rhapsody Sample Tag library	support_list	BD Rhapsody whole transcriptome
+Smart-seq3xpress	technology_names	Smart-seq3xpress
+Smart-seq3 with 4sU (NASC-seq2)	technology_names	NASC-seq
+sci-RNA-seq3 (combinatorial indexing)	technology_names	sci-RNA-seq
+sci-RNA-seq3	technology_names	sci-RNA-seq
+SHARE-seq (combinatorial indexing)	technology_names	SHARE-seq
+Paired-Tag combinatorial indexing	technology_names	Paired-Tag
+sci-ATAC-seq single-cell combinatorial indexing	technology_names	single-cell ATAC-seq
+Parse Evercode split-pool	technology_names	Parse Evercode
+SPLiT-seq v2 (Parse Evercode WT)	technology_names	Parse Evercode
+QuantSeq-Pool	technology_names	QuantSeq-Pool
+QuantSeq Pool 3' mRNA-Seq	technology_names	QuantSeq-Pool
+bulk RNA-seq of 4sU labelled RNA	technology_names	4sU labelling
+SLAM-seq, bulk RNA-seq	technology_names	SLAM-seq
+bulk RNA-seq (BRB-seq)	technology_names	BRB-seq
+bulk RNA-seq, small RNA	technology_names	small RNA-seq
+Ribo-seq with matched bulk RNA-seq	technology_names	Ribo-seq
+SMARTer smRNA-Seq	technology_names	small RNA-seq
+CUT&Tag-seq	technology_names	CUT&Tag
+RNAtag-seq	technology_names	RNAtag-seq
+hashtag sequencing	-	-
+scSLAM-seq	technology_names	SLAM-seq
+NASC-seq	technology_names	NASC-seq
+sci-fate	technology_names	sci-fate
+scNT-seq	-	-
+miRNA-seq	technology_names	small RNA-seq
+Ribo-seq	technology_names	Ribo-seq
+Ribosomal profiling	technology_names	Ribo-seq
+ribosome footprinting	technology_names	Ribo-seq
+CUT&RUN	technology_names	CUT&RUN
+HiChIP	technology_names	HiChIP
+ChIP-Seq	technology_names	ChIP-seq
+ATAC-seq	technology_names	ATAC-seq
+Bisulfite-Seq	technology_names	bisulfite sequencing
+ncRNA-Seq	technology_names	small RNA-seq
+Drop-seq	technology_names	Drop-seq
+inDrops	technology_names	inDrops
+CEL-Seq2	technology_names	CEL-Seq
+MARS-seq	technology_names	MARS-seq
+10x Genomics Chromium	general_names	10x Genomics
+10x Chromium	general_names	10x Genomics
+10x	general_names	10x Genomics
+10x Genomics	general_names	10x Genomics
+10x v3	general_names	10x Genomics
+10x Chromium v3	general_names	10x Genomics
+10x Genomics single-cell RNA-seq	general_names	10x Genomics
+scRNA-seq (10x Genomics)	general_names	10x Genomics
+10x Multiome	general_names	10x Multiome
+10x Multiome (RNA)	general_names	10x Multiome
+10x Multiome Gene Expression	support_list	10x Multiome, gene expression
+Chromium Next GEM Single Cell 3' Kit v3.1	support_list	10x Chromium 3' gene expression
+Chromium Single Cell 3' Reagent Kits v2	support_list	10x Chromium 3' gene expression
+10x Genomics Single Cell 3′ v3	support_list	10x Chromium 3' gene expression
+10x 3′ v3	support_list	10x Chromium 3' gene expression
+10x 3’ v3	support_list	10x Chromium 3' gene expression
+10X 3 prime v3	support_list	10x Chromium 3' gene expression
+10x 3-prime v3	support_list	10x Chromium 3' gene expression
+snRNA-seq (10x Genomics 3' v3)	support_list	10x Chromium 3' gene expression
+10x Chromium 5'	support_list	10x Chromium 5' gene expression
+Chromium Next GEM Single Cell 5' v2	support_list	10x Chromium 5' gene expression
+GEM-X 3' v4	support_list	10x Chromium 3' gene expression
+Perturb-seq (10x 3' v3)	support_list	10x Chromium 3' gene expression
+BD Rhapsody	support_list	BD Rhapsody whole transcriptome
+BD Rhapsody WTA	support_list	BD Rhapsody whole transcriptome
+Smart-seq3	support_list	Smart-seq3
+Smart-seq 3	support_list	Smart-seq3
+SPLiT-seq	support_list	SPLiT-seq, as published in 2018
+Smart-seq2	support_list	Smart-seq2
+SMART-seq 2	support_list	Smart-seq2
+Smart-seqII	support_list	Smart-seq2
+SMART-Seq v4	support_list	SMART-Seq
+SMARTSeq v4	support_list	SMART-Seq
+SMART-Seq v4 Ultra Low Input RNA Kit	support_list	SMART-Seq
+SMART-Seq HT	support_list	SMART-Seq
+SMARTer	support_list	SMARTer
+SMARTer Stranded Total RNA-Seq	support_list	SMARTer
+NEBNext Single Cell/Low Input RNA Library Prep Kit	support_list	NEBNext Single Cell/Low Input
+QuantSeq	support_list	QuantSeq
+Quant-Seq	support_list	QuantSeq
+QuantSeq 3' mRNA-Seq	support_list	QuantSeq
+QuantSeq 3′ mRNA-Seq	support_list	QuantSeq
+QuantSeq 3' mRNA-Seq Library Prep Kit FWD (Lexogen)	support_list	QuantSeq
+TagSeq	support_list	TagSeq
+3' Tag-Seq	support_list	TagSeq
+Ovation RNA-seq	support_list	Ovation
+NuGEN Ovation RNA-Seq System V2	support_list	Ovation
+bulk RNA-seq	support_list	Bulk RNA-seq
+bulk RNAseq	support_list	Bulk RNA-seq
+paired-end RNA-seq	general_names	RNA-seq
+RNA-Seq	general_names	RNA-seq
+RNAseq	general_names	RNA-seq
+RNA sequencing	general_names	RNA-seq
+mRNA-seq	general_names	RNA-seq
+total RNA-seq	general_names	RNA-seq
+poly(A) RNA-seq	general_names	RNA-seq
+strand-specific RNA-seq	general_names	RNA-seq
+transcriptome sequencing	general_names	RNA-seq
+scRNA-seq	general_names	single-cell RNA-seq
+Single cell RNA seq	general_names	single-cell RNA-seq
+snRNA-seq	general_names	single-nucleus RNA-seq
+single-nucleus RNA sequencing	general_names	single-nucleus RNA-seq
+mRNA	general_names	RNA-seq
+smart-seq mrna	support_list	SMART-Seq
+smart-seq® ultra low	support_list	SMART-Seq
+smarter® stranded	support_list	SMARTer
+clontech smarter ultra low	support_list	SMARTer
+clontech smart-seq® v4 ult	support_list	SMART-Seq
+ovation® rna-seq system v2	support_list	Ovation
+ovation rnaseq v2	support_list	Ovation
+ovation® solo	support_list	Ovation
+quantseq 3’mrna-seq	support_list	QuantSeq
+quantseq™ 3’mrna-seq	support_list	QuantSeq
+3’quantseq	support_list	QuantSeq
+lexogen quant-seq library prep	support_list	QuantSeq
+nebnext® single cell/low input rna library	support_list	NEBNext Single Cell/Low Input
+nebnext low input rna library prep kit	support_list	NEBNext Single Cell/Low Input
+smart-3seq	technology_names	Smart-3SEQ
+10x Multiome ATAC-seq	support_list	10x Multiome, ATAC
+Multiome scATAC-seq	support_list	10x Multiome, ATAC
+10x Multiome snATAC-seq	general_names	10x Multiome
+10x Multiome (snRNA-seq + snATAC-seq)	general_names	10x Multiome
+Chromium Single Cell Multiome ATAC + Gene Expression	general_names	10x Multiome
+Chromium Next GEM Single Cell Multiome ATAC + Gene Expression kit	general_names	10x Multiome
+10x Genomics Chromium Next GEM Single Cell Multiome ATAC + Gene Expression	general_names	10x Multiome
+Chromium Single Cell Multiome Gene Expression	support_list	10x Multiome, gene expression
+Chromium 5' gene expression kit	general_names	10x Genomics
+Chromium Single Cell 3' reagent	general_names	10x Genomics
+Chromium Next GEM Single Cell Fixed RNA Sample Preparation Kit	technology_names	10x Flex
+Parse Biosciences	technology_names	Parse Evercode
+Parse Biosciences split-pool combinatorial barcoding	technology_names	Parse Evercode
+Parse WT Mega v2	technology_names	Parse Evercode
+TRAP-seq	support_list	TRAP-seq
+translating ribosome affinity purification (TRAP)	support_list	TRAP-seq
+TRAP RNA-seq	support_list	TRAP-seq
+RiboTag	support_list	RiboTag
+RiboTag-seq	support_list	RiboTag
+polysome RNA-seq	support_list	polysome RNA-seq
+polysome profiling	support_list	polysome RNA-seq
+polysome-associated RNA-seq	general_names	RNA-seq
+RIP-seq	technology_names	RIP-seq
+nuclear RNA-seq	general_names	RNA-seq
+10x 5' v2	support_list	10x Chromium 5' gene expression
+SMARTer Stranded Total RNA-Seq Kit v3 - Pico Input Mammalian	support_list	SMARTer
+STRT-seq	technology_names	STRT-seq
+BD Rhapsody Single-Cell Analysis System	support_list	BD Rhapsody whole transcriptome
+BD Rhapsody 3' WTA kit	support_list	BD Rhapsody whole transcriptome
+10x Genomics Visium Spatial Gene Expression kit	technology_names	10x Visium
+CITE-seq	general_names	single-cell RNA-seq
+Perturb-seq	general_names	single-cell RNA-seq
+CROP-seq	general_names	single-cell RNA-seq
+Perturb-seq (10x 3' v3.1)	support_list	10x Chromium 3' gene expression
+TruSeq Stranded mRNA	general_names	RNA-seq
+TruSeq Stranded Total RNA	general_names	RNA-seq
+Illumina Stranded mRNA Prep	general_names	RNA-seq
+m6A RNA-seq	technology_names	m6A sequencing
+MeRIP-seq	technology_names	m6A sequencing
+circular RNA-seq	technology_names	circular RNA-seq
+circRNA-seq	technology_names	circular RNA-seq
+nascent RNA sequencing	technology_names	nascent RNA-seq
+chromatin-associated RNA-seq	technology_names	chromatin-associated RNA-seq
+targeted RNA-seq	technology_names	targeted RNA-seq
+RNA exome capture sequencing	technology_names	targeted RNA-seq
+extracellular vesicle RNA-seq	technology_names	extracellular vesicle RNA-seq
+Nanopore direct RNA-seq	technology_names	long-read RNA-seq
+long-read RNA-seq	technology_names	long-read RNA-seq
+PacBio Iso-Seq	technology_names	long-read RNA-seq
+10x 3'	support_list	10x Chromium 3' gene expression
+10x 5'	support_list	10x Chromium 5' gene expression
+BD Rhapsody Enhanced	support_list	BD Rhapsody whole transcriptome
+HTO	-	-
+ADT	-	-
+ssRNA-seq	general_names	RNA-seq
+lncRNA-seq	general_names	RNA-seq
+3' RNA-seq	general_names	RNA-seq
+single nuclei RNA sequencing	general_names	single-nucleus RNA-seq
+10X sc-RNA-seq	general_names	10x Genomics
+GEM-X OCM	general_names	10x Genomics
+GEM-X 5' v3	support_list	10x Chromium 5' gene expression
+Drop-seq scRNA-seq	technology_names	Drop-seq
+Single cell RNA seq using Dropseq	technology_names	Drop-seq
+inDrops single-cell RNA-seq	technology_names	inDrops
+GEXSCOPE Single Nucleus RNA-seq Kit (Singleron)	technology_names	Singleron GEXSCOPE
+DNBelab C4 scRNA-seq	technology_names	DNBelab C4
+sciRNAseq	technology_names	sci-RNA-seq
+eCLIP RNA-seq	technology_names	CLIP-seq
+PAR-CLIP	technology_names	CLIP-seq
+CAGE of total RNA	technology_names	CAGE
+TAIL-seq mRNA	technology_names	poly(A)-site sequencing
+PRO-seq	technology_names	nascent RNA-seq
+TT-seq RNA sequencing	technology_names	nascent RNA-seq
+RNA immunoprecipitation followed by RNA sequencing	technology_names	RIP-seq
+RNA of extracellular vesicles, Ovation RNA-Seq System V2	technology_names	extracellular vesicle RNA-seq
+10x scATAC	technology_names	single-cell ATAC-seq
+10x snATAC-seq	technology_names	single-cell ATAC-seq
+10x Genomics snATAC	technology_names	single-cell ATAC-seq
+single-nucleus ATAC (10x)	technology_names	single-cell ATAC-seq
+10x 3' v3 and scTCR	technology_names	V(D)J
+direct RNA-seq	technology_names	long-read RNA-seq
+direct RNA sequencing	technology_names	long-read RNA-seq
+snRNA-seq DroNc-seq	technology_names	DroNc-seq
+Smart-3-seq	technology_names	Smart-3SEQ
+SMART-Seq v4 3' DE Kit	technology_names	SMART-Seq 3' DE
+SMART-Seq mRNA 3′ DE	technology_names	SMART-Seq 3' DE
+Smart-seq-total	technology_names	Smart-seq-total
+scifi-RNA-seq (combinatorial indexing)	technology_names	scifi-RNA-seq
+sci-Plex (combinatorial indexing)	technology_names	sci-Plex
+TCRs, 10x 5' v2	technology_names	V(D)J
+B cell receptors 10x 5'	technology_names	V(D)J
+exosomes RNA-seq	technology_names	extracellular vesicle RNA-seq
+10x VisiumHD	technology_names	10x Visium
+Smart-seq 3 sequencing	support_list	Smart-seq3
+SMART-Seq v4 Ultra Low Input RNA Kit for Sequencing	support_list	SMART-Seq
+metabolic labeling RNA-seq	technology_names	4sU labelling
+paired-end single-cell RNA-seq	general_names	single-cell RNA-seq
+SPLiT-seq paired-end RNA-seq	support_list	SPLiT-seq, as published in 2018
+CUT and Tag-seq	technology_names	CUT&Tag
+CUTnRUN	technology_names	CUT&RUN
+SMART-Seq Total RNA Pico Input	support_list	SMART-Seq
+single-cell combinatorial indexing RNA sequencing	technology_names	sci-RNA-seq
+10x ATAC	technology_names	ATAC-seq
+BD Rhapsody ATAC	technology_names	ATAC-seq
+10x ARC ATAC-seq	support_list	10x Multiome, ATAC
+10x 3' v3 Targeted Gene Expression	technology_names	targeted RNA-seq
+BD Rhapsody Human Immune Response panel	technology_names	BD Rhapsody Targeted
+BD Rhapsody T Cell Expression Panel	technology_names	BD Rhapsody Targeted
+BD Rhapsody WTA with an AbSeq panel	support_list	BD Rhapsody whole transcriptome
+N6-methyladenosine RNA-seq	technology_names	m6A sequencing
+4-thiouridine RNA-seq	technology_names	4sU labelling
+ribosome footprints RNA-seq	technology_names	Ribo-seq
+total RNA-seq, circular RNAs	technology_names	circular RNA-seq
+miRNA RNA-seq	technology_names	small RNA-seq
+SMARTer microRNA-Seq Kit	technology_names	small RNA-seq
+10x 3' v3 long reads	technology_names	long-read RNA-seq
+RIP RNA-seq	technology_names	RIP-seq
+SLAM-QuantSeq	technology_names	SLAM-seq
+polysome-seq	support_list	polysome RNA-seq
+lncRNA sequencing	general_names	RNA-seq
+Smart-seq-total RNA-seq	technology_names	Smart-seq-total

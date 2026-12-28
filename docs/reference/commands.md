@@ -74,7 +74,7 @@ reads and tests itself.
 | --- | --- | --- |
 | `seqforge kb list` | List every technology | |
 | `seqforge kb show` | Print one technology's entry as JSON | |
-| `seqforge kb lint` | Check every entry against its schema | |
+| `seqforge kb lint` | Check every entry against its schema, and the support list | |
 | `seqforge kb roundtrip` | Make fake reads for one technology and check that seqforge recognizes them | |
 | `seqforge kb e2e` | Run fake reads through the aligner and check the count table against what went in | Genome, and the STAR aligner |
 | `seqforge kb e2e-introns` | The same, with reads from introns, to check that the two ways of counting differ as they should | Genome, and the STAR aligner |
