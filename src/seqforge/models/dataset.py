@@ -23,7 +23,7 @@ processed many ways.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -274,8 +274,8 @@ class DatasetProvenance(BaseModel):
     #: written before it has nothing to gate against, so compose must either refuse a manifest it
     #: should read or skip the gate in silence.
     #:
-    #: Empty on a manifest written before this field existed, which is why every reader goes through
-    #: :meth:`reads_in_run` rather than indexing the dict.
+    #: The format check asks for one count for each data file. A manifest in memory can lack them,
+    #: which is why every reader goes through :meth:`reads_in_run` rather than indexing the dict.
     estimated_reads: dict[Sha256, Annotated[int, Field(ge=0)]] = Field(default_factory=dict)
 
     def reads_in_run(self, file_shas: Iterable[str]) -> int | None:
@@ -303,6 +303,12 @@ class DatasetProvenance(BaseModel):
         return min(count for count in counts if count is not None)
 
 
+#: The one format of the file that the check accepts. A field added to, renamed in or dropped from
+#: ``library`` or ``experiment`` always raises it, an optional field too: the dataset hash covers every
+#: field of the two, so no file written before the change would match its own hash any more.
+MANIFEST_FORMAT: Final = 1
+
+
 class DatasetManifest(BaseModel):
     """A finished assay: what the bench did. Two truths, two authorities, one lifetime.
 
@@ -313,12 +319,15 @@ class DatasetManifest(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    #: The number of the file's format. No hash covers it, so it never moves a dataset's identity.
+    format: Literal[1] = MANIFEST_FORMAT
     library: LibrarySection
     experiment: ExperimentSection
     provenance: DatasetProvenance
 
 
 __all__ = [
+    "MANIFEST_FORMAT",
     "ArchiveProject",
     "AssayLabel",
     "DatasetManifest",

@@ -8,6 +8,8 @@ which is what lets one stage body serve both a standalone verb and the one-pass 
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -17,6 +19,7 @@ import yaml
 from pydantic import ValidationError
 
 from ..io.taxonomy import resolve as resolve_organism
+from ..manifest import ManifestRefused, load_manifest
 from ..models.dataset import DatasetManifest
 from ..models.processing import ProcessingManifest
 
@@ -95,12 +98,20 @@ def _auto_cpus(cpus: int) -> int:
     return max(1, min(8, os.cpu_count() or 1))
 
 
-def _load_manifest(path: Path) -> DatasetManifest:
+@contextmanager
+def _manifest_refusals() -> Iterator[None]:
+    """Turn a manifest that the format check refuses into the verb's own refusal, on stderr."""
     try:
-        return DatasetManifest.model_validate(yaml.safe_load(path.read_text()))
-    except (OSError, ValidationError, ValueError) as exc:
-        typer.echo(f"cannot read manifest {path}: {exc}", err=True)
-        raise typer.Exit(2) from exc
+        yield
+    except ManifestRefused as exc:
+        _emit(_StageOut(exc.said, exc.code, err=True))
+
+
+def _load_manifest(path: Path) -> DatasetManifest:
+    """The manifest a verb works from. Exit 3 when its check rejects it, 2 when it cannot be read."""
+    with _manifest_refusals():
+        manifest = load_manifest(path)
+    return manifest
 
 
 def _load_processing(path: Path) -> ProcessingManifest:

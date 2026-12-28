@@ -68,6 +68,7 @@ nav:
       - The study workflow in detail: study-workflow.md
       - The bounds file: formats/bounds.md
       - The reading file: formats/reading.md
+      - The manifest file: formats/manifest.md
       - Files from the hand work: hand-work-files.md
       - Knowledge base:
           - Overview: kb/index.md

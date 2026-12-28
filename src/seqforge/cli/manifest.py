@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import typer
-import yaml
 
 from .. import __version__
 from ..io import DEFAULT_REGISTRY
@@ -19,11 +18,15 @@ from ..io.taxonomy import TaxonomyUnavailable
 from ..kb import list_spec_ids, load_spec
 from ..manifest import (
     FillError,
+    ManifestRefused,
+    check_manifest,
     dataset_content_hash,
     dataset_uris,
     exit_code_for_report,
     experiment_from_metadata,
     fill_manifest,
+    manifest_text,
+    part_problems,
     validate_manifest,
 )
 from ..models.assertion import Assertion
@@ -38,7 +41,7 @@ from ..resolve import (
     resolve_runs,
 )
 from ..workspace import legacy_state_dir, state_dir
-from ._common import _auto_cpus, _emit, _load_manifest, _resolve_organism, _StageOut
+from ._common import _auto_cpus, _emit, _manifest_refusals, _resolve_organism, _StageOut
 from .root import manifest_app
 
 if TYPE_CHECKING:
@@ -195,17 +198,22 @@ def _fill_one_assay(
         read_lengths={o.file.sha256: o.read_length.mode for o in observations},
     )
     state.mkdir(parents=True, exist_ok=True)
-    payload = yaml.safe_dump(manifest.model_dump(mode="json"), sort_keys=True)
+    # The rules between the parts that the format check applies to the file, asked before it is one.
+    problems = part_problems(manifest)
     # manifest.yaml exists only if it validated clean; otherwise it stays a draft (see _write_manifest).
-    target = _write_manifest(state, payload, ok=report.ok)
-    out: dict[str, object] = {"manifest": str(target), "report": report.model_dump(mode="json")}
+    target = _write_manifest(state, manifest_text(manifest), ok=report.ok and not problems)
+    out: dict[str, object] = {
+        "manifest": str(target),
+        "problems": problems,
+        "report": report.model_dump(mode="json"),
+    }
     if note_workspace is not None and (old := legacy_state_dir(note_workspace)) is not None:
         out["note"] = (
             f"{old} is from an older seqforge, which hid its state behind a dot. State now lives in "
             f"{state}/ because it is the output, not plumbing. Nothing reads the old directory; "
             f"delete it when you have what you need."
         )
-    return _StageOut(out, exit_code_for_report(report))
+    return _StageOut(out, 3 if problems else exit_code_for_report(report))
 
 
 def _fill_manifest_pipeline(
@@ -654,18 +662,33 @@ def _assertions_and_subjects(path: Path | None) -> tuple[list[Assertion], list[A
 def manifest_validate(
     manifest_path: Path = typer.Argument(..., help="Path to a manifest.yaml."),
 ) -> None:
-    """Validate a manifest. Exit 3 on a Blocker, 4 on an open Conflict."""
-    report = validate_manifest(_load_manifest(manifest_path))
-    typer.echo(json.dumps(report.model_dump(mode="json"), indent=2))
-    raise typer.Exit(exit_code_for_report(report))
+    """Check one manifest file against the current format.
+
+    Prints one JSON object: the file, the format number the check accepts, whether the file is
+    valid, and its problems, each naming a field, the reason and the `manifest fill` that corrects
+    it. For a file of the right shape the object also holds its blockers and its warnings. Exit 0
+    for a valid file, with or without warnings; 3 for a rejected one; 2 for a file that cannot be
+    read.
+    """
+    with _manifest_refusals():
+        check = check_manifest(manifest_path)
+    _emit(_StageOut(check.answer(), 0 if check.valid else 3))
 
 
 @manifest_app.command("hash")
 def manifest_hash_cmd(
     manifest_path: Path = typer.Argument(..., help="Path to a manifest.yaml."),
 ) -> None:
-    """Print the dataset manifest's content hash and whether it matches the recorded one."""
-    manifest = _load_manifest(manifest_path)
+    """Print the dataset manifest's content hash and whether it matches the recorded one.
+
+    Prints both hashes for a file that `manifest validate` rejects too, as long as its shape is
+    right. Without the right shape there is nothing to hash: exit 3, with the check's answer.
+    """
+    with _manifest_refusals():
+        check = check_manifest(manifest_path)
+        if check.manifest is None:
+            raise ManifestRefused(check.answer(), 3)
+    manifest = check.manifest
     content = dataset_content_hash(manifest)
     typer.echo(
         json.dumps(

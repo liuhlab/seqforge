@@ -4,8 +4,8 @@ description: >-
   Assemble, validate and hash the two machine-independent manifests with
   `seqforge manifest fill|validate|hash` (the dataset: what the data IS) and
   `seqforge processing new|validate|hash` (the recipe: what to DO with it). Use
-  when building either, fixing validation Blockers, or asked why one was refused.
-  Loop until validate passes clean — a manifest is only written once it does.
+  when building either, or asked why one was refused. Never edit `manifest.yaml`:
+  correct what `fill` was given and run it again until validate passes clean.
 ---
 
 # seqforge manifest + processing
@@ -110,12 +110,23 @@ What IS surfaced is two instructions disagreeing at the same precedence (exit 4)
 
 ## Validate is the contract, not a formality
 
-`validate` returns structured `Blocker`s and a nonzero exit. Every `remedy` is actionable by
-contract. Loop: fix → re-validate → repeat. `manifest.yaml` is written **only** after a clean pass;
-until then it is `manifest.draft.yaml`.
+`manifest validate` checks the file against its format, `docs/formats/manifest.md`. It prints
+`problems` and `Blocker`s and exits 3 when it rejects the file, 2 when it cannot read it. Every verb
+that reads a manifest runs the same check first. `manifest.yaml` is written **only** after a clean
+pass; until then it is `manifest.draft.yaml`.
+
+Loop: correct what `fill` was given → run `manifest fill` again → repeat. **Never edit the file**,
+the draft included. It records the hash of its `library` and `experiment`, so every verb refuses one
+where they changed. Each problem names the flag that sets the value, where there is one:
+
+- the organism: `--organism`
+- the samples, the accessions or the project: `--accession` or `--records`
+- a tie between two chemistries: `--assert-chemistry`
+
+No flag sets anything else, because the bytes decide it.
 
 A `PostToolUse` hook re-runs `validate` after any manifest edit, because the model does not get to
-decide whether its own edit was valid. If it blocks, the manifest is wrong — not the hook.
+decide whether its own edit was valid. If it blocks, run `manifest fill` again.
 
 Two refusals worth recognizing on sight:
 

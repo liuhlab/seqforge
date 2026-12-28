@@ -146,7 +146,7 @@ class ArbitrationResponse(BaseModel):
 
 
 class ValidationReport(BaseModel):
-    """The output of ``manifest validate``."""
+    """What the validator of a manifest or of a recipe found."""
 
     ok: bool
     blockers: list[Blocker]

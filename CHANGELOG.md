@@ -36,9 +36,28 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 - `seqforge kb lint` also checks that list, and the table of technologies that seqforge does not
   take. Its JSON has a new key, `support_list`, with the problems it found, and it exits 3 on any. An
   entry with a pipeline has to be on one line of the list.
+- `manifest.yaml` has a written format, on the new page "The manifest file", and a format number: its
+  first line is `format: 1`. `seqforge manifest validate` checks a file against it and rejects a
+  field that is missing, unknown or misspelled, a value of the wrong type, a file whose content no
+  longer matches its `dataset_hash`, and a file whose parts disagree. Each problem names the field
+  and the `manifest fill` flag that corrects it. A manifest written before has no `format` line and
+  is rejected. If it has the fields of the page, add the line `format: 1` at the top: no dataset
+  hash and no `run_id` changes. Otherwise run `manifest fill` again.
 
 ### Changed
 
+- `seqforge manifest validate` prints `file`, `format`, `valid` and `problems`, with `blockers` and
+  `warnings` once the shape of the file is right, as `study check-bounds` does. It printed `ok`,
+  `blockers`, `conflicts` and `warnings`. It exits 0 for a valid file, 3 for a rejected one and 2
+  for one it cannot read, and never 4.
+- `seqforge manifest fill` applies the same rules before it writes `manifest.yaml`. If one fails, it
+  writes `manifest.draft.yaml`, lists the `problems` and exits 3. The file is also shorter: a short
+  list or a small group of fields takes one line.
+- Every command that reads a manifest now runs that check first: `compose`, `run`, `processing new`,
+  `processing validate --dataset`, `project metadata` and `report`. Each exits 3 on a manifest whose
+  `library` or `experiment` changed after `manifest fill` wrote it, or that has no `format: 1` line,
+  and says how to correct it. Until now they used such a file without a word. `manifest hash` still prints both hashes. The
+  hook that runs after an agent edits a manifest answers `block` and names `manifest fill`.
 - When bulk RNA-seq wins a run, seqforge now runs five checks before the run compiles as bulk.
   They look for a library that pools many samples behind a barcode inside a read, such as
   DRUG-seq. The checks are values that repeat at a fixed position in a read called cDNA, a cDNA

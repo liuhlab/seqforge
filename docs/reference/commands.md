@@ -51,13 +51,17 @@ it may spend, required) and `--keys` (a file of Series ids, one per line).
 | `seqforge harvest extract` | Ask a model to read claims out of a document, each with a quote | Gateway |
 | `seqforge harvest verify` | Find each quote in the document again and check that it backs its value | |
 | `seqforge manifest fill` | Write the dataset manifest: what the data is | Network or the record store with `--accession` |
-| `seqforge manifest validate` | Check a manifest | |
+| `seqforge manifest validate` | Check one [manifest file](../formats/manifest.md) against its format | |
 | `seqforge manifest hash` | Print a manifest's content hash, and whether it matches the one recorded | |
 | `seqforge processing new` | Write a recipe: what to do with the data, such as the genome to align to | |
 | `seqforge processing validate` | Check a recipe | |
 | `seqforge processing hash` | Print a recipe's content hash, and whether it matches the one recorded | |
 | `seqforge compose` | Compile a manifest and a recipe into a Snakefile, its config and its table of input files | Genome |
 | `seqforge project metadata` | Rewrite the sample table and the project file from each assay's manifest | |
+
+Every command that reads a manifest, `report` included, checks it first as `manifest validate` does.
+It exits 3 on a manifest whose `library` or `experiment` changed after `manifest fill` wrote it.
+`manifest hash` still prints both hashes of such a file.
 
 [Compile step by step](../tutorials/step-by-step.md) runs these in order on a real dataset.
 
@@ -133,7 +137,7 @@ The Snakefile calls these after alignment. Each needs the cluster.
 | `seqforge hook install` | Add seqforge's guards for Claude Code to `.claude/settings.json` | |
 | `seqforge hook check` | Check that each installed guard fires | |
 | `seqforge hook pre-tool-use` | The guard that stops a whole-file FASTQ read or an absolute path in a manifest | |
-| `seqforge hook post-tool-use` | The guard that checks a manifest again after each edit | |
+| `seqforge hook post-tool-use` | The guard that checks a manifest after each edit, and sends Claude back to `manifest fill` | |
 | `seqforge hook stop` | The guard that keeps Claude from ending its turn while a question is open | |
 
 ## Exit codes

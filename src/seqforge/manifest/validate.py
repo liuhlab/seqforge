@@ -1,8 +1,8 @@
-"""``manifest validate`` — refusal is an exit code, not a vibe.
+"""What a manifest and a recipe must hold — refusal is an exit code, not a vibe.
 
 Returns a structured :class:`ValidationReport`; the CLI maps it to the uniform exit contract
 (``0`` OK, ``3`` BLOCKED, ``4`` NEEDS_HUMAN). ``manifest.yaml`` is written **only** after a clean
-validate.
+validate. ``manifest validate`` never answers ``4``, because a file holds no open conflict.
 
 Type-level guards (the ``Uri`` validator's absolute-path rejection, the ``AssayTerm`` CURIE pattern,
 the ``Sha256`` pattern) already fail at *construction*; this pass owns the checks Pydantic cannot do
@@ -165,7 +165,10 @@ def validate_manifest(
                             f"sample {sample.sample_id!r} references {uri!r}, which is not in the "
                             "library file inventory."
                         ),
-                        remedy="Add the file to library.files, or correct the sample's file_uris.",
+                        remedy=(
+                            "Run `seqforge manifest fill` again on every data file of the dataset, "
+                            "with --accession or --records to set the samples."
+                        ),
                         subject=BlockerSubject(
                             kind="field", ref=f"experiment.samples.{sample.sample_id}"
                         ),

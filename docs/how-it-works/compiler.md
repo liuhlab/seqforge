@@ -121,7 +121,8 @@ sequencer and produced those bytes, and nothing you decide later changes that.
   hash is computed from what it says about the library and the experiment. The same data gives the
   same hash, on any machine.
 - **Written once.** A finished manifest is never rewritten when you change your mind about
-  processing.
+  processing. Every command refuses a manifest whose `library` or `experiment` changed after
+  `manifest fill` wrote it.
 - **No machine paths.** The genome is a UCSC id plus a registered annotation name, software is a
   named environment, and data is a web or archive address. The manifest means the same thing on
   any machine.

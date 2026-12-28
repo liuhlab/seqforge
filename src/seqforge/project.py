@@ -15,6 +15,7 @@ from typing import Any
 
 import yaml
 
+from .manifest import load_manifest
 from .models.blocker import BlockerSubject, ValidationWarning
 from .models.dataset import DatasetManifest
 from .study.folder import StudyFolder
@@ -192,19 +193,17 @@ def write_project_views(
     """Write ``sample_metadata.tsv`` + ``project.yaml`` at the project top and return their paths.
 
     ``assays`` is one dict per assay carrying at least ``chemistry``, ``subdir``, ``n_samples`` and a
-    ``manifest`` path (optionally ``pipeline``/``snakefile``); the manifests are loaded to build the
-    flat table. Written even for a single-assay project — the "one study" view is always useful. Paths
-    in ``project.yaml`` are stored relative to ``workspace`` so the index is portable.
+    ``manifest`` path (optionally ``pipeline``/``snakefile``); the manifests are loaded, through
+    their check, to build the flat table. Written even for a single-assay project — the "one study"
+    view is always useful. Paths in ``project.yaml`` are stored relative to ``workspace`` so the index
+    is portable.
 
     With a ``study``, its reading is joined into the table (:func:`join_study`), and what the join
     said is returned third; without one, the third is ``None`` and the table is the manifests' alone.
     """
     root = state_dir(workspace)
     root.mkdir(parents=True, exist_ok=True)
-    manifests = [
-        DatasetManifest.model_validate(yaml.safe_load(Path(a["manifest"]).read_text()))
-        for a in assays
-    ]
+    manifests = [load_manifest(Path(a["manifest"])) for a in assays]
     columns, rows = sample_metadata_table(manifests)
     joined = None
     if study is not None:
