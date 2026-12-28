@@ -6,7 +6,9 @@ usually one Sample, with an id such as `GSM9703838`.
 
 **seqforge gives no verdicts yet.** This page is the rule that a verdict follows. It does not
 describe what a run does today. A run can still compile a library that this page refuses, with no
-warning, so check your libraries against this page before you trust their counts.
+warning, so check your libraries against this page before you trust their counts. The
+[verdict file](../formats/library-verdicts.md) has a written format already, and no command writes it
+yet.
 
 ## The rule
 

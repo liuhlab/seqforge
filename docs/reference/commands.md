@@ -58,6 +58,7 @@ it may spend, required) and `--keys` (a file of Series ids, one per line).
 | `seqforge processing hash` | Print a recipe's content hash, and whether it matches the one recorded | |
 | `seqforge compose` | Compile a manifest and a recipe into a Snakefile, its config and its table of input files | Genome |
 | `seqforge project metadata` | Rewrite the sample table and the project file from each assay's manifest | |
+| `seqforge verdicts validate` | Check one [verdict file](../formats/library-verdicts.md) against its format. No command writes that file yet | |
 
 [Compile step by step](../tutorials/step-by-step.md) runs these in order on a real dataset.
 
