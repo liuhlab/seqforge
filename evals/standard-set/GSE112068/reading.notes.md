@@ -36,3 +36,12 @@ The reading format changed, and the reading was rewritten to it. No claim's text
 - Item 6: an untreated sample in a study that treats now writes its text. `treatment: control` on
   the three unexposed rows is that form, so the verdict's suggested `na` is no longer allowed by the
   format. The claims are unchanged.
+
+## Format 3 (2026-12-28)
+
+The reading format changed, and a session of `claude-opus-5-6` added its four new labels by hand.
+No other claim changed. The new claims have `p: null`: no model was asked for their probability.
+
+- `rna_type` is `whole_cell`, from the new passage 46. Passage 13 also names TRIzol, but only for
+  the two bleomycin doses.
+- `sample_mark`, `other_species` and `parental_copies` are `na`: no source raises them.

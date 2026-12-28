@@ -12,9 +12,12 @@
 #             na: "why"                     the label does not apply to this sample
 #   p:      the writing model's own estimate that the claim as written is right, given what `read`
 #           lists. Not calibrated.
-format: 2
+format: 3
 study: GSE235532
 models: {reading: claude-fable-5-2, probabilities: claude-fable-5-2}
+# claude-opus-5-6 added four labels by hand on 2026-12-28, for format 3: rna_type, sample_mark,
+# other_species and parental_copies. No model was asked for their probability, so p is null there.
+
 # Read: the Series record and all 24 sample records of GSE235532; the abstract and the main text of
 # pmid:38637528 (the article XML in the paper store, figure legends included; no supplement, no
 # figure image). The 24 BioSample records and two SRA experiment records were looked at and are
@@ -72,8 +75,11 @@ factors:
 shared:
   donor:             {na: "each library comes from a pool of 25 fly heads (passages 8, 28); no single animal", p: 0.95}
   assay:             {text: ChIP-Seq, term: "EFO:0002692", quoted: [9, 1], p: 0.99}
+  rna_type:          {na: "a ChIP-seq library, which holds DNA", p: null}
+  sample_mark:       {na: "each library holds the heads of one group of flies", p: null}
   control_type:      {na: "a pull-down library, not a background control", p: 0.98}
   species:           {text: Drosophila melanogaster, term: "NCBITaxon:7227", quoted: [4], p: 0.99}
+  other_species:     {na: "only flies went into the library", p: null}
   sex:               {text: male, term: male, quoted: [7, 27], p: 0.97}
   development_stage: {text: adult, term: "FBdv:00005369", inferred: "mated males aged 3 or 40 days are adult flies", see: [7, 1], p: 0.97}
   tissue:            {text: head, term: "UBERON:0000033", quoted: [5, 6, 8, 28], p: 0.97}
@@ -81,6 +87,7 @@ shared:
   cell_line:         {na: "tissue taken from the animal", p: 0.99}
   disease:           {text: healthy, term: "PATO:0000461", inferred: "no disease or disease model is named; the groups differ by one mutation and by normal aging", see: [2], p: 0.8}
   strain:            {text: w1118, inferred: "the mutant was backcrossed to w1118 for seven generations, so w1118 is the genetic background of both genotypes", see: [26, 25], p: 0.8}
+  parental_copies:   {na: "the study counts no parental copies apart", p: null}
   treatment:         {na: "no treatment is described; the groups differ by genotype and age only", p: 0.9}
   dose:              {na: "no treatment", p: 0.9}
   duration:          {na: "no treatment", p: 0.9}

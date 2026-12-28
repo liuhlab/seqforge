@@ -9,9 +9,12 @@
 #   against: [passage numbers], optional beside any mark: the passages that say otherwise.
 #   p:      the writing model's own estimate that the claim as written is right, given `read`.
 #           On unknown it is the chance that the material read really does not say. Not calibrated.
-format: 2
+format: 3
 study: GSE117724
 models: {reading: claude-fable-5-2, probabilities: claude-fable-5-2}
+# claude-opus-5-6 added four labels by hand on 2026-12-28, for format 3: rna_type, sample_mark,
+# other_species and parental_copies. Passage 55 came with them. No model was asked for their
+# probability, so p is null there.
 read: [records, abstract, full_text]
 
 # Where the ontology ids below came from. Every id was looked up at the EBI's OLS4 on this date,
@@ -76,6 +79,7 @@ passages:
   52: {record: GSM3307374, field: Sample_title, quote: "nhr-86(ums12) R24 rep3"}
   53: {record: GSM3398125, field: Sample_title, quote: "VL648_DMSO"}
   54: {record: GSM3398126, field: Sample_title, quote: "VL648_R24"}
+  55: {record: [GSM3307357, GSM3307358, GSM3307359, GSM3307360, GSM3307361, GSM3307362, GSM3307363, GSM3307364, GSM3307365, GSM3307366, GSM3307367, GSM3307368, GSM3307369, GSM3307370, GSM3307371, GSM3307372, GSM3307373, GSM3307374], field: Sample_extract_protocol_ch1, quote: "RNA was isolated using TriReagent (Molecular Research Center, Inc.) and purified with RNeasy columns (Qiagen)"}
 
 # A factor names the label the study varied on purpose. Genotype was varied only among the 18
 # RNA-seq samples; the two ChIP-seq samples share one transgenic genotype that is not a level.
@@ -89,9 +93,12 @@ factors:
 shared:
   donor:             {na: "each library is a pool of many whole worms of one strain; there is no single animal", p: 0.9}
   assay:             {text: RNA-Seq, term: "EFO:0008896", quoted: [21, 22, 8, 3], p: 0.99}
+  rna_type:          {term: whole_cell, quoted: [55], p: null}
+  sample_mark:       {na: "each library holds one pool of worms of one strain", p: null}
   target:            {na: "RNA-seq of polyA-selected mRNA has no target", p: 0.99}
   control_type:      {na: "RNA-seq; no library is a background control, and the DMSO groups are the treatment baseline", p: 0.98}
   species:           {text: Caenorhabditis elegans, term: "NCBITaxon:6239", quoted: [14], p: 0.99}
+  other_species:     {na: "the study does not count the genes of the bacteria that the worms eat", p: null}
   sex:               {text: hermaphrodite, term: hermaphrodite, quoted: [6, 9], p: 0.95}
   age:               {unknown: "records and paper give a stage, not an age in hours or days", p: 0.9}
   development_stage: {text: L4, term: "WBls:0000038", quoted: [15, 17], p: 0.6}
@@ -99,6 +106,7 @@ shared:
   cell_type:         {na: "whole animals, not dissected or sorted", p: 0.97}
   cell_line:         {na: "live animals, not cultured cells", p: 0.99}
   disease:           {text: healthy, term: "PATO:0000461", inferred: "no passage names an infection or a disease state for the sequenced animals; the compound and the mutations are held under treatment and genotype", p: 0.8}
+  parental_copies:   {na: "the study counts no parental copies apart", p: null}
   duration:          {text: overnight, quoted: [18, 6], p: 0.95}
 
 samples:
@@ -215,6 +223,7 @@ samples:
   GSM3398125:
     biosample:    {id: B19, inferred: "one lysate of DMSO-exposed VL648 worms; strain VL648 appears in no RNA-seq library, so no RNA-seq library shares this biosample", see: [53, 29], p: 0.97}
     assay:        {text: ChIP-Seq, term: "EFO:0002692", quoted: [27, 2, 3], p: 0.99}
+    rna_type:     {na: "a ChIP-seq library, which holds DNA", p: null}
     target:       {text: NHR-86, quoted: [2, 28, 32, 31, 5], p: 0.97}
     control_type: {na: "an anti-GFP pull-down like the R24 library, not an input or IgG library; it is the treatment baseline, and the peaks were called as R24 against it", see: [33, 34], p: 0.85}
     genotype:     {text: "unc-119(ed3); wwIs22 [Pnhr-86::nhr-86ORF::GFP unc-119(+)]", quoted: [30, 31], p: 0.97}
@@ -225,6 +234,7 @@ samples:
   GSM3398126:
     biosample:    {id: B20, inferred: "one lysate of R24-exposed VL648 worms; strain VL648 appears in no RNA-seq library, so no RNA-seq library shares this biosample", see: [54, 29], p: 0.97}
     assay:        {text: ChIP-Seq, term: "EFO:0002692", quoted: [27, 2, 3], p: 0.99}
+    rna_type:     {na: "a ChIP-seq library, which holds DNA", p: null}
     target:       {text: NHR-86, quoted: [2, 28, 32, 31, 5], p: 0.97}
     control_type: {na: "the signal library; no input or IgG library was deposited, though the paper says input was set aside", see: [10], p: 0.95}
     genotype:     {text: "unc-119(ed3); wwIs22 [Pnhr-86::nhr-86ORF::GFP unc-119(+)]", quoted: [30, 31], p: 0.97}

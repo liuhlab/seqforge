@@ -8,14 +8,18 @@
 #           read does not say), na: "why" (does not apply). The last three may add see: [passages].
 #   against: [passages], optional beside any mark: the passages that say otherwise.
 #   p:      the chance the claim as written is right, given what `read` lists.
-format: 2
+format: 3
 study: GSE241718
 models: {reading: claude-fable-5-2, probabilities: claude-fable-5-2}
+# claude-opus-5-6 added four labels by hand on 2026-12-28, for format 3: rna_type, sample_mark,
+# other_species and parental_copies. It also made assay name the kit, from the new passages 29 and
+# 30. No model was asked for the probability of any of these claims, so p is null there.
 read: [records, abstract, full_text]
 
 # Where the ontology ids below came from. Every id was looked up at the EBI's OLS4 on this date,
 # when the assay ids were added.
 ontology_snapshot: {source: "EBI OLS4 web search", date: 2026-11-21}
+# EFO:0700011 is newer: it was looked up there on 2026-12-28, when assay came to name the kit.
 
 # Each quote is one unbroken span copied from one field, always on one line.
 # record: each_sample means all eight sample records, in both Series, hold this quote in that field.
@@ -50,6 +54,9 @@ passages:
   26: {record: GSM7734328, field: Sample_title, quote: "FGG2_24M"}
   27: {record: GSM7734329, field: Sample_title, quote: "XX1_24M"}
   28: {record: GSM7734330, field: Sample_title, quote: "XX2_24M"}
+  29: {record: each_sample, field: Sample_data_processing, quote: "We used the Singleron GEXSCOPE® Single Nucleus RNA Library Kit for sequencing the obtained samples"}
+  # Passage 30 speaks against assay, as passage 19 does for the other two samples.
+  30: {record: [GSM7734325, GSM7734326, GSM7734327, GSM7734328, GSM7734329, GSM7734330], field: Sample_description, quote: "10x Genomics"}
 
 # A factor names a label the study varied on purpose. The two are crossed: 2 ages x 2 depots.
 # The paper compares the two depots with each other, so tissue has no baseline.
@@ -60,16 +67,20 @@ factors:
 # Inheritance, the whole rule: a sample has every claim under `shared`, except a label its own
 # row writes, and that claim replaces the shared one whole.
 shared:
-  assay:             {text: single-nucleus RNA-seq, term: "EFO:0009809", quoted: [2, 13, 12, 8], p: 0.97}
+  assay:             {text: Singleron GEXSCOPE® Single Nucleus RNA Library Kit, term: "EFO:0700011", quoted: [29, 13], against: [30], p: null}
+  rna_type:          {text: single-nucleus RNA-seq, term: nuclear, quoted: [2, 13], p: null}
+  sample_mark:       {na: "each library holds one fat depot of one mouse", p: null}
   target:            {na: "RNA-seq of nuclear RNA has no target", p: 0.99}
   control_type:      {na: "no library is a background control", p: 0.98}
   species:           {text: Mus musculus, term: "NCBITaxon:10090", quoted: [11], p: 0.99}
+  other_species:     {na: "only mouse nuclei went into the library", p: null}
   sex:               {text: female, term: female, quoted: [1, 7, 4], p: 0.98}
   cell_type:         {na: "nuclei of the whole fat depot, not sorted by cell type; the paper finds seven cell types in these libraries. The record's own 'cell type: Adipocytes' (passage 18) names the cell of interest", see: [8, 13], against: [18], p: 0.88}
   cell_line:         {na: "tissue taken from the animal", p: 0.99}
   disease:           {text: healthy, term: "PATO:0000461", inferred: "pathogen-free mice in a study of normal aging; no disease or disease model is named", see: [9], p: 0.92}
   genotype:          {text: wild type, inferred: "inbred C57BL/6J mice; records and paper name no mutation or transgene", see: [1, 7], p: 0.9}
   strain:            {text: C57BL/6J, quoted: [1, 7], p: 0.98}
+  parental_copies:   {na: "inbred mice, no cross", p: null}
   treatment:         {na: "no intervention: the mice only aged, on standard feed", p: 0.93}
   dose:              {na: "no treatment", p: 0.93}
   duration:          {na: "no treatment", p: 0.93}
@@ -81,14 +92,14 @@ samples:
   GSM7720368:
     biosample:         {id: B1, text: MM_VA_1, quoted: [21, 8], p: 0.92}
     donor:             {id: D1, inferred: "two mice per age group gave both depots; replicate 1 paired with SAT replicate 1 of the other Series by number, a guess", see: [5, 10], p: 0.5}
-    assay:             {text: single-nucleus RNA-seq, term: "EFO:0009809", quoted: [2, 13, 12, 8], against: [19, 20], p: 0.93}
+    assay:             {text: Singleron GEXSCOPE® Single Nucleus RNA Library Kit, term: "EFO:0700011", quoted: [29, 13], against: [19, 20], p: null}
     tissue:            {text: VAT, term: "UBERON:0003428", level: VAT, quoted: [15, 2, 5], p: 0.93}
     age:               {text: 2 months, value: 2, unit: month, level: young, quoted: [16, 1], p: 0.97}
     development_stage: {text: young, term: "MmusDv:0000062", quoted: [3, 4], p: 0.9}
   GSM7720369:
     biosample:         {id: B2, text: MM_VA_2, quoted: [22, 8], p: 0.92}
     donor:             {id: D2, inferred: "two mice per age group gave both depots; replicate 2 paired with SAT replicate 2 of the other Series by number, a guess", see: [5, 10], p: 0.5}
-    assay:             {text: single-nucleus RNA-seq, term: "EFO:0009809", quoted: [2, 13, 12, 8], against: [19, 20], p: 0.93}
+    assay:             {text: Singleron GEXSCOPE® Single Nucleus RNA Library Kit, term: "EFO:0700011", quoted: [29, 13], against: [19, 20], p: null}
     tissue:            {text: VAT, term: "UBERON:0003428", level: VAT, quoted: [15, 2, 5], p: 0.93}
     age:               {text: 2 months, value: 2, unit: month, level: young, quoted: [16, 1], p: 0.97}
     development_stage: {text: young, term: "MmusDv:0000062", quoted: [3, 4], p: 0.9}

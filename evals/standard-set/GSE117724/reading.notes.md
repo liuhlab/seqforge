@@ -42,3 +42,13 @@ The reading format changed, and the reading was rewritten to it. No claim's text
 - Item 10: the format now holds two compounds as a list of terms, and a duration as text only, as
   `overnight` already is. The R24 claims are left as written: R24 has no id, and adding DMSO would
   change a claim's value.
+
+## Format 3 (2026-12-28)
+
+The reading format changed, and a session of `claude-opus-5-6` added its four new labels by hand.
+No other claim changed. The new claims have `p: null`: no model was asked for their probability.
+
+- `rna_type` is `whole_cell` for the 18 RNA-seq libraries, from the new passage 55, and `na` for the
+  two ChIP-seq libraries, which hold DNA.
+- `other_species` is `na`: the worms ate bacteria, and the study does not count bacterial genes.
+- `sample_mark` and `parental_copies` are `na`: no source raises them.
