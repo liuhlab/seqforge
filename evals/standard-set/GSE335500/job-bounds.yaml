@@ -4,16 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE335500
-  inferred: 'code: the study starts from GSE335500'
-  p: null
-papers:
-- pmid:42570239
+- {id: GSE335500, inferred: 'code: the study starts from GSE335500', p: null}
+papers: ['pmid:42570239']
 left_out: []
 reason: Code kept GEO Series GSE335500; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE335500: APOE3 and APOE4 human astrocytes differentially modulate Alzheimer's disease pathology and
-    microglial responses in chimeric mice
-  pmid:42570239: APOE3 and APOE4 human astrocytes differentially modulate Alzheimer's disease pathology
-    and microglial responses in chimeric mice.
+  GSE335500: APOE3 and APOE4 human astrocytes differentially modulate Alzheimer's disease pathology and microglial responses in chimeric mice
+  pmid:42570239: APOE3 and APOE4 human astrocytes differentially modulate Alzheimer's disease pathology and microglial responses in chimeric mice.

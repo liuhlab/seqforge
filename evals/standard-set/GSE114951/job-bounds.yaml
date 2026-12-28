@@ -4,15 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE114951
-  inferred: 'code: the study starts from GSE114951'
-  p: null
-papers:
-- pmid:33473112
+- {id: GSE114951, inferred: 'code: the study starts from GSE114951', p: null}
+papers: ['pmid:33473112']
 left_out: []
 reason: Code kept GEO Series GSE114951; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
   GSE114951: Comparison of WT to atfs-1(null) & WT to atfs-1(et18) in C. elegans by deep sequencing
-  pmid:33473112: UPRmt scales mitochondrial network expansion with protein synthesis via mitochondrial
-    import in Caenorhabditis elegans.
+  pmid:33473112: UPRmt scales mitochondrial network expansion with protein synthesis via mitochondrial import in Caenorhabditis elegans.

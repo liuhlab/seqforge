@@ -25,83 +25,33 @@ study: GSE112068
 models:
   reading: deepseek/deepseek-flash
   probabilities: typesafe/jev-1.14.0
-read:
-- records
+read: [records]
 read_detail: The records of GSE112068 and their 23 sequenced samples; no paper.
 ontology_snapshot:
-  source: 'liulab-data ontology store: cellosaurus-57.0, chebi-257, cl-2026-11-13, efo-3.96.0, hsapdv-2025-01-23,
-    ncbitaxon-2026-11-26, pato-2026-10-01, uberon-2026-11-05'
+  source: 'liulab-data ontology store: cellosaurus-57.0, chebi-257, cl-2026-11-13, efo-3.96.0, hsapdv-2025-01-23, ncbitaxon-2026-11-26, pato-2026-10-01, uberon-2026-11-05'
   date: 2026-11-28
 passages:
   # ... passages 1 to 3 cut
-  4:
-    record: GSE112068
-    field: Series_summary
-    quote: bleomycin at 0 ug/ml, 2 ug/ml and 40 ug/ml for 2 h
-  5:
-    record:
-    - GSM3056966
-    - GSM3056967
-    - GSM3056968
-    field: Sample_characteristics_ch1
-    quote: 'dose: 0 ug/ml'
+  4: {record: GSE112068, field: Series_summary, quote: 'bleomycin at 0 ug/ml, 2 ug/ml and 40 ug/ml for 2 h'}
+  5: {record: [GSM3056966, GSM3056967, GSM3056968], field: Sample_characteristics_ch1, quote: 'dose: 0 ug/ml'}
   # ... passages 6 to 20 cut
-  21:
-    record: each_sample
-    field: Sample_library_strategy
-    quote: RNA-Seq
+  21: {record: each_sample, field: Sample_library_strategy, quote: RNA-Seq}
   # ... passages 22 to 25 cut
-  26:
-    record: each_sample
-    field: Sample_organism_ch1
-    quote: Homo sapiens
+  26: {record: each_sample, field: Sample_organism_ch1, quote: Homo sapiens}
 factors:
   # ... the factors treatment and time_point cut
-  dose:
-    levels:
-    - 0_ug_ml
-    - 2_ug_ml
-    - 40_ug_ml
-    baseline: 0_ug_ml
-    ordered: true
-    quoted:
-    - 4
-    p: 0.99
+  dose: {levels: [0_ug_ml, 2_ug_ml, 40_ug_ml], baseline: 0_ug_ml, ordered: true, quoted: [4], p: 0.99}
 shared:
-  species:
-    text: Homo sapiens
-    term: NCBITaxon:9606
-    quoted:
-    - 26
-    p: null
-  assay:
-    text: RNA-Seq
-    term: EFO:0008896
-    quoted:
-    - 21
-    p: 1.0
-  target:
-    na: RNA-Seq has no pull-down target
-    p: 1.0
-  control_type:
-    na: Untreated samples are baseline, not control libraries
-    p: 1.0
+  species: {text: Homo sapiens, term: 'NCBITaxon:9606', quoted: [26], p: null}
+  assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 1.0}
+  target: {na: RNA-Seq has no pull-down target, p: 1.0}
+  control_type: {na: 'Untreated samples are baseline, not control libraries', p: 1.0}
   # ... the other shared claims cut
 samples:
   GSM3056966:
     biosample_accession: SAMN08742201
-    biosample:
-      id: B1
-      inferred: no text read ties this library's material to another's
-      p: null
-    dose:
-      text: 0 ug/ml
-      value: 0
-      unit: ug/ml
-      level: 0_ug_ml
-      quoted:
-      - 5
-      p: 1.0
+    biosample: {id: B1, inferred: no text read ties this library's material to another's, p: null}
+    dose: {text: 0 ug/ml, value: 0, unit: ug/ml, level: 0_ug_ml, quoted: [5], p: 1.0}
     # ... the sample's other claims, and the other 22 samples, cut
 ```
 
@@ -534,6 +484,22 @@ real. It passes the check.
 - The two old samples quote the records' age, 24 months, and name passage 7 under `against`,
   because the paper says 22 months.
 - `time_of_day` is a label of the study's own.
+
+## How code writes the file
+
+Code writes each entry on one line, as [the short example](#a-short-example) shows. An entry is a
+claim, a passage or a factor. A sample's row holds several claims, and each of them takes its own
+line. A list of plain values, such as `read`, also takes one line. Lines wrap at about 160
+characters.
+
+### Files that a person writes
+
+`check-reading` reads the content and accepts any layout. A file written by hand can keep its own
+layout and its comments.
+
+Some texts need quotes in any layout, such as one with a colon before a space. In an entry on one
+line, a text with a comma or a bracket needs them too. If the quotes are missing, the check rejects
+the file.
 
 ## The check
 
