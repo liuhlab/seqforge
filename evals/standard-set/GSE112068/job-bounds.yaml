@@ -4,13 +4,10 @@ models:
   bounds: null
   probabilities: null
 series:
-- id: GSE112068
-  inferred: 'code: the study starts from GSE112068'
-  p: null
+- {id: GSE112068, inferred: 'code: the study starts from GSE112068', p: null}
 papers: []
 left_out: []
 reason: Code kept GEO Series GSE112068; the linked group holds no other record to ask about.
 passages: {}
 titles:
-  GSE112068: Study of dynamic transcriptome profiling in DNA damage-induced cellular senescence and transient
-    cell-cycle arrest
+  GSE112068: Study of dynamic transcriptome profiling in DNA damage-induced cellular senescence and transient cell-cycle arrest

@@ -4,16 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE272899
-  inferred: 'code: the study starts from GSE272899'
-  p: null
-papers:
-- pmid:39386655
+- {id: GSE272899, inferred: 'code: the study starts from GSE272899', p: null}
+papers: ['pmid:39386655']
 left_out: []
 reason: Code kept GEO Series GSE272899; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE272899: GDF3 promotes adipose tissue macrophage-mediated inflammation via altered chromatin accessibility
-    during aging
-  pmid:39386655: GDF3 promotes adipose tissue macrophage-mediated inflammation via altered chromatin accessibility
-    during aging.
+  GSE272899: GDF3 promotes adipose tissue macrophage-mediated inflammation via altered chromatin accessibility during aging
+  pmid:39386655: GDF3 promotes adipose tissue macrophage-mediated inflammation via altered chromatin accessibility during aging.

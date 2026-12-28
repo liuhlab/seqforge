@@ -4,13 +4,10 @@ models:
   bounds: null
   probabilities: null
 series:
-- id: GSE142633
-  inferred: 'code: the study starts from GSE142633'
-  p: null
+- {id: GSE142633, inferred: 'code: the study starts from GSE142633', p: null}
 papers: []
 left_out: []
 reason: Code kept GEO Series GSE142633; the linked group holds no other record to ask about.
 passages: {}
 titles:
-  GSE142633: Next-generation sequencing of wild type and 5XFAD transcriptomes for Alzheimer's disease
-    study
+  GSE142633: Next-generation sequencing of wild type and 5XFAD transcriptomes for Alzheimer's disease study

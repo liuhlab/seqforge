@@ -4,28 +4,17 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE147401
-  inferred: 'code: the study starts from GSE147401'
-  p: null
-papers:
-- pmid:34519784
+- {id: GSE147401, inferred: 'code: the study starts from GSE147401', p: null}
+papers: ['pmid:34519784']
 left_out:
-- id: GSE107190
-  inferred: 'Jev''s p(yes) that GSE107190 was deposited for the same research as GEO Series GSE147401:
-    0.31; its p(yes) to the reversed question: 0.53'
-  p: 0.69
-- id: pmid:29167199
-  inferred: 'Jev''s p(yes) that pmid:29167199 first reports the data of GEO Series GSE147401: 0.04; its
-    p(yes) to the reversed question: 0.18'
-  p: 0.96
+- {id: GSE107190, inferred: 'Jev''s p(yes) that GSE107190 was deposited for the same research as GEO Series GSE147401: 0.31; its p(yes) to the reversed question:
+    0.53', p: 0.69}
+- {id: 'pmid:29167199', inferred: 'Jev''s p(yes) that pmid:29167199 first reports the data of GEO Series GSE147401: 0.04; its p(yes) to the reversed question: 0.18',
+  p: 0.96}
 reason: Code kept GEO Series GSE147401; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE107190: The germline-specific factor OEF-1 facilitates coordinated progression through germ cell
-    development in C. elegans
-  GSE147401: The zinc-finger protein OEF-1 stabilizes patterns of activating and silencing modifications
-    in the C. elegans germ line
-  pmid:29167199: The Germline-Specific Factor OEF-1 Facilitates Coordinated Progression Through Germ Cell
-    Development in Caenorhabditis elegans.
-  pmid:34519784: The zinc-finger protein OEF-1 stabilizes histone modification patterns and promotes efficient
-    splicing in the Caenorhabditis elegans germline.
+  GSE107190: The germline-specific factor OEF-1 facilitates coordinated progression through germ cell development in C. elegans
+  GSE147401: The zinc-finger protein OEF-1 stabilizes patterns of activating and silencing modifications in the C. elegans germ line
+  pmid:29167199: The Germline-Specific Factor OEF-1 Facilitates Coordinated Progression Through Germ Cell Development in Caenorhabditis elegans.
+  pmid:34519784: The zinc-finger protein OEF-1 stabilizes histone modification patterns and promotes efficient splicing in the Caenorhabditis elegans germline.

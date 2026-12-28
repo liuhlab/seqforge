@@ -4,16 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE165978
-  inferred: 'code: the study starts from GSE165978'
-  p: null
-papers:
-- pmid:34323217
+- {id: GSE165978, inferred: 'code: the study starts from GSE165978', p: null}
+papers: ['pmid:34323217']
 left_out: []
 reason: Code kept GEO Series GSE165978; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE165978: Muscle Stem Cell Response to Perturbations of the Neuromuscular Junction Are Attenuated With
-    Aging
-  pmid:34323217: Murine muscle stem cell response to perturbations of the neuromuscular junction are attenuated
-    with aging.
+  GSE165978: Muscle Stem Cell Response to Perturbations of the Neuromuscular Junction Are Attenuated With Aging
+  pmid:34323217: Murine muscle stem cell response to perturbations of the neuromuscular junction are attenuated with aging.
