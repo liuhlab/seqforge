@@ -19,8 +19,7 @@ for the library.
 - **Only what the support list names is processed.** The support list has a line for each technology,
   with the kinds of RNA that the line takes, and a table of species. A line can have a condition of
   its own. For example, SPLiT-seq passes only with one sample per library. The
-  [knowledge base page](../kb/index.md) lists the technologies. It does not list the kinds of RNA,
-  the species or the conditions.
+  [knowledge base page](../kb/index.md#what-seqforge-processes) shows the whole list.
 - **Each library is judged on its own.** A study with one library to refuse still gets its ordinary
   libraries processed.
 - **A missed refusal is the worst error.** Its numbers look normal, and nobody looks again.
@@ -180,14 +179,15 @@ samples.
 
 ### How a technology gets its name
 
-One table gives each technology and each kind of RNA a standard name, and lists the other ways to
-write it. Code looks the name up there. When the table lacks a name, the verdict keeps the wording of
-the record until a person adds it.
+The support list names each technology that seqforge takes. The table of names holds technologies and
+kinds of RNA that it does not take. Both give the standard name and the other ways to write it, and
+code looks the name up there. When neither has a name, the verdict keeps the wording of the record
+until a person adds it.
 
-A row of the table can stop a library, and it never lets one through. A record can write a name that
-is not on the support list together with one that is. The name that is not on the list then wins, so
-`10x 5' V(D)J` is V(D)J and not 10x 5' gene expression. seqforge refuses a technology that is not on
-the support list, whether or not the table has its name.
+A row of the table of names can stop a library, and it never lets one through. A record can write a
+name that is not on the support list together with one that is. The name that is not on the list then
+wins, so `10x 5' V(D)J` is V(D)J and not 10x 5' gene expression. seqforge refuses a technology that
+is not on the support list, whether or not the table of names has it.
 
 When the reads fit no line and no record names a technology, the name is `unknown`. A species goes by
 its scientific name.

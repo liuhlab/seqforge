@@ -1,0 +1,83 @@
+# The standard names of technologies and kinds of RNA that the support list does not take, with the
+# other ways to write them. A row can stop a library and never lets one through: it has no field for
+# a line of the support list. Add a row when a record shows a name that is missing.
+#
+# A name counts as one of its own spellings. Case, spaces and hyphens make no difference, and a
+# spelling counts only as whole words, in the singular or with a plural `s`. `pattern` is a regular
+# expression, matched without case. `unless` lists words that switch the row off.
+
+# Methods for cells and for chosen genes. One wording often names one of them beside a supported
+# technology, as `10x 5' V(D)J` does.
+- {name: V(D)J, spellings: [VDJ, TCR, BCR, scTCR, scBCR, T cell receptor, B cell receptor]}
+- name: BD Rhapsody Targeted
+  spellings: [Immune Response Panel, T Cell Expression Panel]
+  pattern: '\brhapsody\b.*\btargeted\b|\btargeted\b.*\brhapsody\b'
+- {name: 10x Flex, spellings: [Flex, Fixed RNA]}
+- {name: 10x Visium, spellings: [Visium, VisiumHD]}
+- {name: sci-RNA-seq, spellings: [sci-RNA-seq3, sciRNA-seq, single-cell combinatorial indexing RNA-seq, single-cell combinatorial indexing RNA sequencing]}
+- {name: sci-Plex}
+- {name: scifi-RNA-seq}
+- {name: SHARE-seq}
+- {name: Paired-Tag}
+- {name: Parse Evercode, spellings: [Evercode, Parse Biosciences, Parse]}
+- {name: Smart-seq3xpress}
+- {name: Smart-seq-total, unless: [Pico Input, High Input, Total RNA Single Cell]}  # Takara kits
+- {name: Drop-seq}
+- {name: DroNc-seq}
+- {name: inDrops, spellings: [inDrop]}
+- {name: Singleron GEXSCOPE, spellings: [Singleron, GEXSCOPE]}
+- {name: DNBelab C4, spellings: [DNBelab]}
+
+# Libraries of DNA. The support list takes the ATAC library of a 10x Multiome kit.
+- name: single-cell ATAC-seq
+  spellings: [scATAC, sci-ATAC-seq, single cell ATAC, snATAC, single-nucleus ATAC]
+  unless: [Multiome, ARC]
+- {name: ATAC-seq, spellings: [ATAC], unless: [Multiome, ARC]}
+- {name: ChIP-seq}
+- {name: CUT&RUN, spellings: [CUT and RUN, CUTnRUN]}
+- {name: CUT&Tag, spellings: [CUT and Tag, CUTnTag]}
+- {name: HiChIP}
+- {name: bisulfite sequencing, spellings: [Bisulfite-Seq, WGBS, RRBS]}
+
+# Kinds of RNA, and methods whose signal is not a count per gene.
+- {name: small RNA-seq, spellings: [small RNA, smRNA, miRNA, microRNA, ncRNA-seq]}
+- {name: Ribo-seq, spellings: [ribosome profiling, ribosomal profiling, ribosome footprinting, ribosome footprint]}
+- {name: RIP-seq, spellings: [RIP, RNA immunoprecipitation]}
+- {name: SLAM-seq, spellings: [scSLAM-seq, SLAM-QuantSeq]}
+- {name: NASC-seq, spellings: [NASC-seq2]}
+- {name: sci-fate}
+- {name: 4sU labelling, spellings: [4sU, 4-thiouridine, metabolic labelling, metabolic labeling]}
+- {name: m6A sequencing, spellings: [m6A, N6-methyladenosine, MeRIP]}
+- {name: circular RNA-seq, spellings: [circular RNA, circRNA]}
+- {name: nascent RNA-seq, spellings: [nascent RNA, GRO-seq, PRO-seq, TT-seq]}
+- {name: chromatin-associated RNA-seq, spellings: [chromatin-associated RNA]}
+- {name: targeted RNA-seq, spellings: [targeted RNA, targeted gene expression, RNA exome, exome capture]}
+- {name: extracellular vesicle RNA-seq, spellings: [extracellular vesicle, exosome, exosomal]}
+- {name: long-read RNA-seq, spellings: [long read, direct RNA-seq, direct RNA sequencing, Nanopore, PacBio, Iso-Seq]}
+- {name: CLIP-seq, spellings: [CLIP, eCLIP, iCLIP, HITS-CLIP, PAR-CLIP]}
+- {name: CAGE}
+- {name: poly(A)-site sequencing, spellings: [TAIL-seq, PAS-seq, PolyA-seq]}
+
+# 3' end methods whose names hold the name of a supported one. SMART-Seq 3' DE pools up to 12 samples
+# in one library, told apart by an index inside a read.
+- {name: Smart-3SEQ}
+- {name: SMART-Seq 3' DE, spellings: [SMART-Seq v4 3' DE, SMART-Seq mRNA 3' DE]}
+
+# Sample-pooled library methods: one library holding several samples told apart by a barcode inside a
+# read. None has a KB spec, because `kb roundtrip` needs a pipeline these methods do not have. When an
+# archive record of a run bulk RNA-seq won names one, the bulk guard asks a human before the run
+# compiles as bulk. The guard searches record free text with `pattern`, so it holds names only: no
+# generic word ("pooled", "multiplex") and no "barcoded primer" phrase.
+- {name: DRUG-seq, pattern: '\bdrug[- ]?seq\b', sample_pooled: true}
+- {name: BRB-seq, pattern: '\bbrb[- ]?seq\b', sample_pooled: true}
+- {name: PLATE-seq, pattern: '\bplate[- ]?seq\b', sample_pooled: true}
+- {name: prime-seq, pattern: '\bprime[- ]?seq\b', sample_pooled: true}
+- {name: MAC-seq, pattern: '\bmac[- ]?seq\b', sample_pooled: true}
+- {name: CEL-Seq, pattern: '\bcel[- ]?seq', sample_pooled: true}
+- {name: MARS-seq, pattern: '\bmars[- ]?seq', sample_pooled: true}
+- {name: SCRB-seq, pattern: '\b(mc)?scrb[- ]?seq', sample_pooled: true}
+- {name: STRT-seq, pattern: '\bstrt[- ]?seq', sample_pooled: true}
+- {name: QuantSeq-Pool, pattern: '\bquant[- ]?seq[- ]?pool', sample_pooled: true}
+- {name: DeCode-seq, pattern: '\bdecode[- ]?seq\b', sample_pooled: true}
+- {name: RNAtag-seq, pattern: '\brna[- ]?tag[- ]?seq', sample_pooled: true}
+- {name: QIAseq UPX 3', pattern: 'qiaseq\s*upx', sample_pooled: true}

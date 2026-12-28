@@ -148,6 +148,23 @@ def _says_more(form: str, other: str) -> bool:
     return carries(form, other) and not carries(other, form)
 
 
+def most_specific_nodes(value: str, specs: Mapping[str, Spec] | None = None) -> dict[str, str]:
+    """The nodes ``value`` names equally well and best, each with the form that got it there.
+
+    Several nodes mean that the string alone does not pick one. :func:`resolve_chemistry_id` still
+    picks, because its caller needs one node; the lookup of a technology's name does not, when the
+    nodes are on two lines of the support list.
+    """
+    pool = load_all_specs() if specs is None else specs
+    matched = {
+        tech_id: best
+        for tech_id, spec in pool.items()
+        if (best := _best_match(value, tech_id, spec)) is not None
+    }
+    top = max((score for score, _ in matched.values()), default=None)
+    return {tech_id: form for tech_id, (score, form) in matched.items() if score == top}
+
+
 def resolve_chemistry_id(value: str | None, specs: Mapping[str, Spec] | None = None) -> str | None:
     """The **pool key** of the node a chemistry string names, or ``None`` when it names none.
 
@@ -161,21 +178,14 @@ def resolve_chemistry_id(value: str | None, specs: Mapping[str, Spec] | None = N
     """
     if not value or not value.strip():
         return None
-    pool = load_all_specs() if specs is None else specs
-    matched = [
-        (best, tech_id)
-        for tech_id, spec in pool.items()
-        if (best := _best_match(value, tech_id, spec)) is not None
-    ]
-    if not matched:
-        return None
     # The most specific score, then — among the nodes holding it — one whose form says strictly more
     # than a rival's, and failing that the lowest id. Each step reads only the strings, so the answer
     # is the same whichever order the pool was built in.
-    top = max(score for (score, _), _ in matched)
-    tied = [(form, tech_id) for (score, form), tech_id in matched if score == top]
-    outranked = {form: sum(_says_more(form, other) for other, _ in tied) for form, _ in tied}
-    return min(tied, key=lambda t: (-outranked[t[0]], t[1]))[1]
+    tied = most_specific_nodes(value, specs)
+    if not tied:
+        return None
+    outranked = {f: sum(_says_more(f, other) for other in tied.values()) for f in tied.values()}
+    return min(tied, key=lambda tech_id: (-outranked[tied[tech_id]], tech_id))
 
 
 def resolve_chemistry(value: str | None, specs: Mapping[str, Spec] | None = None) -> Spec | None:

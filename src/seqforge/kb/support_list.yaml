@@ -1,0 +1,110 @@
+# What seqforge processes: the technologies with the RNA each takes, and the species with their
+# genomes. What this file does not name, seqforge does not take. The fields and their checks are in
+# `support.py`. `scripts/write_support_page.py` writes the tables of `docs/kb/index.md` from it.
+
+lines:
+- technology: 10x Chromium 3' gene expression
+  entries: [10x-3p-gex, 10x-3p-gex-v2, 10x-3p-gex-v3, 10x-3p-gex-v3.1, 10x-gemx-3p-v4]
+  takes:
+  - {rna_type: whole_cell}
+  - {rna_type: nuclear}
+- technology: 10x Chromium 5' gene expression
+  entries: [10x-5p-gex, 10x-5p-gex-v2, 10x-5p-gex-v3]
+  takes:
+  - {rna_type: whole_cell}
+  - {rna_type: nuclear}
+- technology: 10x Multiome, gene expression
+  entries: [10x-multiome-gex]
+  takes:
+  - {rna_type: nuclear}
+- technology: 10x Multiome, ATAC
+  entries: [10x-multiome-atac]
+  takes:
+  - {rna_type: na, kind: open chromatin}
+- technology: BD Rhapsody whole transcriptome
+  entries: [bd-rhapsody-wta, bd-rhapsody-wta-enhanced, bd-rhapsody-wta-enhanced-v1, bd-rhapsody-wta-enhanced-v2]
+  takes:
+  - {rna_type: whole_cell}
+  - {rna_type: nuclear}
+- technology: SPLiT-seq, as published in 2018
+  entries: [splitseq]
+  condition: one sample per library
+  takes:
+  - {rna_type: whole_cell}
+  - {rna_type: nuclear}
+- technology: Smart-seq3
+  entries: [smartseq3]
+  takes:
+  - {rna_type: whole_cell}
+  - {rna_type: nuclear}
+- technology: Bulk RNA-seq
+  entries: [bulk-rnaseq]
+  takes:
+  - rna_type: whole_cell
+    kind: Ordinary libraries, made with poly(A) selection or rRNA depletion
+  - rna_type: whole_cell
+    kind: Low-input kits that copy the full length
+    names:
+      SMARTer: []
+      SMART-Seq: [SMART-Seq v4]
+      Smart-seq2: [Smart-seq II]
+      Ovation: []
+      NEBNext Single Cell/Low Input: [NEBNext Low Input RNA]
+    metadata: '"one cell per file", when that is so'
+  - rna_type: whole_cell
+    kind: 3' end kits
+    names:
+      QuantSeq: []
+      TagSeq: []
+    metadata: only the 3' end was read
+  - rna_type: nuclear
+    kind: RNA of nuclei
+    metadata: introns are not counted
+  - rna_type: ribosome_bound
+    kind: Ribosome-bound mRNA, as in TRAP-seq, RiboTag and polysome RNA
+    names:
+      TRAP-seq: [TRAP, translating ribosome affinity purification]
+      RiboTag: [RiboTag-seq]
+      polysome RNA-seq: [polysome-seq, polysome profiling]
+    metadata: what was enriched, how, and from which cells
+  - rna_type: cell_part
+    kind: mRNA from one part of the cell, such as cytoplasm, synaptosomes or axons
+    metadata: which part
+
+# `liulab-genome` pins each assembly. `taxid` is the species that records name, which can differ from
+# the strain that the assembly was built from, as for yeast. The species check takes the pair below.
+species:
+- {name: Homo sapiens, taxid: 9606, assemblies: [hg38, hg19]}
+- {name: Mus musculus, taxid: 10090, assemblies: [mm39, mm10]}
+- {name: Caenorhabditis elegans, taxid: 6239, assemblies: [ce11]}
+- {name: Saccharomyces cerevisiae, taxid: 4932, assemblies: [sacCer3]}
+- {name: Drosophila melanogaster, taxid: 7227, assemblies: [BDGP6]}
+- {name: Rattus norvegicus, taxid: 10116, assemblies: [GRCr8]}
+- {name: Danio rerio, taxid: 7955, assemblies: [GRCz13ab]}
+- {name: Arabidopsis thaliana, taxid: 3702, assemblies: [TAIR10]}
+- {name: Macaca mulatta, taxid: 9544, assemblies: [T2TMMU8]}
+- {name: Callithrix jacchus, taxid: 9483, assemblies: [calJac240]}
+- {name: Pan troglodytes, taxid: 9598, assemblies: [mPanTro3]}
+
+# Two species in one library: the pairs with a reference built from both genomes, and the entries
+# whose pipeline can use it.
+combined_references:
+- {species: [Caenorhabditis elegans, Escherichia coli], entries: [smartseq3]}
+
+# Names that fit several lines, so the reads pick one. An entry stands for its whole line, and a name
+# without entries fits every line that takes RNA.
+general_names:
+- name: 10x Multiome
+  spellings: [Multiome]
+  entries: [10x-multiome-gex, 10x-multiome-atac]
+- name: 10x Genomics
+  spellings: [10x, Chromium, GEM-X]
+  entries: [10x-3p-gex-v3, 10x-5p-gex-v2, 10x-multiome-gex, 10x-multiome-atac]
+- name: single-nucleus RNA-seq
+  spellings: [snRNA-seq, single-nucleus RNA sequencing, single-nuclei RNA-seq, single-nuclei RNA sequencing]
+  entries: [10x-3p-gex-v3, 10x-5p-gex-v2, 10x-multiome-gex, bd-rhapsody-wta, splitseq, smartseq3]
+- name: single-cell RNA-seq
+  spellings: [scRNA-seq, single-cell RNA sequencing, CITE-seq, Perturb-seq, CROP-seq]
+  entries: [10x-3p-gex-v3, 10x-5p-gex-v2, 10x-multiome-gex, bd-rhapsody-wta, splitseq, smartseq3]
+- name: RNA-seq
+  spellings: [RNA sequencing, mRNA, total RNA, lncRNA, ssRNA-seq, transcriptome sequencing]

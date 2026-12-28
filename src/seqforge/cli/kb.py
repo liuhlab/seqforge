@@ -8,7 +8,7 @@ from pathlib import Path
 import typer
 from pydantic import ValidationError
 
-from ..kb import list_spec_ids, load_spec, run_roundtrip
+from ..kb import list_spec_ids, load_spec, run_roundtrip, support_problems
 from ..workflows.starsolo_args import SHIPPED_OUT_SAM_TYPE
 from ._common import _parse_quantify
 from .root import kb_app
@@ -34,7 +34,7 @@ def kb_show(tech: str = typer.Argument(..., help="Technology id, e.g. 10x-3p-gex
 
 @kb_app.command("lint")
 def kb_lint() -> None:
-    """Validate every shipped spec.yaml against the schema. Exit 3 if any is invalid."""
+    """Validate every shipped spec.yaml and the support list. Exit 3 if any is invalid."""
     results = []
     ok = True
     for tech_id in list_spec_ids():
@@ -44,7 +44,10 @@ def kb_lint() -> None:
         except (ValidationError, ValueError) as exc:
             ok = False
             results.append({"tech": tech_id, "ok": False, "error": str(exc)})
-    typer.echo(json.dumps({"ok": ok, "specs": results}, indent=2))
+    problems = support_problems() if ok else ["not checked, because an entry is invalid"]
+    ok = ok and not problems
+    support = {"ok": not problems, "problems": problems}
+    typer.echo(json.dumps({"ok": ok, "specs": results, "support_list": support}, indent=2))
     if not ok:
         raise typer.Exit(3)
 
