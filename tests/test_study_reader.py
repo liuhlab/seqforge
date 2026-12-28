@@ -43,6 +43,13 @@ pytestmark = pytest.mark.xdist_group("study-reader")
 _MOUSE = {"Sample_organism_ch1": "Mus musculus", "Sample_taxid_ch1": "10090", "Sample_type": "SRA"}
 
 
+#: A record that lists a second species.
+_TWO_SPECIES = {
+    "Sample_organism_ch1": ["Mus musculus", "Homo sapiens"],
+    "Sample_taxid_ch1": ["10090", "9606"],
+}
+
+
 def _sample(title: str, source: str, strategy: str, *chars: str) -> dict[str, Any]:
     return {
         **_MOUSE,
@@ -73,6 +80,9 @@ SERIES = {
     "GSE70": {"Series_title": "Intestine of a mouse and a worm"},
     "GSE80": {"Series_title": "Liver of wild type and knockout mice"},
     "GSE90": {"Series_title": "Liver of fed and fasted mice"},
+    "GSE100": {"Series_title": "Pooled cells, their hashtags, and single mice"},
+    "GSE110": {"Series_title": "Brain of fed, fasted and refed mice"},
+    "GSE120": {"Series_title": "Mouse brain with human cells"},
 }
 SAMPLES = {
     "GSE10": {
@@ -114,6 +124,25 @@ SAMPLES = {
         "GSM91": _sample("liver fed", "liver", "RNA-Seq", "diet: fed"),
         "GSM92": _sample("liver fasted 1", "liver", "RNA-Seq", "diet: fasted"),
         "GSM93": _sample("liver fasted 2", "liver", "RNA-Seq", "diet: fasted"),
+    },
+    "GSE100": {
+        "GSM101": _sample("pooled cells, lane 1", "brain", "RNA-Seq"),
+        "GSM102": _sample("hashtags, lane 1", "brain", "RNA-Seq"),
+        "GSM103": _sample("one mouse, nuclei", "brain", "RNA-Seq"),
+        "GSM104": _sample("one mouse, cells", "brain", "RNA-Seq"),
+        "GSM105": _sample("two mice, multiplexing kit", "brain", "RNA-Seq"),
+        "GSM106": _sample("pooled cells, second day", "brain", "RNA-Seq"),
+    },
+    "GSE110": {
+        "GSM111": _sample("brain 1", "whole brain", "RNA-Seq", "diet: fed"),
+        "GSM112": _sample("brain 2", "all of the brain", "RNA-Seq", "diet: fasted"),
+        "GSM113": _sample("brain 3", "cerebellum", "RNA-Seq"),
+    },
+    "GSE120": {
+        "GSM121": {**_sample("graft", "brain", "RNA-Seq"), **_TWO_SPECIES},
+        "GSM122": {**_sample("graft, human cells removed", "brain", "RNA-Seq"), **_TWO_SPECIES},
+        "GSM123": _sample("with human astrocytes", "brain", "RNA-Seq"),
+        "GSM124": _sample("no graft, hashed cells", "brain", "RNA-Seq"),
     },
 }
 #: The one paper: an abstract, and a full text whose white space differs from the writer's quote.
@@ -218,6 +247,7 @@ VOCABULARIES = [
         "2026-11-22",
         [
             SourceTerm("NCBITaxon:10090", "Mus musculus"),
+            SourceTerm("NCBITaxon:9606", "Homo sapiens"),
             SourceTerm("NCBITaxon:6239", "Caenorhabditis elegans"),
         ],
         searchable=False,
@@ -401,6 +431,79 @@ LISTS: dict[str, dict[str, Any]] = {
         ],
         "labels": {"tissue": _values({"text": "liver"})},
     },
+    # The nuclei are overlooked, and what the kit was used for is left open.
+    "GSE100": {
+        "factors": [],
+        "labels": {
+            "rna_type": _values(
+                {
+                    "text": "hashtag oligos",
+                    "word": "tags",
+                    "quote": _q("GSM102", "Sample_title", "hashtags, lane 1"),
+                }
+            ),
+            "sample_mark": {
+                "values": [
+                    {
+                        "text": "hashtags",
+                        "word": "second_library",
+                        "quote": _q("GSM102", "Sample_title", "hashtags, lane 1"),
+                    }
+                ],
+                "gap": {
+                    "kind": "unknown",
+                    "why": "a kit is named, and not whether files were split",
+                },
+            },
+        },
+    },
+    # Each value has one quote, from the record of GSM111, or from GSM112's for its diet.
+    "GSE110": {
+        "factors": [
+            {
+                "label": "diet",
+                "baseline": "fed",
+                "levels": [
+                    {
+                        "name": "fed",
+                        "text": "fed",
+                        "quote": _q("GSM111", "Sample_characteristics_ch1", "diet: fed"),
+                    },
+                    {
+                        "name": "fasted",
+                        "text": "fasted",
+                        "quote": _q("GSM112", "Sample_characteristics_ch1", "diet: fasted"),
+                        "against": [_q("GSM111", "Sample_characteristics_ch1", "diet: fed")],
+                    },
+                    {
+                        "name": "refed",
+                        "text": "refed",
+                        "quote": _q("GSM111", "Sample_characteristics_ch1", "diet: fed"),
+                    },
+                ],
+            }
+        ],
+        "labels": {
+            "tissue": _values(
+                {
+                    "text": "whole brain",
+                    "quote": _q("GSM111", "Sample_source_name_ch1", "whole brain"),
+                }
+            )
+        },
+    },
+    "GSE120": {
+        "factors": [],
+        "labels": {
+            "other_species": _values(
+                {
+                    "text": "human astrocytes",
+                    "search": "9606",
+                    "quote": _q("GSM123", "Sample_title", "with human astrocytes"),
+                }
+            )
+        },
+    },
 }
 
 #: Each sample's value texts, as Jev picks them; a label it has none of is na.
@@ -425,6 +528,32 @@ TRUTH = {
     "GSM91": frozenset({"fed", "liver"}),
     "GSM92": frozenset({"fasted", "liver"}),
     "GSM93": frozenset({"fasted", "liver"}),
+    "GSM111": frozenset({"fed", "whole brain"}),
+    "GSM112": frozenset({"fasted", "whole brain"}),
+    "GSM113": frozenset({"refed", "whole brain"}),
+    **{f"GSM{n}": frozenset() for n in (*range(101, 107), *range(121, 125))},
+}
+#: What Jev picks where no text of TRUTH answers, by the sample and how the question starts: the
+#: first option that holds these words.
+PICKS = {
+    ("GSM101", "The sample mark"): "hashtags",
+    ("GSM101", "Which of these libraries"): "GSM102",
+    ("GSM101", "Which line of the record"): "Sample_title: pooled cells, lane 1",
+    ("GSM102", "The rna type"): "hashtag oligos",
+    ("GSM102", "The sample mark"): "hashtags",
+    ("GSM103", "The rna type"): "RNA of nuclei",
+    ("GSM103", "Claim: the rna type"): "Sample_title: one mouse, nuclei",
+    ("GSM104", "The rna type"): "mRNA bound to ribosomes",
+    ("GSM104", "Is another species in"): "yes",
+    ("GSM105", "The sample mark"): "leaves open",
+    ("GSM106", "The sample mark"): "hashtags",
+    ("GSM106", "Which of these libraries"): "GSM102",
+    ("GSM112", "Claim: the tissue"): "all of the brain",
+    ("GSM113", "Claim: the tissue"): "something else",
+    ("GSM121", "Is Homo sapiens in"): "yes",
+    ("GSM123", "Is Homo sapiens in"): "yes",
+    ("GSM124", "The sample mark"): "tags in another library",
+    ("GSM124", "Claim: the sample mark"): "hashed cells",
 }
 #: Jev's p(yes) that the study varied a factor on purpose, asked plain and then negated, by the
 #: factor's label; any other factor gets 0.9 and 0.1. Jev says yes to both askings about the GSE50
@@ -482,7 +611,12 @@ def _choose(asked: str, options: dict[str, str], sample: str | None) -> tuple[st
     for k, text in options.items():
         if any(text.endswith((f"= {v}", f" is {v}")) for v in TRUTH[sample]):
             return k, 0.9
-    return "na", 0.85
+    for (of, start), words in PICKS.items():
+        if of == sample and asked.startswith(start):
+            return next(k for k, text in options.items() if words in text), 0.8
+    if asked.startswith("Claim: "):
+        return "none", 0.7
+    return "w_whole_cell" if "w_whole_cell" in options else "na", 0.85
 
 
 def _jev(form: dict[str, Any]) -> dict[str, Any]:
@@ -811,6 +945,178 @@ def test_a_term_is_looked_up_in_the_vocabulary_of_each_samples_species(
         "inferred": "the record's taxonomy id, named by NCBI Taxonomy",
         "p": None,
     }
+
+
+def _backed(reading: dict[str, Any], sample: str, label: str) -> dict[str, Any]:
+    """A claim with each passage it lists in place of its number, as its record and its words."""
+    claim = dict(_claim(reading, sample, label))
+    for mark in {"quoted", "see"} & set(claim):
+        passages = [reading["passages"][n] for n in claim[mark]]
+        claim[mark] = [(p["record"], p["quote"]) for p in passages]
+    return claim
+
+
+_POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, lane 1")
+
+
+@pytest.mark.parametrize(
+    ("sample", "label", "claim"),
+    [
+        pytest.param(
+            "GSM105",
+            "rna_type",
+            {"term": "whole_cell", "inferred": "nothing read says otherwise", "p": 0.85},
+            id="silence is the default",
+        ),
+        pytest.param(
+            "GSM103",
+            "rna_type",
+            {"term": "nuclear", "quoted": [("GSM103", "one mouse, nuclei")], "p": 0.8},
+            id="a word that the writer overlooked is quoted from the sample's own record",
+        ),
+        pytest.param(
+            "GSM104",
+            "rna_type",
+            {
+                "unknown": "ribosome_bound dropped: no line of this sample's record says it",
+                "p": 0.7,
+            },
+            id="an overlooked word that no line backs is a question",
+        ),
+        pytest.param(
+            "GSM105",
+            "sample_mark",
+            {"unknown": "a kit is named, and not whether files were split", "p": 0.8},
+            id="a point left open is a question, with the writer's reason",
+        ),
+        pytest.param(
+            "GSM101",
+            "sample_mark",
+            {
+                "text": "hashtags",
+                "term": "second_library",
+                "library": "GSM102",
+                "quoted": [_POOLED, _HASHTAGS],
+                "p": 0.8,
+            },
+            id="a mark in a second library names it and quotes the line that ties the two",
+        ),
+        pytest.param(
+            "GSM106",
+            "sample_mark",
+            {
+                "text": "hashtags",
+                "term": "second_library",
+                "library": "GSM102",
+                "inferred": "Jev picked GSM102 as the library of tags",
+                "see": [_HASHTAGS],
+                "p": 0.8,
+            },
+            id="with no line that ties the two, the mark is inferred",
+        ),
+        pytest.param(
+            "GSM124",
+            "sample_mark",
+            {
+                "term": "second_library",
+                "library": None,
+                "quoted": [("GSM124", "no graft, hashed cells")],
+                "p": 0.8,
+            },
+            id="a study with no library of tags",
+        ),
+        pytest.param(
+            "GSM102",
+            "sample_mark",
+            {"na": "a library of tags only, which mark the samples of another library", "p": 0.8},
+            id="the library of tags marks no samples of its own",
+        ),
+        pytest.param(
+            "GSM121",
+            "other_species",
+            {
+                "text": "Homo sapiens",
+                "term": "NCBITaxon:9606",
+                "quoted": [(["GSM121", "GSM122"], "Homo sapiens")],
+                "p": 0.8,
+            },
+            id="a second species that GEO lists is kept",
+        ),
+        pytest.param(
+            "GSM122",
+            "other_species",
+            {"na": "Homo sapiens: named, but not in this library", "p": 0.85},
+            id="a second species that GEO lists and that is not in the library is dropped",
+        ),
+        pytest.param(
+            "GSM104",
+            "other_species",
+            {
+                "unknown": "the text puts another species in this library, and nothing names which",
+                "p": 0.8,
+            },
+            id="a second species that the writer overlooked is a question",
+        ),
+        pytest.param(
+            "GSM123",
+            "other_species",
+            {
+                "text": "human astrocytes",
+                "term": "NCBITaxon:9606",
+                "quoted": [("GSM123", "with human astrocytes")],
+                "p": 0.8,
+            },
+            id="a second species that only the text names",
+        ),
+    ],
+)
+def test_the_labels_that_decide_a_refusal_are_asked_of_every_sample(
+    read: tuple[Path, dict[str, Any], FakeGateway], sample: str, label: str, claim: dict[str, Any]
+) -> None:
+    """A wrong default would let through a library that should be refused, and nobody would be
+    asked. So Jev is asked about every sample, also for a point that the writer lists nothing on,
+    and what it finds needs the sample's own record."""
+    set_dir, _, _ = read
+    study = next(key for key, samples in SAMPLES.items() if sample in samples)
+
+    assert _backed(_reading(set_dir, study), sample, label) == claim
+
+
+def test_a_claim_that_quotes_another_sample_gets_the_line_of_its_own_record_that_says_it(
+    read: tuple[Path, dict[str, Any], FakeGateway],
+) -> None:
+    """The writer quotes GSM111 for the tissue, and Jev picks that tissue for GSM112 too. A quote
+    about one sample says nothing about another, so GSM112's claim quotes its own words, and the
+    value and its probability stay. For the same reason a passage of GSM111 no longer speaks
+    against GSM112's diet."""
+    set_dir, _, _ = read
+    reading = _reading(set_dir, "GSE110")
+
+    assert _backed(reading, "GSM112", "tissue") == {
+        "text": "whole brain",
+        "quoted": [("GSM112", "all of the brain")],
+        "p": 0.9,
+    }
+    assert "against" not in _claim(reading, "GSM112", "diet")
+
+
+def test_a_value_that_no_line_of_the_samples_own_record_says_is_unknown_and_its_level_goes_too(
+    read: tuple[Path, dict[str, Any], FakeGateway],
+) -> None:
+    """GSM113's record names another tissue and no diet. Both values are dropped, and the notes
+    name them. It was the only refed sample, so refed is no level of the diet any more."""
+    set_dir, _, _ = read
+    reading = _reading(set_dir, "GSE110")
+
+    assert _claim(reading, "GSM113", "tissue") == {
+        "unknown": "whole brain dropped: this sample's record says something else",
+        "p": 0.8,
+    }
+    assert _claim(reading, "GSM113", "diet") == {
+        "unknown": "refed dropped: no line of this sample's record says it",
+        "p": 0.7,
+    }
+    assert reading["factors"]["diet"]["levels"] == ["fed", "fasted"]
 
 
 @pytest.mark.parametrize(("sample", "accession"), [("GSM11", "SAMN00000011"), ("GSM12", None)])
