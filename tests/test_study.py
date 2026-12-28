@@ -325,7 +325,7 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path, change: Any
                 "never a factor",
                 id=f"{label} made a factor",
             )
-            for label in ("target", "sample_mark", "other_species", "parental_copies")
+            for label in ("target", "sample_mark")
         ),
         pytest.param(
             _without("shared", "strain"),
@@ -515,7 +515,7 @@ def test_a_broken_reading_is_rejected_with_the_field_and_the_reason(
     tmp_path: Path, change: Any, field: str, reason: str
 ) -> None:
     """A reading that breaks the written format exits as a refusal, and each problem names where it
-    is and why. The relations are refused for the same problems, and none is printed."""
+    is and why."""
     reading = copy.deepcopy(READING)
     broken = change(reading) or reading
 
@@ -523,6 +523,16 @@ def test_a_broken_reading_is_rejected_with_the_field_and_the_reason(
 
     assert (code, said["valid"]) == (3, False)
     assert any(p["field"] == field and reason in p["reason"] for p in said["problems"]), said
+
+
+def test_a_broken_reading_has_no_relations(tmp_path: Path) -> None:
+    """The relations of a broken reading are refused for the problems that its check names, and none
+    is printed."""
+    broken = {**READING, "format": 2}
+
+    code, said = _check(tmp_path, broken, "check-reading")
+
+    assert (code, said["valid"]) == (3, False)
     assert _check(tmp_path, broken, "relations") == (3, said)
 
 

@@ -1,6 +1,6 @@
 """Check the 50 job readings in format 3 against the values that the spec promised.
 
-    python expected.py AFTER [STUDY ...]
+    python scripts/research/reading_format_3/expected.py AFTER [STUDY ...]
 
 A person read every row off the GEO records before the pass ran. The script prints each row, with the
 samples that differ, and exits 1 when one does. With studies named, it checks only their rows.

@@ -8,6 +8,7 @@ their value.
 
 ``--studies`` names a folder of study folders that still holds the readings in format 2:
 
+    cd scripts/research/reading_format_3
     python add_labels.py pass start standard-set-format-3 --ceiling-usd 2 --studies BEFORE \
         --keys first-six.txt --task TASK
     python add_labels.py write TASK AFTER

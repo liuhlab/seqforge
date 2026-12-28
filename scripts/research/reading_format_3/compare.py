@@ -1,6 +1,6 @@
 """Compare every claim of the 50 job readings before and after they moved to format 3.
 
-    python compare.py BEFORE AFTER > changes.tsv
+    python scripts/research/reading_format_3/compare.py BEFORE AFTER > changes.tsv
 
 Both are folders of study folders. Each sample's claims are compared with the shared ones applied. A
 claim that says the same and only quotes something else is counted. A row is printed for each claim

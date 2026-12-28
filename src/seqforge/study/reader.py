@@ -18,9 +18,9 @@ The chain, for one study:
    purpose (asked plain and negated), its baseline (the options in order and reversed), whether
    its levels are ordered, what a label with no listed value is, and where the libraries' material
    came from. Then, for each sample, its level on each factor, asked twice, the options in order
-   and reversed, and its value on each label, asked once with the first asking. A label whose claim
-   is one of the format's own words is asked of every sample, with each of its words as an answer,
-   listed or not, so a mark that the writer overlooked can still be found. Each species that a
+   and reversed, and its value on each label, asked once with the first asking. A label with a
+   default is asked of every sample, with each of its words as an answer, listed or not, so a
+   point that the writer overlooked can still be found. Each species that a
    record or the writer names beside a library's own is a question too. A question Jev leaves
    unanswered makes its claim ``unknown``, with no probability.
 3. **Code** finds every quote in its record or paper; Jev judges whether each found passage backs
@@ -28,9 +28,10 @@ The chain, for one study:
 4. **liulab-data's ontology search** gives candidates for each value's search name, and Jev picks
    one or none. Code maps the species from the record's taxonomy id and ``healthy`` to its PATO
    id, each named through the same store, so every id in the file comes from a snapshot it names.
-5. **Jev** names the library that holds the tags of a library marked by a second one. Then, for each
-   claim whose quotes are all from other samples' records, it picks the line of the sample's own
-   record that says so, and code quotes that line. When no line does, the claim is ``unknown``.
+5. **Jev** picks, for each claim whose quotes are all from other samples' records, the line of the
+   sample's own record that says so, and code quotes that line. When no line does, the claim is
+   ``unknown``; only a default stands, as inferred. Then Jev names the tag library of each library
+   whose samples are marked in a second one.
 6. **Code** writes the reading, drops a factor level no sample is at, and runs the format check.
 
 A unit ends **refused** when the writer's answer cannot be used after one retry or the reading
@@ -242,7 +243,8 @@ class _Lists:
 def _tidy(lists: Lists, samples: set[str]) -> _Lists:
     """Fold the writer's answer into the shape the chain asks about.
 
-    A label code writes is never a factor, and neither is ``target``: its levels become values.
+    A label whose row rules a factor out, such as ``target``, is none: its levels become values. A
+    factor on a label with a default gets a level for the default when the writer lists none.
     A factor's label lists no values of its own, since its levels say them. A value that says
     nothing is dropped, and so is one whose word is ``na`` and a tie that names a library outside
     the study's samples.
@@ -1621,7 +1623,7 @@ def _quote_own_records(
     sample's own record that says the value. A mark in a second library comes last, once the
     library it names is known, because the line that ties the two is its quote. A passage against
     a claim is dropped when it does not cover the sample. Returns how many claims were asked
-    about, and how many of them no line backs.
+    about, and how many of them lost their value.
     """
     accessions = src.biosample_accessions(sources)
     held = {n: Passage.model_validate(passage) for n, passage in passages.by_number.items()}
@@ -1738,9 +1740,9 @@ def _name_tag_libraries(
     pooled: list[str],
     unanswered: list[str],
 ) -> list[str]:
-    """Name the library of tags in each claim on a mark in a second library, in place.
+    """Name the tag library in each claim on a mark in a second library, in place.
 
-    A library of tags is one whose ``rna_type`` is ``tags``, and it marks no samples of its own.
+    A tag library is one whose ``rna_type`` is ``tags``, and it marks no samples of its own.
     Jev picks the one that holds the tags of each library in ``pooled``, and the line of the
     pooled library's own record that ties the two, such as a title that names the same lane. With
     a line, the claim quotes it and the other library's title. With none, the claim is inferred
@@ -1751,12 +1753,12 @@ def _name_tag_libraries(
     tags = [g for g, row in rows.items() if _TAGS in _terms_of(row.get(_RNA_TYPE, {}))]
     for g in tags:
         rows[g][_SAMPLE_MARK] = {
-            "na": "a library of tags only, which mark the samples of another library",
+            "na": "a tag library, whose tags mark the samples of another library",
             "p": rows[g][_RNA_TYPE]["p"],
         }
     pooled = [g for g in pooled if g not in tags]
     if pooled:
-        _refuse_crowded(u, {"libraries of tags": len(tags)})
+        _refuse_crowded(u, {"tag libraries": len(tags)})
     titles = {t: "".join(by_id[t]["fields"]["Sample_title"][:1]) for t in tags}
     others = "\n".join(
         f"{t}, {name}: {value[: src.LINE_CAP]}"
@@ -1781,7 +1783,7 @@ def _name_tag_libraries(
                 (*_line_options(by_id[g]), Option("none", "no line of its record does")),
             ).first,
         }
-        text = f"{src.own_record_text(by_id[g])}\n\nThe study's libraries of tags only:\n{others}"
+        text = f"{src.own_record_text(by_id[g])}\n\nThe study's tag libraries:\n{others}"
         return askings, ask(u, JEV_ROLE, text, askings)
 
     asked = u.each(ask_library, pooled, at_once=AT_ONCE) if tags else [({}, {}) for _ in pooled]
@@ -1802,7 +1804,7 @@ def _name_tag_libraries(
                 [_line_number(sources, passages, library, ("Sample_title", title))] if title else []
             ) + claim.get("quoted", [])
             backing = _Backing(
-                against=claim.get("against", []), how=f"Jev picked {library} as the library of tags"
+                against=claim.get("against", []), how=f"Jev picked {library} as the tag library"
             )
             if line := _listed(answers["line"]):
                 own = _line_number(sources, passages, g, line[0].value)

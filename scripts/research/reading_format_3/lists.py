@@ -1,6 +1,6 @@
 """Print the three lists of new labels that a person confirms, from the 50 job readings in format 3.
 
-    python lists.py AFTER > lists.tsv
+    python scripts/research/reading_format_3/lists.py AFTER > lists.tsv
 
 ``said`` has each new label whose value is not its default, one row for each study and value, with the
 words that the first sample's claim quotes. ``silent`` has each new label at its default although the
@@ -78,7 +78,7 @@ def _is_default(label: str, claim: Mapping[str, Any]) -> bool:
 
 
 def _is_tags(row: Mapping[str, Any]) -> bool:
-    """A library of tags alone, which is refused for that and marks no samples of its own."""
+    """A tag library, which is refused for that and marks no samples of its own."""
     return bool(row["rna_type"].get("term") == "tags")
 
 
