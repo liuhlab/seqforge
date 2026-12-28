@@ -184,7 +184,7 @@ these columns:
 - `reading_hash`, which names the reading that the labels came from.
 
 You need the six labels in the middle to know what the counts mean. So they have a column even when
-every sample shares the value. `na` and `unknown` are not values: a label that is `na` for every
+every sample shares the value. `na` and `unknown` are not values, so a label that is `na` for every
 sample has no column. Any other label that is the same for every sample tells no samples apart, so
 it gets no column either. The reading's `assay` goes into `reading_assay`, because the table's own
 `assay` column holds the technology that the compile found.
