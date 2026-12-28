@@ -231,7 +231,7 @@ A fact that no record states is not always missing:
 | The 10x libraries of GSE126954 | ask, `technology_unclear` | The reads fit both 3' v2 and 5' v2 |
 | GSE222638, filed as RIP-Seq | ask, `technology_unclear` | The text says RiboTag |
 | `GSM3351628` in GSE118944, bulk RNA-seq | ask, `technology_unclear` | Half of its first 2,000 reads start with one of six 10-base sequences, and its record does not say why |
-| `GSM6365793` in GSE208733, BD Rhapsody with sample tags | ask, `samples_unclear` | The record does not say whether the files were split |
+| `GSM8446960` in GSE274290, BD Rhapsody with sample tags | ask, `samples_unclear` | The record does not say whether the files were split |
 
 Sequencing that was never deposited has no public record. A person states the deciding facts once,
 before seqforge gives a verdict.
