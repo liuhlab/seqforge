@@ -110,11 +110,13 @@ reading is left as written and the disagreement is in the verdict. The format is
 tag
 [`archive/prototype-study-reading-page`](https://github.com/liuhlab/seqforge/tree/archive/prototype-study-reading-page/prototypes/study_reading_page).
 
-No file is overwritten after it is written, with two exceptions. Each of the 50 `study.yaml` files
+No file is overwritten after it is written, with three exceptions. Each of the 50 `study.yaml` files
 was rewritten once to move its bounds out into `bounds.yaml`, so that the bounds
 exist in one place. The `bounds.yaml`, `job-bounds.yaml` and `job-reading.yaml` files were written
-again with the same content, so that each entry stands on one line. The archived pages were
-view-only: a correction file is written only when a person actually corrects a study.
+again with the same content, so that each entry stands on one line. The five `reading.yaml` files
+were changed for each new reading format, last for format 3, after the second pass had checked them.
+The archived pages were view-only: a correction file is written only when a person actually corrects
+a study.
 
 ## `bounds.yaml`
 

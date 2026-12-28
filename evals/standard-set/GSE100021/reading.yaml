@@ -7,9 +7,11 @@
 #     na: "why"                   the label does not apply to this sample
 #   p: the writing model's own estimate that the claim is true, given what `read` lists. Not
 #      calibrated. On `unknown`, p is the chance the material read really does not say.
-format: 2
+format: 3
 study: GSE100021
 models: {reading: claude-fable-5-2, probabilities: claude-fable-5-2}
+# claude-opus-5-6 added four labels by hand on 2026-12-28, for format 3: rna_type, sample_mark,
+# other_species and parental_copies. No model was asked for their probability, so p is null there.
 read: [records, abstract, full_text]
 read_detail: "GEO Series GSE100021 and all eight of its GEO Samples; the BioSamples, SRA experiments, SRA study and BioProject they link; the abstract of PMID 28645186 as the paper store holds it, and the full text of that paper from the stored PDF."
 
@@ -66,9 +68,12 @@ factors:
 # row writes, and that claim replaces the shared one whole.
 shared:
   assay:             {text: RNA-Seq, term: "EFO:0008896", quoted: [10, 9, 1, 29], p: 0.99}
+  rna_type:          {term: whole_cell, quoted: [8], p: null}
+  sample_mark:       {na: "each library holds one rat's right hippocampus", p: null}
   target:            {na: "RNA-seq of total RNA has no target", p: 0.99}
   control_type:      {na: "no library is a background control; the empty-vector group is the factor's baseline", p: 0.97}
   species:           {text: Rattus norvegicus, term: "NCBITaxon:10116", quoted: [3], p: 0.99}
+  other_species:     {na: "the adenovirus is a vector, and the study counts no viral genes", p: null}
   sex:               {text: female, term: female, quoted: [5, 22, 2], p: 0.99}
   age:               {text: 28-months, value: 28, unit: month, quoted: [6, 1, 26, 21], p: 0.98}
   development_stage: {text: old, quoted: [2, 26], p: 0.9}
@@ -78,6 +83,7 @@ shared:
   disease:           {text: healthy, term: "PATO:0000461", inferred: "the rats model normal brain aging; neither the records nor the paper names a disease or a disease model", see: [23, 22], p: 0.92}
   genotype:          {unknown: "no record field and no sentence of the paper gives a genotype; the rats are an outbred stock and the vector is not a germline change", p: 0.93}
   strain:            {text: Sprague-Dawley, quoted: [4, 22], p: 0.99}
+  parental_copies:   {na: "rats of one outbred stock, no cross", p: null}
   dose:              {text: "8 μl per side of a suspension containing 1.7 x1012 viral particles", value: 1.7e+12, unit: viral_particles_per_side, quoted: [27], p: 0.9}
   duration:          {unknown: "the vector was given once and expressed on to the day of death; no source gives a length of application", p: 0.85}
   time_since_treatment: {text: "80 days from injection to euthanasia", value: 80, unit: day, inferred: "the vector went in on experimental day 0 and the hippocampi came out on experimental day 80", see: [25, 26], p: 0.95}

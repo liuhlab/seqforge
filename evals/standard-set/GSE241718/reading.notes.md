@@ -49,3 +49,22 @@ The reading format changed, and the reading was rewritten to it. No claim's text
   `cell_type` gap lists 18, and the two GSE241275 `assay` claims list 19 and 20. No passage is left
   uncited.
 - Item 9: assay now has a term source.
+
+## Format 3 (2026-12-28)
+
+The reading format changed, and a session of `claude-opus-5-6` added its four new labels by hand.
+`assay` changed too, and no other claim did. The new claims and the changed one have `p: null`: no
+model was asked for their probability.
+
+- `assay` names the kit, with the EFO id `EFO:0700011` (GEXSCOPE technology). It said
+  "single-nucleus RNA-seq" before, with `EFO:0009809`. The new id was looked up at the EBI's OLS4 on
+  2026-12-28.
+- `rna_type` is `nuclear`, and its text keeps the words that `assay` had.
+- Passages 29 and 30 are new. 29 names the kit, and all eight records hold it. 30 is the "10x
+  Genomics" of the six GSE241718 records, which passage 19 quotes for the other two. All eight
+  `assay` claims now have it under `against`, so the verdict's point about passage 19 is met.
+- The two GSE241275 rows still restate `assay`. The reason is now their own `against` list, and no
+  longer their `p`.
+- Item 9: the kit now has a place.
+- `sample_mark`, `other_species` and `parental_copies` are `na`: no source raises them. The paper
+  pooled finished libraries for one lane, which is no mark of a sample.

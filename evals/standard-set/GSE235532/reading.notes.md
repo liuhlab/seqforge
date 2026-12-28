@@ -48,3 +48,12 @@ The reading format changed, and the reading was rewritten to it. No claim's text
 - Item 3: the mark stays a label. The check now rejects `target` as a factor.
 - Item 4: the format now keeps `na` for a study with no treatment, as this file writes it.
 - Item 9: assay now has a term source; target still has none.
+
+## Format 3 (2026-12-28)
+
+The reading format changed, and a session of `claude-opus-5-6` added its four new labels by hand.
+No other claim changed. The new claims have `p: null`: no model was asked for their probability.
+
+- `rna_type` is `na`, because every library holds DNA.
+- `sample_mark` is `na`: the 25 heads of a library are one sample, made from flies of one group.
+- `other_species` and `parental_copies` are `na`: no source raises them.
