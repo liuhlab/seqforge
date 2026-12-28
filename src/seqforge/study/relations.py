@@ -6,22 +6,26 @@ one piece of material, and which control goes with which pull-down all follow fr
 file holds them. :func:`relations` recomputes them. Samples, factors and levels come out in the
 file's own order.
 
-Two samples have the same assay, target or control type when their claims carry the same ``text``,
-or the same gap (both ``na``, or both ``unknown``). A sample's level on a factor is the ``level``
-of its claim on that label, and ``None`` when the factor does not cover the sample. A **control
-library** is a sample whose ``control_type`` claim says a kind: it is ``quoted`` or ``inferred``. A
-control type that is ``unknown`` makes no control. A **signal** is a sample whose ``target`` claim
-says a target the same way, and that is not a control library.
+Two samples have the same target or control type when their claims carry the same ``text``, or the
+same gap (both ``na``, or both ``unknown``). Their assay is the same when the two texts name one
+technology, whatever its version. Their ``rna_type`` is the same when the word is. Only ``other``
+covers many kinds of RNA, so there the text has to be the same too. A sample's level on a factor is
+the ``level`` of its claim on that label, and ``None`` when the factor does not cover the sample. A
+**control library** is a sample whose ``control_type`` claim says a kind: it is ``quoted`` or
+``inferred``. A control type that is ``unknown`` makes no control. A **signal** is a sample whose
+``target`` claim says a target the same way, and that is not a control library.
 """
 
 from __future__ import annotations
 
+from functools import cache
 from itertools import combinations
 from typing import Any
 
+from ..kb.support import lookup_technology
 from .reading import Reading, SampleClaim
 
-#: What a claim says, to compare two samples on: its text, or which gap it marks.
+#: What a claim says, to compare two samples on: its words, or which gap it marks.
 _Said = tuple[str, str | None]
 
 
@@ -31,6 +35,24 @@ def _said(claim: SampleClaim) -> _Said:
     if claim.unknown is not None:
         return ("unknown", None)
     return ("says", claim.text)
+
+
+@cache
+def _technology(text: str) -> str:
+    """The technology an assay's text names. Cached, because a study's samples share a few texts."""
+    return lookup_technology(text).name
+
+
+def _assay(claim: SampleClaim) -> _Said:
+    mark, text = _said(claim)
+    return mark, text and _technology(text)
+
+
+def _rna_type(claim: SampleClaim) -> _Said:
+    mark, text = _said(claim)
+    if mark == "says":
+        text = f"other: {text}" if claim.term == "other" and text else str(claim.term)
+    return mark, text
 
 
 def _grouped(pairs: list[tuple[Any, Any]]) -> dict[Any, list[Any]]:
@@ -45,7 +67,8 @@ def relations(reading: Reading) -> dict[str, list[dict[str, Any]]]:
     """The five relations of a valid reading. Ask only of a reading the check found no problem in."""
     rows = reading.rows()
     factors = list(reading.factors)
-    assay = {s: _said(row["assay"]) for s, row in rows.items()}
+    assay = {s: _assay(row["assay"]) for s, row in rows.items()}
+    rna = {s: _rna_type(row["rna_type"]) for s, row in rows.items()}
     target = {s: _said(row["target"]) for s, row in rows.items()}
     control = {s: _said(row["control_type"]) for s, row in rows.items()}
     levels = {
@@ -59,17 +82,18 @@ def relations(reading: Reading) -> dict[str, list[dict[str, Any]]]:
     def fixed(rest: tuple[str | None, ...], at: int) -> dict[str, str | None]:
         return dict(zip(factors[:at] + factors[at + 1 :], rest, strict=True))
 
-    # A group is the samples equal on assay, target, control type and every factor level.
-    groups = _grouped([((assay[s], target[s], control[s], levels[s]), s) for s in rows])
+    # A group is the samples equal on assay, RNA type, target, control type and every factor level.
+    groups = _grouped([((assay[s], rna[s], target[s], control[s], levels[s]), s) for s in rows])
     replicates = [
         {
             "assay": a[1],
+            "rna_type": r[1],
             "target": t[1],
             "control_type": c[1],
             "levels": dict(zip(factors, at, strict=True)),
             "samples": members,
         }
-        for (a, t, c, at), members in groups.items()
+        for (a, r, t, c, at), members in groups.items()
         if len(members) > 1
     ]
 
@@ -77,9 +101,13 @@ def relations(reading: Reading) -> dict[str, list[dict[str, Any]]]:
     series: list[dict[str, Any]] = []
     for at, (label, factor) in enumerate(reading.factors.items()):
         covered = [s for s in rows if levels[s][at] is not None]
-        # Samples that differ in this factor alone: equal on all else that makes a group.
-        runs = _grouped([((assay[s], target[s], control[s], but(s, at)), s) for s in covered])
-        for (a, t, c, rest), members in runs.items():
+        # Samples that differ in this factor alone: equal on all else that makes a group. Along
+        # `rna_type` the two sides differ in just that, so it is left out there.
+        kind = dict.fromkeys(rows, ("varies", None)) if label == "rna_type" else rna
+        runs = _grouped(
+            [((assay[s], kind[s], target[s], control[s], but(s, at)), s) for s in covered]
+        )
+        for (a, r, t, c, rest), members in runs.items():
             if c[0] == "says":  # neither group that a contrast compares is a control library
                 continue
             by_level = _grouped([(levels[s][at], s) for s in members])
@@ -95,6 +123,7 @@ def relations(reading: Reading) -> dict[str, list[dict[str, Any]]]:
                     "levels": [one, other],
                     "samples": {one: by_level[one], other: by_level[other]},
                     "assay": a[1],
+                    "rna_type": r[1],
                     "target": t[1],
                     "fixed": fixed(rest, at),
                 }
@@ -103,13 +132,14 @@ def relations(reading: Reading) -> dict[str, list[dict[str, Any]]]:
             ]
         if not factor.ordered:
             continue
-        for (a, t, c, rest), members in runs.items():
+        for (a, r, t, c, rest), members in runs.items():
             by_level = _grouped([(levels[s][at], s) for s in members])
             if len(by_level) > 1:
                 series.append(
                     {
                         "factor": label,
                         "assay": a[1],
+                        "rna_type": r[1],
                         "target": t[1],
                         "control_type": c[1],
                         "fixed": fixed(rest, at),
