@@ -4,13 +4,8 @@ models:
   bounds: deepseek/deepseek-v4-flash
   probabilities: null
 series:
-- id: GSE222631
-  inferred: Single RNA-seq Series profiling perisynaptic versus other Schwann cells in young and aged
-    muscle, reported in one paper.
-  p: null
-papers:
-- pmid:37771191
+- {id: GSE222631, inferred: 'Single RNA-seq Series profiling perisynaptic versus other Schwann cells in young and aged muscle, reported in one paper.', p: null}
+papers: ['pmid:37771191']
 left_out: []
-reason: Single RNA-seq Series profiling perisynaptic versus other Schwann cells in young and aged muscle,
-  reported in one paper.
+reason: Single RNA-seq Series profiling perisynaptic versus other Schwann cells in young and aged muscle, reported in one paper.
 passages: {}

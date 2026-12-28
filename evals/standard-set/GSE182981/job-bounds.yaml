@@ -4,16 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE182981
-  inferred: 'code: the study starts from GSE182981'
-  p: null
-papers:
-- pmid:36261415
+- {id: GSE182981, inferred: 'code: the study starts from GSE182981', p: null}
+papers: ['pmid:36261415']
 left_out: []
 reason: Code kept GEO Series GSE182981; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE182981: Next Generation Sequencing Facilitates Quantitative Analysis of Wild Type animal fed normal
-    and high glucose diets at different age
-  pmid:36261415: The unfolded protein response reverses the effects of glucose on lifespan in chemically-sterilized
-    C. elegans.
+  GSE182981: Next Generation Sequencing Facilitates Quantitative Analysis of Wild Type animal fed normal and high glucose diets at different age
+  pmid:36261415: The unfolded protein response reverses the effects of glucose on lifespan in chemically-sterilized C. elegans.

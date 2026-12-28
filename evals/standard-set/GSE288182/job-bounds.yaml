@@ -4,15 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE288182
-  inferred: 'code: the study starts from GSE288182'
-  p: null
-papers:
-- pmid:42210397
+- {id: GSE288182, inferred: 'code: the study starts from GSE288182', p: null}
+papers: ['pmid:42210397']
 left_out: []
 reason: Code kept GEO Series GSE288182; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
   GSE288182: Local brain reprogramming mitigates Alzheimer's disease and associated bone loss
-  pmid:42210397: Epigenetic brain reprogramming rejuvenates neuro-immune circuits to reverse Alzheimer's
-    disease pathology and systemic bone loss.
+  pmid:42210397: Epigenetic brain reprogramming rejuvenates neuro-immune circuits to reverse Alzheimer's disease pathology and systemic bone loss.

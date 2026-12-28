@@ -4,16 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE129928
-  inferred: 'code: the study starts from GSE129928'
-  p: null
-papers:
-- pmid:31815663
+- {id: GSE129928, inferred: 'code: the study starts from GSE129928', p: null}
+papers: ['pmid:31815663']
 left_out: []
 reason: Code kept GEO Series GSE129928; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE129928: H3K9me2 protects lifespan against the transgenerational burden of germline transcription
-    in C. elegans
-  pmid:31815663: Repressive H3K9me2 protects lifespan against the transgenerational burden of COMPASS
-    activity in C. elegans.
+  GSE129928: H3K9me2 protects lifespan against the transgenerational burden of germline transcription in C. elegans
+  pmid:31815663: Repressive H3K9me2 protects lifespan against the transgenerational burden of COMPASS activity in C. elegans.

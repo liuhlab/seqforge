@@ -4,15 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE329430
-  inferred: 'code: the study starts from GSE329430'
-  p: null
-papers:
-- pmid:42711429
+- {id: GSE329430, inferred: 'code: the study starts from GSE329430', p: null}
+papers: ['pmid:42711429']
 left_out: []
 reason: Code kept GEO Series GSE329430; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
   GSE329430: Bone marrow myelopoiesis dysfunction in Alzheimer’s disease
-  pmid:42711429: Bone marrow myelopoiesis dysfunction in Alzheimer's disease limits monocyte homing to
-    the brain and drives disease progression.
+  pmid:42711429: Bone marrow myelopoiesis dysfunction in Alzheimer's disease limits monocyte homing to the brain and drives disease progression.
