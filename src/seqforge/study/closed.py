@@ -40,12 +40,14 @@ class Option:
 
     ``key`` is the name Jev answers under, and ``text`` the words it reads. ``name`` is what the
     saved askings call the option, its key when empty, and ``value`` is what the job gets back.
+    ``same_as`` is the key of an option that gives the same answer for another reason.
     """
 
     key: str
     text: str
     name: str = ""
     value: Any = None
+    same_as: str = ""
 
     @property
     def said(self) -> str:
@@ -153,13 +155,21 @@ class Choice:
         }
 
     def read(self, reply: Any) -> Answer | None:
-        """Jev's pick from its reply to one asking, or ``None`` for no answer."""
+        """Jev's pick from its reply to one asking, or ``None`` for no answer.
+
+        Options that give the same answer share their probability.
+        """
         if not isinstance(reply, Mapping):
             return None
         pick = next((o for o in self.options if o.key == reply.get("choice")), None)
         probabilities = reply.get("probabilities")
-        p = probabilities.get(pick.key) if pick and isinstance(probabilities, Mapping) else None
-        return Answer(pick, float(p)) if pick and _probability(p) else None
+        if pick is None or not isinstance(probabilities, Mapping):
+            return None
+        if not _probability(probabilities.get(pick.key)):
+            return None
+        said = pick.same_as or pick.key
+        alike = [probabilities.get(o.key) for o in self.options if said in (o.key, o.same_as)]
+        return Answer(pick, min(float(sum(p for p in alike if _probability(p))), 1.0))
 
 
 #: A closed question.

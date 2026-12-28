@@ -68,6 +68,8 @@ class LabelRow:
     named_by: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: An example of a sample it does not apply to, as Jev is told.
     na: str | None = None
+    #: A second reason why it does not apply, for a label whose note has to say which one it is.
+    na_too: str | None = None
 
     @property
     def explained(self) -> str:
@@ -145,7 +147,8 @@ LABELS: tuple[LabelRow, ...] = (
         default="na",
         open="the text names a way to mark samples, such as a tagging kit, and leaves open whether "
         "the files were split by sample",
-        na="a library that holds one sample, or whose files were split by sample",
+        na="a library that holds one sample",
+        na_too="a library that held several samples, whose files were split by sample",
     ),
     LabelRow(
         "target",

@@ -10,7 +10,9 @@ their value.
 
     python add_labels.py pass start standard-set-format-3 --ceiling-usd 2 --studies BEFORE \
         --keys first-six.txt --task TASK
-    python add_labels.py write TASK evals/standard-set
+    python add_labels.py write TASK AFTER
+
+``write`` never overwrites a file, so AFTER holds no job reading of a study that is asked again.
 """
 
 from __future__ import annotations
@@ -42,8 +44,9 @@ FIVE = ("assay", "rna_type", "sample_mark", "other_species", "parental_copies")
 
 ONLY_FIVE = f"""
 This study has a reading already, and only these labels are missing from it: {", ".join(FIVE)}.
-Give "labels" these five keys and no other, also for a label that the study varied on purpose.
-Leave "factors", "extra_labels" and "ties" empty.
+Give "labels" these five keys and no other, and list every value of each label there. That holds for a
+label that the study varied on purpose too: no list of levels says its values here. Leave "factors",
+"extra_labels" and "ties" empty.
 """
 
 
@@ -59,6 +62,8 @@ def _merged(u: Unit, ontology: reader.Ontology) -> dict[str, Any]:
     listed.factors, listed.extra_labels, listed.ties = [], {}, []
     lists = reader._tidy(listed, set(old["samples"]))
     lists.labels = {name: lists.labels[name] for name in FIVE}
+    if not lists.labels["assay"].values:
+        u.refuse("no_assay", "the writer listed no technology, and every library has one")
     unanswered: list[str] = []
     said = reader._claim_labels(u, ontology, sources, lists, [], {}, "", unanswered)
 

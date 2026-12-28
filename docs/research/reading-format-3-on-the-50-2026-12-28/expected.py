@@ -44,6 +44,11 @@ def named(name: str) -> Callable[[Claims], bool]:
     return lambda row: lookup_technology(row["assay"].get("text", "")).name == name
 
 
+def against(label: str, words: str) -> Callable[[Claims], bool]:
+    """A passage against the claim says these words."""
+    return lambda row: any(words in quote for quote in row[label]["against"])
+
+
 def on_the_bulk_line(row: Claims) -> bool:
     """The technology has a name that fits the bulk line of the support list."""
     lines = lookup_technology(row["assay"].get("text", "")).lines
@@ -105,7 +110,7 @@ ROWS: list[tuple[str, Iterable[str] | None, tuple[str, ...], Callable[[Claims], 
         "GSE241718",
         None,
         ("assay",),
-        _all_of(named("Singleron GEXSCOPE"), lambda row: bool(row["assay"].get("against"))),
+        _all_of(named("Singleron GEXSCOPE"), against("assay", "10x Genomics")),
     ),
     ("GSE126954", ["GSM4318946"], ("assay",), named("sci-RNA-seq")),
     (
@@ -125,7 +130,12 @@ def main(after: Path, studies: list[str]) -> int:
     for study, samples, labels, check in ROWS:
         if studies and study not in studies:
             continue
-        claims = rows(load(after, study))
+        file = load(after, study)
+        claims = rows(file)
+        for row in claims.values():
+            for label, claim in row.items():
+                quotes = [file["passages"][n]["quote"] for n in claim.get("against", [])]
+                row[label] = {**claim, "against": quotes}
         differ = [g for g in samples or claims if not check(claims[g])]
         wrong += bool(differ)
         print("DIFFERS" if differ else "ok", study, ", ".join(labels), sep="\t")

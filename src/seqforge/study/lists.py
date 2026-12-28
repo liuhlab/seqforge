@@ -32,6 +32,16 @@ _QUOTE = """Q = {"source": "a GSE or GSM id, or each_sample, or pmid:<number>",
                shown in square brackets",
      "text": "words copied exactly from that one field, one unbroken passage of at most 40 words"}"""
 
+#: The labels that a sample has a value of also when no text raises the point.
+_DEFAULTED = [row for row in LABELS if row.default]
+
+
+def _and(names: Iterable[str]) -> str:
+    """Names as a sentence lists them, with "and" before the last."""
+    *most, last = names
+    return f"{', '.join(most)} and {last}"
+
+
 INSTRUCTIONS = (
     """You read the GEO records of one study, and its paper, and write the open lists that a later
 step uses to describe every sequenced sample. You do not say which sample has which value: a later
@@ -56,9 +66,10 @@ Points of meaning:
   chemistry, such as "10x 5' v2", also when the kit is called V(D)J, and the input library of a RIP-seq
   experiment is "RNA-Seq". When each file holds one cell, the text says so, such as "Smart-seq2, one
   cell per file".
-- rna_type, sample_mark, other_species and parental_copies have a default, which a later step writes:
-  rna_type is whole_cell, and the other three are na. List only the values that the text names beside
-  the default. When the text raises the point and leaves it open for some samples, give the gap
+"""
+    + f"- {_and(row.name for row in _DEFAULTED)} have a default, which a later step writes:\n"
+    + f"  {_and(f'{row.name} is {row.default}' for row in _DEFAULTED)}.\n"
+    + """  List only the values that the text names beside the default. When the text raises the point and leaves it open for some samples, give the gap
   "unknown", with what is open as its reason. When it never raises the point, the gap is null.
 - rna_type is "other" also for a library that holds only chosen genes, such as V(D)J, for one whose
   reads mark a position on the RNA, such as CLIP or CAGE, and for RNA of extracellular vesicles. Its
@@ -89,7 +100,9 @@ Answer with ONE JSON object:
  "labels": {   // EVERY label above, as a key
    "<label>": {"values": [{"text": "the source's own words", "value": number or [low, high] or null,
                            "unit": "one word or null", "search": "a short name, or null",
-                           "word": "for rna_type, sample_mark and parental_copies: the word that the
+                           "word": "for """
+    + _and(row.name for row in LABELS if row.needs_term)
+    + """: the word that the
                                     label's line above gives for it; null for any other label",
                            "quote": Q or null, "against": [Q], "how": "at most 15 words"}],
                "gap": null or {"kind": "na" or "unknown", "why": "at most 15 words"}}},
@@ -105,11 +118,12 @@ Rules:
 - List every distinct value a label takes among the sequenced samples. A label with one value for
   every sample has one entry. A label with no value has empty values and a gap: "na" when it does
   not apply, such as the cell line of tissue taken from an animal, "unknown" when it applies but
-  nothing read says it. The four labels with a default take a gap only as said above.
+  nothing read says it. The labels with a default take a gap only as said above.
 - "search" is a short name of the value, for an ontology search only: "hippocampus" for "Rat
   hippocampus", "Alzheimer's disease" for "Alzheimer's disease (5XFAD)". Give it for assay,
   tissue, cell_type, cell_line, disease, treatment and development_stage. For a treatment of
-  several compounds, give a list of names, one per compound.
+  several compounds, give a list of names, one per compound. For other_species it is the NCBI
+  Taxonomy id and no name, or a list of ids for several species.
 - Copy every quote exactly: never join pieces, never fix spelling, never add words. Prefer the
   words of a GEO record over the paper when both say it. each_sample means every sample record
   holds the words in that field.
@@ -269,15 +283,15 @@ def parse_lists(text: str) -> tuple[Lists | None, str | None]:
         names = [str(level.name or level.text) for level in factor.levels]
         if len(set(names)) != len(names):
             return None, f"factor {factor.label} names a level twice"
-        if why := _word_missing(factor.label, factor.levels):
+        if why := _word_problem(factor.label, factor.levels):
             return None, why
     for name, label in lists.labels.items():
-        if why := _word_missing(name, label.values):
+        if why := _word_problem(name, label.values):
             return None, why
     return lists, None
 
 
-def _word_missing(name: str, values: Iterable[Value]) -> str | None:
+def _word_problem(name: str, values: Iterable[Value]) -> str | None:
     """Why the values listed for the label ``name`` cannot be used, when one lacks the label's word."""
     rules = label_row(snake(name))
     if not rules.needs_term:

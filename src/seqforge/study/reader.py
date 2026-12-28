@@ -46,7 +46,7 @@ import datetime
 import hashlib
 import threading
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -137,6 +137,8 @@ ANSWER_SCHEMA: dict[str, Any] = {
 
 #: The option a choice offers for a label that does not apply.
 _NA = "na"
+#: Jev's answer when a label does not apply for the second reason that its row gives.
+_NA_TOO = "na_too"
 #: Where each library's material came from, asked once of every study.
 _DONOR = Choice(
     "donor",
@@ -264,6 +266,11 @@ def _tidy(lists: Lists, samples: set[str]) -> _Lists:
             labels.setdefault(name, Label()).values += levels
             continue
         names = [str(v.name or v.text) for v in levels]
+        default = label_row(name).default
+        if default and not any(default in v.word for v in levels):
+            # The writer lists what differs from the default, and a sample at it needs a level too.
+            levels.append(Value(word=[default]))
+            names.append(default)
         factors.append(_Factor(name, listed, levels, names))
         labels.setdefault(name, Label())
     for factor in factors:
@@ -344,7 +351,10 @@ def _ask_study(u: Unit, text: str, lists: _Lists) -> tuple[dict[str, Answer | No
     """
     askings: dict[str, Asking] = {}
     for i, f in enumerate(lists.factors):
-        levels = "; ".join(f"{n} ({v.text})" for n, v in zip(f.names, f.levels, strict=True))
+        levels = "; ".join(
+            f"{n} ({_claimed(f.label, v.text, v.word)})"
+            for n, v in zip(f.names, f.levels, strict=True)
+        )
         levels = levels[:1500]
         varied = YesNo(
             f"factor {f.label}: varied on purpose",
@@ -435,7 +445,7 @@ def _kept(lists: _Lists) -> list[_Factor]:
     for f in lists.factors:
         if f not in kept and f.label not in by_label:
             have = {v.text for v in lists.labels[f.label].values}
-            lists.labels[f.label].values += [v for v in f.levels if v.text not in have]
+            lists.labels[f.label].values += [v for v in f.levels if v.text and v.text not in have]
     return kept
 
 
@@ -452,6 +462,9 @@ def _sample_questions(
     """
     levels: dict[str, Choice] = {}
     for i, f in enumerate(kept):
+        if label_row(f.label).default is not None:
+            levels[f"lvl{i}"] = _word_choice(label_row(f.label), f.levels, f.names)
+            continue
         levels[f"lvl{i}"] = Choice(
             f"level of {f.label}",
             f"Which {f.label} does `sample` have?",
@@ -494,15 +507,24 @@ def _sample_questions(
     return levels, values
 
 
-def _word_choice(rules: LabelRow, listed: list[Value]) -> Choice:
+def _word_choice(
+    rules: LabelRow, listed: list[Value], levels: Sequence[str] | None = None
+) -> Choice:
     """The choice among the words of a label with a default.
 
     It offers each listed value, and each word that no value has by what it stands for, so a point
     that the writer overlooked can still be found. The default is always offered on its own, for a
-    sample that a listed value of the same word does not fit.
+    sample that a listed value of the same word does not fit. For a factor, ``levels`` names each
+    listed value's level, one of them is the default's, and a word that is no level has no name.
     """
-    said = {word for value in listed for word in value.word} - {rules.default}
-    silent = rules.words.get(rules.default or "", "that it does not apply")
+    said = {word for value in listed for word in value.word}
+    if levels is None:
+        said.discard(rules.default or "")
+    silent = rules.words.get(rules.default or "", f"that it does not apply: {rules.na}")
+    not_here = [Option(_NA, f"it does not apply to `sample`: {rules.na}")]
+    if rules.na_too:
+        too = f"it does not apply to `sample`: {rules.na_too}"
+        not_here.append(Option(_NA_TOO, too, same_as=_NA))
     return Choice(
         f"value of {rules.name}",
         f"The {rules.name.replace('_', ' ')} of `sample` says {rules.holds}. Which of these is it? "
@@ -510,8 +532,12 @@ def _word_choice(rules: LabelRow, listed: list[Value]) -> Choice:
         f"{silent}.",
         (
             *(
-                Option(f"v{j}", _claimed(rules.name, value.text, value.word), value=value)
-                for j, value in enumerate(listed)
+                Option(
+                    f"v{j}", _claimed(rules.name, value.text, value.word), name=name, value=value
+                )
+                for j, (value, name) in enumerate(
+                    zip(listed, levels or [""] * len(listed), strict=True)
+                )
             ),
             *(
                 Option(f"w_{word}", stands_for, value=Value(word=[word]))
@@ -519,7 +545,7 @@ def _word_choice(rules: LabelRow, listed: list[Value]) -> Choice:
                 if word not in said
             ),
             Option("unknown", rules.open or ""),
-            Option(_NA, f"it does not apply to `sample`: {rules.na}"),
+            *not_here,
         ),
     )
 
@@ -571,12 +597,17 @@ def _species_beside(
         named += [(value.text, number, j) for number in numbers]
     out: list[_Species] = []
     seen: set[str] = set()
+    texts: set[str] = set()
     for i, (said, number, place) in enumerate(named):
-        term = _taxon(ontology, number)
-        called = {said.strip().lower(), *([] if term is None else [term.id])} - {""}
-        if i and called and not called & seen:
+        term, text = _taxon(ontology, number), said.strip().lower()
+        if term is None and not text:
+            continue
+        # One value can name two species, so its text tells them apart only without an id.
+        known = {text} & (seen | texts) if term is None else {text, term.id} & seen
+        if i and not known:
             out.append(_Species(said.strip() or str(term and term.name), term, place))
-        seen |= called
+        seen.add(text if term is None else term.id)
+        texts.add(text)
     return out
 
 
@@ -1096,6 +1127,8 @@ def _claim_labels(
             f.listed,
         )
         for name, level in zip(f.names, f.levels, strict=True):
+            if not level.text:
+                continue
             claims[f"level:{f.label}:{name}"] = (
                 f"{f.label} is {_claimed(f.label, level.text, level.word)} for the samples this "
                 "passage describes",
@@ -1105,7 +1138,7 @@ def _claim_labels(
     for g in samples:
         taxid = src.taxonomy(by_id[g])[1]
         for i, f in enumerate(kept):
-            if pick := _listed(picks[g][f"lvl{i}"]):
+            if (pick := _listed(picks[g][f"lvl{i}"])) and pick[0].value.text:
                 at_level: Value = pick[0].value
                 used.setdefault((f.label, at_level.text, vocabulary(f.label, taxid)), at_level)
         for label in lists.labels:
@@ -1144,10 +1177,12 @@ def _claim_labels(
         for i, f in enumerate(kept):
             answer = picks[g][f"lvl{i}"]
             if pick := _listed(answer):
-                option, p = pick
+                (option, p), value = pick, pick[0].value
                 key = f"level:{f.label}:{option.name}"
-                rows[g][f.label] = _value_claim(
-                    f.label, option.value, backing[key], terms, taxid, p, level=option.name
+                rows[g][f.label] = (
+                    _value_claim(f.label, value, backing[key], terms, taxid, p, level=option.name)
+                    if value.text
+                    else _word_claim(f.label, value.word[0], p, level=option.name)
                 )
             else:
                 rows[g][f.label] = _gap(f.label, answer)
@@ -1371,7 +1406,9 @@ def _value_claim(
 ) -> dict[str, Any]:
     """A sample's claim on one listed value, its term looked up in the vocabulary of its species."""
     rules = label_row(label)
-    claim: dict[str, Any] = {"text": value.text}
+    # A text that only repeats the word is no word of the source's.
+    only_word = rules.needs_term and value.text == " and ".join(value.word)
+    claim: dict[str, Any] = {} if only_word else {"text": value.text}
     term = terms.by_text.get((label, value.text, vocabulary(label, taxid)))
     if rules.needs_term:
         term = _one_or_list(value.word)
@@ -1390,15 +1427,18 @@ def _value_claim(
     return claim
 
 
-def _word_claim(label: str, word: str, p: float | None) -> dict[str, Any]:
+def _word_claim(label: str, word: str, p: float | None, *, level: str = "") -> dict[str, Any]:
     """A sample's claim on one of its label's own words, for which the writer lists no value.
 
     The default rests on silence. Any other word needs a line of the sample's own record, which
     :func:`_quote_own_records` looks for, so its claim quotes nothing yet.
     """
+    claim: dict[str, Any] = {"term": word}
+    if level:
+        claim["level"] = level
     if word == label_row(label).default:
-        return {"term": word, "inferred": _SILENT, "p": _r(p)}
-    return {"term": word, "quoted": [], "p": _r(p)}
+        return {**claim, "inferred": _SILENT, "p": _r(p)}
+    return {**claim, "quoted": [], "p": _r(p)}
 
 
 def _other_species(
@@ -1431,7 +1471,7 @@ def _other_species(
     if there[0][0] is _ANOTHER:
         why = "the text puts another species in this library, and nothing names which"
         return {"unknown": why, "p": _r(there[0][1])}
-    claim = {"text": ", ".join(species.said for species, _ in there)}
+    claim = {"text": ", ".join(dict.fromkeys(species.said for species, _ in there))}
     named = [species.term for species, _ in there if species.term is not None]
     if len(named) == len(there):
         claim["term"] = _one_or_list([term.id for term in named])
@@ -1452,12 +1492,16 @@ def _other_species(
 def _gap(label: str, said: Answer | None, listed: Gap | None = None) -> dict[str, Any]:
     """A claim with no listed value: ``na`` when Jev's answer is na, and ``unknown`` otherwise.
 
-    The writer's reason is the note when it gives the same gap. With no answer from Jev, the claim
-    has no probability.
+    The writer's reason is the note when it gives the same gap. It speaks of the whole study, so a
+    label with two reasons for ``na`` takes the one that Jev picked for the sample. With no answer
+    from Jev, the claim has no probability.
     """
     rules, words = label_row(label), label.replace("_", " ")
     p = None if said is None else _r(said.p)
-    is_na = said is not None and said.option is not None and said.option.key == _NA
+    key = said.option.key if said is not None and said.option is not None else None
+    if rules.na_too and key in (_NA, _NA_TOO):
+        return {"na": rules.na if key == _NA else rules.na_too, "p": p}
+    is_na = key == _NA
     why = listed.why if listed is not None and listed.kind == ("na" if is_na else "unknown") else ""
     if is_na:
         return {"na": why or rules.na or f"{words} does not apply to this sample", "p": p}
@@ -1501,17 +1545,13 @@ def _snapshot(
     # A term from a label's own words is no ontology id.
     claims = [c for row in rows.values() for label, c in row.items() if not label_row(label).words]
     claims += [c for label, c in shared.items() if not label_row(label).words]
-    ids = [i for c in claims if "term" in c for i in _as_list(c["term"])]
+    ids = [i for c in claims for i in _terms_of(c)]
     if not ids:
         return None
     return {
         "source": f"{STORE_SOURCE}: {', '.join(sorted({terms.snapshots[i] for i in ids}))}",
         "date": opened.isoformat(),
     }
-
-
-def _as_list(term: str | list[str]) -> list[str]:
-    return term if isinstance(term, list) else [term]
 
 
 def _one_or_list(terms: list[str]) -> str | list[str]:
@@ -1521,7 +1561,8 @@ def _one_or_list(terms: list[str]) -> str | list[str]:
 
 def _terms_of(claim: Mapping[str, Any]) -> list[str]:
     """A claim's terms as a list, empty for one with none."""
-    return _as_list(claim.get("term", []))
+    term = claim.get("term", [])
+    return term if isinstance(term, list) else [term]
 
 
 def _read_what(sources: Mapping[str, Any]) -> list[str]:
@@ -1669,7 +1710,9 @@ def _line_number(
     """The number of the passage that quotes ``line``, a field and its words, of a sample's record."""
     name, piece = line
     found = src.find_quote({"source": g, "field": name, "text": piece}, sources)
-    return passages.number(found.passage if found else {"record": g, "field": name, "quote": piece})
+    if found is None:
+        raise ValueError(f"the record of {g} has no {name} that says {piece!r}")
+    return passages.number(found.passage)
 
 
 def _dropped(label: str, claim: Mapping[str, Any], answer: Answer | None) -> dict[str, Any]:
@@ -1714,12 +1757,11 @@ def _name_tag_libraries(
     pooled = [g for g in pooled if g not in tags]
     if pooled:
         _refuse_crowded(u, {"libraries of tags": len(tags)})
-    titles = {t: (by_id[t]["fields"]["Sample_title"] or [t])[0] for t in tags}
+    titles = {t: "".join(by_id[t]["fields"]["Sample_title"][:1]) for t in tags}
     others = "\n".join(
-        f"{t}, {name}: {value}"
+        f"{t}, {name}: {value[: src.LINE_CAP]}"
         for t in tags
         for name, value in src.sample_lines(by_id[t])
-        if len(value) <= src.LINE_CAP
     )
 
     def ask_library(g: str) -> tuple[dict[str, Asking], dict[str, Answer | None]]:
@@ -1728,7 +1770,7 @@ def _name_tag_libraries(
                 f"{g}: the library that holds its tags",
                 "Which of these libraries holds the tags that tell the samples of `sample` apart?",
                 (
-                    *(Option(t, f"{t}: {title}", value=t) for t, title in titles.items()),
+                    *(Option(t, f"{t}: {title or t}", value=t) for t, title in titles.items()),
                     Option("none", "none of them"),
                 ),
             ).first,
@@ -1755,21 +1797,23 @@ def _name_tag_libraries(
             unnamed.append(g)
         else:
             library, p = pick[0].value, pick[1]
-            title = _line_number(sources, passages, library, ("Sample_title", titles[library]))
-            before = [title, *claim.get("quoted", []), *claim.get("see", [])]
+            title = titles[library]
+            tied = (
+                [_line_number(sources, passages, library, ("Sample_title", title))] if title else []
+            ) + claim.get("quoted", [])
             backing = _Backing(
                 against=claim.get("against", []), how=f"Jev picked {library} as the library of tags"
             )
             if line := _listed(answers["line"]):
                 own = _line_number(sources, passages, g, line[0].value)
-                backing.quoted = list(dict.fromkeys([own, *before]))
+                backing.quoted = list(dict.fromkeys([own, *tied]))
             else:
-                backing.see = list(dict.fromkeys(before))
+                backing.see = list(dict.fromkeys([*tied, *claim.get("see", [])]))
             rows[g][_SAMPLE_MARK] = {
                 **said,
                 "library": library,
                 **backing.marks(),
-                "p": _r(min(p, p if claim["p"] is None else claim["p"])),
+                "p": _r(min(p, claim["p"])),
             }
     return unnamed
 

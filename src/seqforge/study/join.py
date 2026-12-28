@@ -85,7 +85,7 @@ def cell(label: str, claim: SampleClaim) -> str:
     rules = label_row(label)
     if rules.id_alone and claim.id:
         return claim.id
-    terms = ";".join(claim.term) if isinstance(claim.term, list) else claim.term or ""
+    terms = ";".join(claim.terms)
     if claim.text:
         return f"{terms}: {claim.text}" if rules.needs_term else claim.text
     if claim.value is not None:

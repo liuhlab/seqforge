@@ -254,12 +254,7 @@ def records_text(sources: Mapping[str, Any]) -> str:
         out += [f"  {name}: {v[:_VALUE_CAP]}" for name, values in once.items() for v in values]
     for sample in samples:
         out.append(f"--- {sample['id']} ---")
-        out += [
-            f"{name}: {v[:_VALUE_CAP]}"
-            for name in SAMPLE_FIELDS
-            if name not in once
-            for v in sample["fields"][name]
-        ]
+        out += [f"{name}: {v[:_VALUE_CAP]}" for name, v in sample_lines(sample) if name not in once]
     if sources["left_out"]:
         out.append(f"(left out, not sequenced or not held: {len(sources['left_out'])} samples)")
     return "\n".join(out)

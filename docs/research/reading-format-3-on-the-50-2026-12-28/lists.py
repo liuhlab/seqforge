@@ -30,7 +30,8 @@ WORDS = {
     "rna_type": r"nuclei|nuclear|nucleus|ribosom|polysom|\bTRAP\b|small RNA|mi(?:cro)?RNA|piRNA"
     r"|vesicle|exosom|synaptosom|axon|nascent|4sU|\bCLIP|\bCAGE\b|V\(D\)J|hashtag|\bHTO|\bADT|guide"
     r"|CRISPR",
-    "sample_mark": r"hashtag|hashing|\bHTO|\bCMO|multiplex|pooled|\bOCM\b|\bFlex\b|demultiplex",
+    "sample_mark": r"hashtag|hashing|\bHTO|\bCMO|multiplex|pooled|\bOCM\b|\bFlex\b|demultiplex"
+    r"|guide|CRISPR",
     "other_species": r"xenograft|graft|chimer|spike-?in|co-?cultur",
     "parental_copies": r"hybrid|\bF1\b|allel|\bCAST\b|SPRET",
 }
