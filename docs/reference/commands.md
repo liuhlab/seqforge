@@ -64,10 +64,6 @@ Every command that reads a manifest, `report` included, checks it first as `mani
 It exits 3 on a manifest whose `library` or `experiment` changed after `manifest fill` wrote it.
 `manifest hash` still prints both hashes of such a file.
 
-Every command that reads a manifest, `report` included, checks it first as `manifest validate` does.
-It exits 3 on a manifest whose `library` or `experiment` changed after `manifest fill` wrote it.
-`manifest hash` still prints both hashes of such a file.
-
 [Compile step by step](../tutorials/step-by-step.md) runs these in order on a real dataset.
 
 ## Check the knowledge base
