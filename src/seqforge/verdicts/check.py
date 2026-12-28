@@ -91,7 +91,7 @@ class Reason(Backing):
     """Why a library is refused or asked about. :data:`REASONS` says which field each word has."""
 
     technology: str | None = None
-    #: One name, or the names of both. Typed loosely so that the check says which in its own words.
+    #: One name, or a list with the name of each. Typed loosely, so that the check says which it wants.
     species: Any = None
     #: Written as ``None`` when the study has no sample for the library that holds the tags.
     library: str | None = None
