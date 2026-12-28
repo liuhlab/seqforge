@@ -298,6 +298,8 @@ The check looks at the structure of the file:
 - every sample has every label;
 - every claim says how it is backed, in exactly one way;
 - every passage that a claim cites, for it or against it, is in the file;
+- every quoted claim cites at least one passage that covers its sample, and never another sample's
+  record alone;
 - a file that writes an ontology id names where its ids came from, and each id is from its label's
   vocabulary.
 

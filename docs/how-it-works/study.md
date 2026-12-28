@@ -50,10 +50,12 @@ sequenced, such as a microarray sample, is left out. The reading holds three kin
 - **Factors.** A factor is a label the study varied on purpose, such as a treatment or an age. The
   reading names the levels the factor took, the level the others are compared with (its baseline),
   and whether the levels have an order. Each sample's row names its level of each factor.
-- **Labels.** There are 18 standard labels, among them species, sex, age, tissue, cell type, cell
+- **Labels.** There are 22 standard labels, among them species, sex, age, tissue, cell type, cell
   line, disease, genotype, strain, treatment, dose, duration, assay and, for pull-down assays such
-  as ChIP-seq, the target and the control type. A study can add a label of its own. A label that
-  is the same for every sample is written once, under `shared`.
+  as ChIP-seq, the target and the control type. Some of them hold the facts that the
+  [rule for refusing a library](refusal.md) rests on, such as which RNA went into the library. A
+  study can add a label of its own. A label that is the same for every sample is written once, under
+  `shared`.
 - **The BioSample accession.** When a sample's GEO record links exactly one NCBI BioSample, the row
   copies its `SAMN…` id. This is an id copied from the record, not a claim. A compile uses it to
   join the reading to its samples (see [From FASTQ files to a pipeline](compiler.md)).
