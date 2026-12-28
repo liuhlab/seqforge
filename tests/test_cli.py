@@ -518,7 +518,7 @@ def test_manifest_fill_validate_hash_compose_spine(tmp_path: Path) -> None:
 
     validated = runner.invoke(app, ["manifest", "validate", str(manifest_path)])
     assert validated.exit_code == 0
-    assert json.loads(validated.stdout)["ok"] is True
+    assert json.loads(validated.stdout)["valid"] is True
 
     hashed = runner.invoke(app, ["manifest", "hash", str(manifest_path)])
     assert hashed.exit_code == 0

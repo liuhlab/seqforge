@@ -51,7 +51,7 @@ it may spend, required) and `--keys` (a file of Series ids, one per line).
 | `seqforge harvest extract` | Ask a model to read claims out of a document, each with a quote | Gateway |
 | `seqforge harvest verify` | Find each quote in the document again and check that it backs its value | |
 | `seqforge manifest fill` | Write the dataset manifest: what the data is | Network or the record store with `--accession` |
-| `seqforge manifest validate` | Check a manifest | |
+| `seqforge manifest validate` | Check one [manifest file](../formats/manifest.md) against its format | |
 | `seqforge manifest hash` | Print a manifest's content hash, and whether it matches the one recorded | |
 | `seqforge processing new` | Write a recipe: what to do with the data, such as the genome to align to | |
 | `seqforge processing validate` | Check a recipe | |

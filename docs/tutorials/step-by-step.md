@@ -212,6 +212,7 @@ Two things to notice.
 The manifest takes no genome. The genome is a choice about what to do with the data, so it goes in
 the recipe. seqforge writes `manifest.yaml` only after the manifest passes its own checks;
 `seqforge manifest validate seqforge/manifest.yaml` runs those checks again.
+[The manifest file](../formats/manifest.md) explains every field.
 
 ### With no accession
 

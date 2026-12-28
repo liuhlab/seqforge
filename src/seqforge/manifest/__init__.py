@@ -4,13 +4,22 @@ Operations live here; the *schemas* are :mod:`seqforge.models.dataset` (the IR: 
 :mod:`seqforge.models.processing` (the flags: what to do with it). ``fill`` assembles a Decision into
 a dataset manifest — each section keeping its own authority — and ``fill_processing`` builds one of
 the many processing manifests a dataset may be paired with. ``validate`` is the refusal contract
-(structured ``Blocker``s + a nonzero exit), and ``hash`` gives each artifact a content-addressed
+(structured ``Blocker``s + a nonzero exit), ``file`` is ``manifest.yaml`` itself (its layout, its
+format check and its loader), and ``hash`` gives each artifact a content-addressed
 identity plus the ``run_id`` that records their pairing — and, since that pairing is keyed on the
 knowledge base too, the hash of the one spec that decided it.
 """
 
 from __future__ import annotations
 
+from .file import (
+    ManifestCheck,
+    ManifestRefused,
+    check_manifest,
+    load_manifest,
+    manifest_text,
+    part_problems,
+)
 from .fill import (
     ExperimentInputs,
     FillError,
@@ -42,10 +51,13 @@ __all__ = [
     "ExperimentInputs",
     "FillError",
     "Instruction",
+    "ManifestCheck",
+    "ManifestRefused",
     "PolicyError",
     "ProcessingDefaults",
     "ProcessingInputs",
     "ProcessingOverrides",
+    "check_manifest",
     "dataset_content_hash",
     "dataset_uris",
     "exit_code_for_report",
@@ -54,6 +66,9 @@ __all__ = [
     "fill_processing",
     "instructions_from_assertions",
     "intron_length_cap",
+    "load_manifest",
+    "manifest_text",
+    "part_problems",
     "prep_type_from_assertions",
     "prep_type_from_assertions_file",
     "processing_content_hash",

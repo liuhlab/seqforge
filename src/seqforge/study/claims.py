@@ -92,19 +92,24 @@ def load(text: str) -> tuple[object, list[dict[str, str]]]:
 
     YAML keeps the last of two equal keys and says nothing, which would drop a sample's row or a
     passage unseen. So a key written twice in one mapping is a problem here, named by its field.
+
+    Every error is caught, not YAML's own alone: a damaged value makes the loader raise others, such
+    as a ``ValueError`` for a date that does not exist.
     """
-    loader = yaml.SafeLoader(text)
+    loader = None
     try:
+        loader = yaml.SafeLoader(text)
         node = loader.get_single_node()
         if node is None:
             return None, []
         if twice := list(_keys_written_twice(loader, node, ())):
             return None, twice
         return loader.construct_document(node), []  # type: ignore[no-untyped-call]
-    except yaml.YAMLError as exc:
+    except Exception as exc:
         return None, [{"field": "(file)", "reason": f"not YAML: {' '.join(str(exc).split())}"}]
     finally:
-        loader.dispose()  # type: ignore[no-untyped-call]
+        if loader is not None:
+            loader.dispose()  # type: ignore[no-untyped-call]
 
 
 def format_problems(data: object, expected: int) -> list[dict[str, str]]:
