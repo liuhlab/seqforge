@@ -88,7 +88,7 @@ def _keys_written_twice(
 
 
 def load(text: str) -> tuple[object, list[dict[str, str]]]:
-    """A study file's text as content, and why it cannot be taken as content at all.
+    """A file's text as content, and why it cannot be taken as content at all.
 
     YAML keeps the last of two equal keys and says nothing, which would drop a sample's row or a
     passage unseen. So a key written twice in one mapping is a problem here, named by its field.

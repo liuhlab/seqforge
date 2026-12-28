@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 from pydantic import ValidationError
 
-from ..kb import list_spec_ids, load_spec
+from ..kb import list_spec_ids
 from ..models.dataset import MANIFEST_FORMAT, DatasetManifest
 from ..models.resolve import ValidationReport
 from ..study.claims import field_path, format_problems, load, validation_problems
@@ -63,7 +63,7 @@ class ManifestCheck:
         """Whether a command may use the file: nothing is wrong with it, and it has no blocker."""
         return self.report is not None and self.report.ok and not self.problems
 
-    def verdict(self) -> dict[str, object]:
+    def answer(self) -> dict[str, object]:
         """The check's answer as ``manifest validate`` prints it."""
         said: dict[str, object] = {
             "file": str(self.file),
@@ -80,7 +80,8 @@ class ManifestCheck:
 def manifest_text(manifest: DatasetManifest) -> str:
     """The manifest as its file holds it: the format's number first, then the parts by name.
 
-    Each innermost list or mapping takes one line, so a data file is one line and not five.
+    Each innermost list or mapping takes one line, or a few when it is long, so a data file mostly
+    takes one line and not five.
     """
     parts = manifest.model_dump(mode="json", exclude={"format"})
     body = yaml.safe_dump(parts, sort_keys=True, default_flow_style=None, width=160)
@@ -111,7 +112,7 @@ def load_manifest(file: Path) -> DatasetManifest:
     """The manifest in ``file``, or :class:`ManifestRefused` when the check rejects it."""
     check = check_manifest(file)
     if check.manifest is None or not check.valid:
-        raise ManifestRefused(check.verdict(), 3)
+        raise ManifestRefused(check.answer(), 3)
     return check.manifest
 
 
@@ -199,10 +200,11 @@ def _disagreements(manifest: DatasetManifest) -> Iterator[tuple[str, str]]:
     for at, tech in enumerate(chemistry.value):
         if tech not in known:
             yield f"library.chemistry.value[{at}]", f"{tech!r} is not in the knowledge base"
-    if known.issuperset(chemistry.value):
-        has_an_id = [t for t in chemistry.value if load_spec(t).identity.assay_ontology]
-        if [label.chemistry for label in library.assay] != has_an_id:
-            yield "library.assay", f"expected one entry for each of {has_an_id}, in this order"
+    # Not compared with the assay ids that the knowledge base has today: a new id there would reject
+    # every manifest from before it.
+    in_order = iter(chemistry.value)
+    if not all(label.chemistry in in_order for label in library.assay):
+        yield "library.assay", f"expected chemistries of {chemistry.value} only, in this order"
     for at, read in enumerate(library.read_layout.reads):
         if read.min_len > read.max_len:
             yield (
