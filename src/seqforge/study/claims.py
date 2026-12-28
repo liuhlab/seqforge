@@ -13,6 +13,7 @@ problems as ``(field, reason)`` pairs and reads the file alone.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping
 from typing import Any
 
@@ -21,6 +22,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 #: The backing marks every file kind allows. A kind may allow more of its own.
 MARKS = ("quoted", "inferred", "unknown")
+
+#: The ways every file kind writes where a passage was read. A kind may allow more of its own.
+SOURCES = {
+    "a record and its field": ("record", "field"),
+    "a paper and its section": ("paper", "section"),
+}
+
+#: The record of one sample: a GEO Sample's, or a BioSample's.
+_SAMPLE_RECORD = re.compile(r"(GSM|SAMN|SAMEA|SAMD)[0-9]+")
 
 #: Why a backing mark's text cannot be blank, for the marks every file kind allows.
 _BLANK = {
@@ -136,16 +146,32 @@ def validation_problems(exc: ValidationError) -> list[dict[str, str]]:
     return [{"field": field_path(e["loc"]), "reason": reason(e)} for e in exc.errors()]
 
 
-def passage_problems(passages: Mapping[int, Passage]) -> Iterator[tuple[str, str]]:
-    """A passage that does not say where it was read, in one of the two ways a source is written."""
+def passage_problems(
+    passages: Mapping[int, Passage], *, sources: Mapping[str, tuple[str, str]] = SOURCES
+) -> Iterator[tuple[str, str]]:
+    """A passage that does not say where it was read, in one of the ways its file kind allows.
+
+    ``sources`` names each way in words, with the two fields that a passage written so has.
+    """
     for number, passage in passages.items():
-        from_record = passage.record and passage.field and not (passage.paper or passage.section)
-        from_paper = passage.paper and passage.section and not (passage.record or passage.field)
-        if not (from_record or from_paper):
-            yield (
-                f"passages[{number}]",
-                "a passage is from a record and its field, or from a paper and its section",
-            )
+        has = {name for pair in sources.values() for name in pair if getattr(passage, name)}
+        if not any(has == set(pair) for pair in sources.values()):
+            ways = ", or ".join(f"from {way}" for way in sources)
+            yield f"passages[{number}]", f"a passage is {ways}"
+
+
+def covers(passage: Passage, *sample: str | None) -> bool:
+    """Whether ``passage`` can speak for one sample, given each id that the file has for it.
+
+    A passage from sample records covers those samples alone. Any other covers every sample: one
+    from a Series or a paper, one with ``each_sample``, and one from the record of a sequencing
+    run, because no file says which sample the run belongs to. This is where a passage was read,
+    not what its words are about, which only a reader of the quote can tell.
+    """
+    if passage.record is None:
+        return True
+    records = [passage.record] if isinstance(passage.record, str) else passage.record
+    return any(one in sample or not _SAMPLE_RECORD.fullmatch(one) for one in records)
 
 
 def claim_problems(

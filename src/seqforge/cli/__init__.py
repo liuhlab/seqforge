@@ -36,6 +36,7 @@ from . import (  # noqa: F401
     schema,
     standard_set,
     study,
+    verdicts,
     workflows,
 )
 from .root import app
