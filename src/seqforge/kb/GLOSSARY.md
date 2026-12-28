@@ -24,8 +24,8 @@ _Avoid_: configuration, layout (a layout is the KB's declared structure), mode, 
 **Chemistry**:
 The library construction the bytes are evidence for, named by KB spec ids. Carried as an equivalence
 class, because CI-proven twins (v3 and v3.1) are recorded together rather than chosen between.
-_Avoid_: kit, platform, protocol, version; `technology` is the field name in code — prefer chemistry
-in prose
+_Avoid_: kit, platform, protocol, version; and never as a synonym for **Technology**, although the
+field named `technology` in code holds a chemistry's spec id
 
 **Family term**:
 A chemistry claim naming a family **Spec** rather than a leaf — "10x 3'", not `10x-3p-gex-v3`. It
@@ -61,6 +61,20 @@ A barcode whitelist, identified by the *set* of barcodes it holds rather than by
 them. A pipeline builds one by rule and deletes it, never storing it expanded.
 _Avoid_: allowlist, barcode file, reference list; "whitelist" names the vendor's file, `onlist` is
 the spelling on the wire
+
+### What seqforge processes
+
+**Technology**:
+A way to make and sequence a library, as the records name it, such as 10x 3' gene expression or
+NASC-seq. It covers one or more chemistries, or none when the KB has no entry for it.
+_Avoid_: **Chemistry**, which is what the reads show; also assay (a reading's label), method,
+platform
+
+**Support list**:
+What seqforge processes: each line names a **Technology**, the RNA it takes, and a condition of its
+own if it has one. A second table names the species.
+_Avoid_: whitelist, allowlist, the list of KB entries (an entry says what a chemistry looks like, not
+which RNA or species seqforge takes)
 
 ### Telling two specs apart
 

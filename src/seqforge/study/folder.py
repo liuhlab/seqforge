@@ -189,9 +189,38 @@ def bounds_in(folder: Path, key: str) -> Bounds:
     return bounds
 
 
+class _StudyDumper(yaml.SafeDumper):
+    """Writes a study file with each of its entries on one line."""
+
+    def ignore_aliases(self, data: Any) -> bool:
+        """Write an entry out each time it stands in the file, never as a name for an earlier one."""
+        return True
+
+    def serialize(self, node: yaml.Node) -> None:
+        _set_layout(node)
+        super().serialize(node)
+
+
+def _set_layout(node: yaml.Node, depth: int = 0) -> None:
+    """Put each entry below the top-level fields on one line, and each list of plain values.
+
+    A sample's row holds claims, which are the entries, so the row itself stays open.
+    """
+    if isinstance(node, yaml.MappingNode):
+        kids = [value for _, value in node.value]
+        node.flow_style = depth > 1 and not any(isinstance(kid, yaml.MappingNode) for kid in kids)
+    elif isinstance(node, yaml.SequenceNode):
+        kids = node.value
+        node.flow_style = all(isinstance(kid, yaml.ScalarNode) for kid in kids)
+    else:
+        return
+    for kid in kids:
+        _set_layout(kid, depth + 1)
+
+
 def file_text(content: Any) -> str:
-    """A study file's text, as every job writes one."""
-    return yaml.safe_dump(content, sort_keys=False, width=100, allow_unicode=True)
+    """A study file's text, as every job writes one: each entry on one line, wrapped near 160."""
+    return yaml.dump(content, Dumper=_StudyDumper, sort_keys=False, width=160, allow_unicode=True)
 
 
 def text_problems(text: str, check: Check) -> list[dict[str, str]]:

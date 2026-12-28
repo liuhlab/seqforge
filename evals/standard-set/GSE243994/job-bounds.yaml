@@ -4,16 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE243994
-  inferred: 'code: the study starts from GSE243994'
-  p: null
-papers:
-- pmid:38851828
+- {id: GSE243994, inferred: 'code: the study starts from GSE243994', p: null}
+papers: ['pmid:38851828']
 left_out: []
 reason: Code kept GEO Series GSE243994; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE243994: DOS-3 mediates cell-non-autonomous DAF-16/FOXO activity in antagonizing age-related loss
-    of C. elegans germline stem
-  pmid:38851828: DOS-3 mediates cell-non-autonomous DAF-16/FOXO activity in antagonizing age-related loss
-    of C. elegans germline stem/progenitor cells.
+  GSE243994: DOS-3 mediates cell-non-autonomous DAF-16/FOXO activity in antagonizing age-related loss of C. elegans germline stem
+  pmid:38851828: DOS-3 mediates cell-non-autonomous DAF-16/FOXO activity in antagonizing age-related loss of C. elegans germline stem/progenitor cells.

@@ -24,6 +24,9 @@ Each block carries a reason and a fix you can act on. "Could not process" is not
 barcode read is missing: download it again with the technical reads, or get the submitter's original
 files" is. Code decides whether a compile goes on. A model never does.
 
+These codes are about one run. [When seqforge refuses a library](refusal.md) is the rule for which
+libraries seqforge should process at all. No command applies that rule yet.
+
 ## It catches the quiet failures
 
 Loud failures take care of themselves: a corrupt file crashes and you notice. Each failure below
@@ -130,6 +133,8 @@ whichever comes first. It never reads a whole FASTQ file.
 - **A claim can sit in the wrong field.** The quote check catches an invented quote and a quote
   pinned to the wrong value from a fixed list. It cannot catch a real quote filed under the wrong
   free-text field. Such a claim never decides the library type, which comes from the bytes.
+- **A finished compile does not mean that the library should be processed.** seqforge can still
+  compile a library that [its own rule refuses](refusal.md), such as one that pools several samples.
 - **The pipeline still has to run.** seqforge writes the `Snakefile`; you submit it. What the run
   measures comes back in the [report](../examples/index.md) as advice. It never changes a decision
   already recorded.

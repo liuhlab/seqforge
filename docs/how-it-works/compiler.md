@@ -76,7 +76,8 @@ The knowledge base holds one entry for each supported technology, such as 10x Ch
 SPLiT-seq. An entry states what the technology's files hold: for example, one 28-base read with a
 cell barcode and a UMI, and one read of RNA. It also states the strand and the barcode list. Each
 entry carries its own test, which proves that the entry finds its own technology again. The
-[knowledge base](../kb/index.md) lists the supported assays.
+[knowledge base](../kb/index.md) lists the supported assays. Reads that fit an entry are not enough
+to make a library safe to process, and [When seqforge refuses a library](refusal.md) says why.
 
 seqforge scores every entry against the bytes. For each one, it tries every way of matching your
 files to the entry's reads and keeps the best match. A swapped `_1` and `_2` gives the same answer.
