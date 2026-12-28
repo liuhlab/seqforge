@@ -51,6 +51,14 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Changed
 
+- A study reading is now in format 3, and `seqforge study check-reading` rejects a file in format 2.
+  Every sample has four more labels, which hold the facts that the rule for refusing a library rests
+  on: `rna_type`, `sample_mark`, `other_species` and `parental_copies`. A quoted claim now needs a
+  passage that covers its sample, such as one from the sample's own record, a Series or a paper, and
+  `against` lists only such passages. A claim that quotes only another sample's record used to pass.
+  A `sample_mark` that says `second_library` also names the library that holds the tags. To move a
+  file of your own, delete it and run `seqforge study run` again, or add the labels by hand and run
+  `check-reading`, which names each claim that still breaks a rule.
 - `seqforge manifest validate` prints `file`, `format`, `valid` and `problems`, with `blockers` and
   `warnings` once the shape of the file is right, as `study check-bounds` does. It printed `ok`,
   `blockers`, `conflicts` and `warnings`. It exits 0 for a valid file, 3 for a rejected one and 2
