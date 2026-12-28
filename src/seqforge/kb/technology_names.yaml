@@ -19,7 +19,10 @@
 - {name: scifi-RNA-seq}
 - {name: SHARE-seq}
 - {name: Paired-Tag}
-- {name: Parse Evercode, spellings: [Evercode, Parse Biosciences, Parse]}
+- name: Parse Evercode
+  spellings: [Evercode, Parse Biosciences, Parse]
+  # A SPLiT-seq later than the one published in 2018 has another linker and other barcode positions.
+  pattern: '\bsplit[\s-]?seq[\s(,-]*(?:(?:v|ver\.?|version)[\s.]*[2-9]|[2-9]\.\d)'
 - {name: Smart-seq3xpress}
 - {name: Smart-seq-total, unless: [Pico Input, High Input, Total RNA Single Cell]}  # Takara kits
 - {name: Drop-seq}
