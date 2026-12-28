@@ -9,7 +9,7 @@ is TRANSCRIPTOMIC and for the bulk-looking ones among them:
   sample-pooled method, as the guard reads a run's records. The text is what the archive reader
   hands the guard: the experiment's title, design description, library name and library
   construction protocol, and the study's title and abstract. The names and patterns are the
-  shipped list, ``seqforge/kb/sample_pooled_methods.yaml``, matched case-insensitively by RE2.
+  sample-pooled rows of ``seqforge/kb/technology_names.yaml``, matched case-insensitively by RE2.
 - **Strategy veto.** An experiment is vetoed when its library strategy is set, is not OTHER, and
   is outside the shipped list of RNA strategies. Each strategy is counted, AMPLICON and
   Targeted-Capture first.
@@ -32,7 +32,7 @@ from pathlib import Path
 
 import duckdb
 
-from seqforge.kb.loader import sample_pooled_methods
+from seqforge.kb.support import sample_pooled_methods
 from seqforge.resolve.escalate import METHOD_TEXT, RNA_LIBRARY_STRATEGIES
 
 #: The store's field path for each label the archive reader gives the text it reads.

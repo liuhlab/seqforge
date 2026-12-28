@@ -440,6 +440,30 @@ def test_validate_processing_blocks_a_genome_organism_mismatch(
         assert "--organism" in blk.remedy
 
 
+@pytest.mark.parametrize(
+    ("organism", "codes"),
+    [
+        pytest.param(4932, [], id="the-species-that-records-name"),
+        pytest.param(559292, [], id="the-strain-it-was-built-from"),
+        pytest.param(10090, ["GENOME_ORGANISM_MISMATCH"], id="a-mouse-dataset"),
+    ],
+)
+def test_saccer3_passes_for_the_species_the_support_list_names_it_for(
+    built_v3: Built, organism: int, codes: list[str]
+) -> None:
+    """Records say *Saccharomyces cerevisiae* and `liulab-genome` gives sacCer3 the taxid of its
+    strain. A person wrote the pair down in the support list, so it passes. The assembly being on
+    the list is not enough: for a dataset of another species it still stops."""
+    manifest, _ = built_v3
+    experiment = manifest.experiment.model_copy(update={"organism": _taxid(organism)})
+    dataset = manifest.model_copy(update={"experiment": experiment})
+
+    recipe = _processing(manifest, assembly="sacCer3", annotation="ensembl")
+    report = validate_processing(recipe, dataset=dataset)
+
+    assert [blk.code for blk in report.blockers] == codes
+
+
 def test_validate_catches_referential_integrity_break(built_v3: Built) -> None:
     manifest, _ = built_v3
     broken = manifest.model_copy(

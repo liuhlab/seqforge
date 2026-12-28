@@ -35,6 +35,12 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   an earlier pass's answer for each study the pass has not reached. Run the command again once the
   pass ends.
 - seqforge now depends on liulab-llms (2026.11.10 or later), from PyPI.
+- The knowledge base page of the docs now says which libraries seqforge processes: the
+  technologies, the kinds of RNA that each takes, and the species with their genomes. Its tables come
+  from `src/seqforge/kb/support_list.yaml`. seqforge does not check a library against this list yet.
+- `seqforge kb lint` also checks that list, and the table of technologies that seqforge does not
+  take. Its JSON has a new key, `support_list`, with the problems it found, and it exits 3 on any. An
+  entry with a pipeline has to be on one line of the list.
 - `manifest.yaml` has a written format, on the new page "The manifest file", and a format number: its
   first line is `format: 1`. `seqforge manifest validate` checks a file against it and rejects a
   field that is missing, unknown or misspelled, a value of the wrong type, a file whose content no
@@ -151,6 +157,9 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   `calJac240` and chimpanzee `mPanTro3`. The liulab-genome that seqforge pinned before did not list
   these genomes, so the check had no species to compare and let a rat dataset through with the fruit
   fly genome. It now stops with `GENOME_ORGANISM_MISMATCH`.
+- A yeast dataset no longer stops at the species check. Records give *Saccharomyces cerevisiae* the
+  taxid 4932, and `liulab-genome` gives `sacCer3` the taxid of its strain, 559292, so you had to pass
+  `--organism 559292`. The check now takes `sacCer3` for either taxid.
 - The scan for repeated values that runs when bulk RNA-seq wins now prepares each lane on its own.
   It used to pair the reads of different lanes as if they came from one molecule. A run sequenced
   on several lanes then kept its PCR duplicates, and a library that pools many samples could
