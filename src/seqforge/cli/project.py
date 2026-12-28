@@ -13,8 +13,9 @@ from .root import project_app
 #: `--study`, as `project metadata` and `run` both take it.
 STUDY_HELP = (
     "A study folder whose reading to join into sample_metadata.tsv by BioSample accession: one "
-    "column per factor and per label that varies, and reading_hash. Mismatches warn and exit 0; "
-    "the manifest is untouched. Nothing is joined without it."
+    "column per factor and per label that varies, one for each of rna_type, assay, target, "
+    "cell_type, control_type and strain that a sample has a value for, and reading_hash. "
+    "Mismatches warn and exit 0; the manifest is untouched. Nothing is joined without it."
 )
 
 

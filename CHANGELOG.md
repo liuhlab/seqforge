@@ -71,6 +71,16 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   `library` or `experiment` changed after `manifest fill` wrote it, or that has no `format: 1` line,
   and says how to correct it. Until now they used such a file without a word. `manifest hash` still prints both hashes. The
   hook that runs after an agent edits a manifest answers `block` and names `manifest fill`.
+- With `--study`, `sample_metadata.tsv` now has a column for `rna_type`, `reading_assay`, `target`,
+  `cell_type`, `control_type` and `strain` whenever a sample in it has a value, even when every
+  sample shares that value. Until now a label had a column only when it was a factor or differed
+  between samples. So a run of TRAP-seq libraries alone did not show what was enriched, or from
+  which cells. A cell of `rna_type` gives the reading's fixed word and then the words of the source,
+  as in `ribosome_bound: EGFP-L10a pulldown`. The droplet pipelines copy the new columns into each
+  `.h5ad`. To add them to an earlier compile, run `seqforge project metadata --study <folder>`
+  again, and then the same Snakefile.
+  `seqforge study relations` changed too: samples are replicates only when their `rna_type` is the
+  same, and two versions of one technology, such as 10x 3' v2 and v3, count as one assay.
 - When bulk RNA-seq wins a run, seqforge now runs five checks before the run compiles as bulk.
   They look for a library that pools many samples behind a barcode inside a read, such as
   DRUG-seq. The checks are values that repeat at a fixed position in a read called cDNA, a cDNA

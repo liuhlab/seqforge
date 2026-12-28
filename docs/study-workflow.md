@@ -318,7 +318,7 @@ the command runs. No file stores them, so a relation is never out of date with i
 
 | Relation | Key | Meaning |
 | --- | --- | --- |
-| Replicates | `replicates` | Samples with the same assay, the same target, the same control type and the same level of every factor. |
+| Replicates | `replicates` | Samples with the same assay, the same kind of RNA, the same target, the same control type and the same level of every factor. Two versions of one technology, such as 10x 3' v2 and v3, are the same assay. |
 | Contrasts | `contrasts` | Two groups of samples that differ in one factor, with the other factors equal. One group is at the baseline, such as untreated. |
 | Series | `series` | Samples in order along a factor whose levels have an order, such as time points or doses. This kind of series is not a GEO Series. |
 | Shared biosamples | `shared_biosample` | Samples made from the same material, such as two assays on one piece of tissue. |

@@ -777,10 +777,15 @@ does. For a valid file, the JSON object has one more field, `relations`.
 
 These terms define the relations:
 
-- Two samples have the same assay, the same target or the same control type when the two claims
-  have the same `text`, or are both `na`, or are both `unknown`.
-- A **group** is the set of samples that have the same assay, target, control type and level on
-  every factor. A group can be one sample.
+- Two samples are the **same** on a label when both claims are `na`, when both are `unknown`, or
+  when both give the same value.
+- For `target` and `control_type`, the same value is the same `text`.
+- For `assay`, it is the same technology, whatever its version. So `10x 3' v2` and `10x 3' v3` are
+  the same assay. A technology that seqforge does not know goes by its `text`.
+- For `rna_type`, it is the same word, whatever the texts say. Only `other` stands for many kinds of
+  RNA, so there the texts have to be the same too.
+- A **group** is the set of samples that have the same assay, `rna_type`, target, control type and
+  level on every factor. A group can be one sample.
 - A **control library** is a sample whose `control_type` claim is `quoted` or `inferred`. A sample
   whose control type is `unknown` is not a control library.
 - A **signal** is a sample whose `target` claim is `quoted` or `inferred` and that is not a control
@@ -788,11 +793,15 @@ These terms define the relations:
 
 | Relation | Holds |
 | --- | --- |
-| `replicates` | Each group of two or more samples: the same assay, target, control type and level on every factor. Each entry gives the `assay`, `target`, `control_type`, the `levels` on every factor, and the `samples`. |
-| `contrasts` | Each pair of groups that have the same assay, target and control type, and differ in the level of exactly one factor. Neither group is a control library. One of the two is at the factor's `baseline`. For a factor with a `null` baseline, each pair of levels is one contrast. |
-| `series` | For each ordered factor: the samples in level order, among the samples that have the same assay, target, control type and level on every other factor. So input libraries and IgG libraries never share a series. A series has at least two levels. |
+| `replicates` | Each group of two or more samples: the same assay, `rna_type`, target, control type and level on every factor. Each entry gives the `assay`, `rna_type`, `target`, `control_type`, the `levels` on every factor, and the `samples`. |
+| `contrasts` | Each pair of groups that have the same assay, `rna_type`, target and control type, and differ in the level of exactly one factor. Neither group is a control library. One of the two is at the factor's `baseline`. For a factor with a `null` baseline, each pair of levels is one contrast. |
+| `series` | For each ordered factor: the samples in level order, among the samples that have the same assay, `rna_type`, target, control type and level on every other factor. So input libraries and IgG libraries never share a series. A series has at least two levels. |
 | `shared_biosample` | Each set of two or more samples with one `biosample` id. |
 | `signal_to_control` | Within one such set: each signal, paired with each control library. |
+
+A study can vary `rna_type` on purpose, as one that compares cells with nuclei does. Along that
+factor, a contrast or a series compares samples whose `rna_type` differs. Everything else still has
+to be the same.
 
 For the [example with every part](#an-example-with-every-part), the command prints the relations
 below. Samples, factors and levels are listed in the file's order. The picture shows the same
@@ -832,6 +841,7 @@ has two samples, so there are no replicates.
       "levels": ["young", "old"],
       "samples": {"young": ["GSM9000001"], "old": ["GSM9000003"]},
       "assay": "ChIP-seq",
+      "rna_type": null,
       "target": "H3K27me3",
       "fixed": {}
     }
@@ -840,6 +850,7 @@ has two samples, so there are no replicates.
     {
       "factor": "age",
       "assay": "ChIP-seq",
+      "rna_type": null,
       "target": "H3K27me3",
       "control_type": null,
       "fixed": {},
@@ -851,6 +862,7 @@ has two samples, so there are no replicates.
     {
       "factor": "age",
       "assay": "ChIP-seq",
+      "rna_type": null,
       "target": null,
       "control_type": "input",
       "fixed": {},
@@ -875,7 +887,11 @@ How to read the output:
 
 - In a contrast, `levels` holds the two levels, with the baseline first when the factor has one.
 - `fixed` holds the level of every other factor, which the two groups share.
-- A `null` assay, target or control type means that the claim is `na` or `unknown`.
+- `assay` is the standard name of the technology, because the samples of one group can word it in
+  several ways. For `10x 3' v3`, it is `10x Chromium 3' gene expression`.
+- `rna_type` is the word of the claims. For `other`, the text follows it, as in `other: small RNA`.
+- A `null` assay, `rna_type`, target or control type means that the claim is `na` or `unknown`.
+  Along the factor `rna_type`, the `rna_type` is always `null`, because the samples differ in it.
 - A `null` level means that the factor does not cover those samples.
 
 ## When the format changes

@@ -65,8 +65,8 @@ hashing), in the cell barcode (on-chip multiplexing, SPLiT-seq), or in the genot
 
 - **Process** a library when counts per gene are what it was made to measure, as in TRAP-seq, RiboTag
   and polysome-bound RNA. The metadata has to say what was enriched, how, and from which cells. The
-  sample table, `sample_metadata.tsv`, has to show this even when every sample shares it. Today that
-  table [leaves out a label that every sample shares](compiler.md#joining-a-studys-reading).
+  sample table, `sample_metadata.tsv`, [shows all three](compiler.md#joining-a-studys-reading), even
+  when every sample shares them.
 - **Process** bulk RNA-seq of nuclei, with the same kind of label. Counts over exons stay valid. The
   bulk pipeline does not count reads in introns, and the label has to say so.
 - **Refuse** a library whose signal is not a count per gene. The three kinds are listed below.

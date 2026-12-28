@@ -27,6 +27,9 @@ class LabelRow:
     #: The sample table the report shows the label in. Every row names one, so a new label
     #: cannot be left without one.
     topic: Topic = field(kw_only=True)
+    #: Whether a compile's sample table has a column for it whenever a sample there has a value,
+    #: also when every sample shares it, because a person needs to see it next to the counts.
+    always_in_table: bool = False
     #: Who writes its values: the writing model lists them, or code writes them on its own.
     written_by: Literal["writer", "code"] = "writer"
     #: Whether its claim may carry a number and a unit.
@@ -103,12 +106,14 @@ LABELS: tuple[LabelRow, ...] = (
         "QuantSeq or ChIP-Seq; RNA-Seq when they name nothing more exact, or only a kit for ordinary "
         "RNA-seq, such as TruSeq",
         topic="Assay",
+        always_in_table=True,
         vocabulary="efo",
     ),
     LabelRow(
         "rna_type",
         "which RNA went into the library",
         topic="Assay",
+        always_in_table=True,
         words={
             "whole_cell": "RNA of whole cells or tissue",
             "nuclear": "RNA of nuclei, also when the technology takes only nuclei, as 10x Multiome does",
@@ -146,6 +151,7 @@ LABELS: tuple[LabelRow, ...] = (
         "what a pull-down enriches: a histone mark or a protein; na for an assay with no "
         "pull-down and for a control library",
         topic="Assay",
+        always_in_table=True,
         # The relations already keep samples with different targets apart, and a target has no
         # baseline to compare the others with.
         factor=False,
@@ -155,6 +161,7 @@ LABELS: tuple[LabelRow, ...] = (
         "control_type",
         "the kind of background-control library, such as input or IgG; na for every other library",
         topic="Assay",
+        always_in_table=True,
         na="a library that is not a background control",
     ),
     LabelRow(
@@ -204,6 +211,7 @@ LABELS: tuple[LabelRow, ...] = (
         "cell_type",
         "the cell type",
         topic="Material",
+        always_in_table=True,
         vocabulary="cl",
         na="whole tissue with no cell type isolated",
     ),
@@ -223,7 +231,11 @@ LABELS: tuple[LabelRow, ...] = (
     ),
     LabelRow("genotype", "the genotype", topic="Organism"),
     LabelRow(
-        "strain", "the strain", topic="Organism", na="a species with no strains, such as human"
+        "strain",
+        "the strain",
+        topic="Organism",
+        always_in_table=True,
+        na="a species with no strains, such as human",
     ),
     LabelRow(
         "parental_copies",
@@ -286,6 +298,7 @@ def varies(claims: Sequence[object]) -> bool:
 
     A sample with no claim on the label gives ``None``, which differs from every claim, so a label
     some samples lack varies even where the others agree. The join and the report's sample tables
-    both ask this, so a label has a column in one exactly when it has one in the other.
+    both ask this. For a label that does not vary, the report has one line, and the join has a
+    column only where :attr:`LabelRow.always_in_table` says so.
     """
     return any(claim != claims[0] for claim in claims[1:])

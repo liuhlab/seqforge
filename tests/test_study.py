@@ -17,7 +17,7 @@ import yaml
 from typer.testing import CliRunner
 
 from seqforge.cli import app
-from study_kit import READING, VALID, gap, quoted
+from study_kit import READING, VALID, gap, material, quoted
 
 runner = CliRunner()
 
@@ -533,11 +533,12 @@ def test_the_relations_of_a_reading_are_worked_out_from_its_claims(tmp_path: Pat
 
     A control library is one whose control type is said. So the pull-down whose control type is
     unknown is a signal and no control, and it is no replicate of the two whose control type is
-    na. The input run and the IgG library never share a series.
+    na. The input run and the IgG library never share a series. An assay goes by the standard name
+    of its technology.
     """
     code, said = _check(tmp_path, READING, "relations")
 
-    chip = {"assay": "ChIP-Seq", "target": "H3K4me3"}
+    chip = {"assay": "ChIP-seq", "rna_type": None, "target": "H3K4me3"}
     assert (code, said["valid"]) == (0, True)
     assert said["relations"] == {
         "replicates": [
@@ -588,7 +589,8 @@ def test_the_relations_of_a_reading_are_worked_out_from_its_claims(tmp_path: Pat
             },
             {
                 "factor": "age",
-                "assay": "ChIP-Seq",
+                "assay": "ChIP-seq",
+                "rna_type": None,
                 "target": None,
                 "control_type": "input",
                 "fixed": {"genotype": "wt"},
@@ -610,6 +612,69 @@ def test_the_relations_of_a_reading_are_worked_out_from_its_claims(tmp_path: Pat
             {"biosample": "B4", "signal": "GSM4", "control": "GSM9"},
         ],
     }
+
+
+def test_samples_are_compared_only_within_one_technology_and_one_kind_of_rna(
+    tmp_path: Path,
+) -> None:
+    """Two versions of one technology are one assay, so 10x 3' v2 and v3 stay replicates. Samples
+    whose ``rna_type`` differs are no replicates, and no contrast sets them side by side. The word
+    decides that, whatever the source calls it, but ``other`` covers many kinds of RNA, and there
+    only the text says which one it is."""
+    libraries = [
+        ("GSM1", "10x 3' v2", {"term": "whole_cell"}, "wt"),
+        ("GSM2", "10x 3' v3", {"term": "whole_cell"}, "wt"),
+        ("GSM3", "10x 3' v3", {"term": "nuclear"}, "wt"),
+        ("GSM4", "10x 3' v3", {"term": "nuclear"}, "ko"),
+        ("GSM5", "RNA-Seq", {"term": "ribosome_bound", "text": "EGFP-L10a pulldown"}, "wt"),
+        ("GSM6", "RNA-Seq", {"term": "ribosome_bound", "text": "TRAP"}, "wt"),
+        ("GSM7", "RNA-Seq", {"term": "other", "text": "small RNA"}, "wt"),
+        ("GSM8", "RNA-Seq", {"term": "other", "text": "chromatin-associated RNA"}, "wt"),
+    ]
+    reading = copy.deepcopy(READING)
+    reading["samples"] = {
+        gsm: material(
+            f"B{gsm}",
+            assay=quoted(assay),
+            rna_type={**rna, "quoted": [1], "p": 0.9},
+            genotype=quoted(genotype, level=genotype),
+        )
+        for gsm, assay, rna, genotype in libraries
+    }
+    reading["factors"]["age"]["levels"] = ["young"]
+
+    code, said = _check(tmp_path, reading, "relations")
+
+    assert (code, said["problems"]) == (0, [])
+    found = said["relations"]
+    assert [(r["assay"], r["rna_type"], r["samples"]) for r in found["replicates"]] == [
+        ("10x Chromium 3' gene expression", "whole_cell", ["GSM1", "GSM2"]),
+        ("RNA-seq", "ribosome_bound", ["GSM5", "GSM6"]),
+    ]
+    assert [(c["rna_type"], c["samples"]) for c in found["contrasts"]] == [
+        ("nuclear", {"wt": ["GSM3"], "ko": ["GSM4"]})
+    ]
+
+
+def test_a_study_that_varies_the_kind_of_rna_contrasts_its_levels(tmp_path: Path) -> None:
+    """The two sides of a contrast have the same ``rna_type``, except along ``rna_type`` itself. A
+    study that compares cells with nuclei would otherwise have no contrast, also when its sources
+    name nothing more exact than scRNA-seq and snRNA-seq."""
+    reading = copy.deepcopy(READING)
+    reading["samples"]["GSM1"]["assay"] = quoted("scRNA-seq")
+    reading["samples"]["GSM2"]["assay"] = quoted("snRNA-seq")
+    levels = {"levels": ["cells", "nuclei"], "baseline": "cells"}
+    reading["factors"]["rna_type"] = {**reading["factors"]["genotype"], **levels}
+    cells = {"term": "whole_cell", "level": "cells", "quoted": [1], "p": 0.9}
+    reading["shared"]["rna_type"] = cells
+    reading["samples"]["GSM2"]["rna_type"] = {**cells, "term": "nuclear", "level": "nuclei"}
+
+    _, said = _check(tmp_path, reading, "relations")
+
+    by_rna = [c for c in said["relations"]["contrasts"] if c["factor"] == "rna_type"]
+    assert [(c["rna_type"], c["samples"]) for c in by_rna] == [
+        (None, {"cells": ["GSM1"], "nuclei": ["GSM2"]})
+    ]
 
 
 def test_a_factor_with_no_baseline_contrasts_each_pair_of_its_levels_once(tmp_path: Path) -> None:
