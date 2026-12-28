@@ -277,7 +277,7 @@ def _changed(changes: dict[str, Any]) -> str:
             id="every quote is from the records of other libraries",
         ),
         pytest.param(
-            {"passages.4.record": "gsm5"},
+            {"passages.4.record": ["gsm5", "SRZ8", "PRJN8"]},
             "libraries.GSM5.reasons.technology_not_on_list.quoted",
             "no known form",
             id="a mistyped record speaks for no library",
