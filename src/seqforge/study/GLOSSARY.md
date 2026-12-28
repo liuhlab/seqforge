@@ -55,6 +55,11 @@ A label the study varied on purpose between its samples, such as a treatment or 
 levels it took and the level the others are compared with.
 _Avoid_: variable, condition, covariate
 
+**Mark**:
+What tells the samples of one library apart. It is in a second library, in the cell barcode, in a
+barcode of its own, or in the genotype of the cells.
+_Avoid_: tag, hashtag, barcode (each is one kind of mark), label (a statement about a sample)
+
 **Job**:
 One step of the study chain that models do for each study: a unit kind, and the command that writes
 its answers as files. There are two, bounding and reading.

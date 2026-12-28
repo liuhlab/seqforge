@@ -53,7 +53,7 @@ Nothing here redefines them.
 
 ## Shared kernel
 
-Thirteen words every context uses. Anything defined here is not redefined in a context file.
+Sixteen words every context uses. Anything defined here is not redefined in a context file.
 
 **Evidenced**:
 The envelope every *interpretive* field travels in — `{value, basis, evidence, confidence, rung}`,
@@ -97,7 +97,7 @@ _Avoid_: score (a score is what the resolver computes over candidates), probabil
 quality
 
 **Blocker**:
-A structured refusal carrying a remedy and a subject (a basename, a dotted path, a dataset id —
+A structured stop carrying a remedy and a subject (a basename, a dotted path, a dataset id —
 never a path). Always fatal, exit 3: no human answer clears it.
 _Avoid_: error, failure, hard warning
 
@@ -117,6 +117,24 @@ An ambiguity code has already narrowed to a closed list of options, addressed to
 Asked only where the answers are exclusive — an ambiguity whose every answer we can afford to emit
 is dissolved, not asked.
 _Avoid_: prompt, query, clarification, ask
+
+**Verdict**:
+What seqforge concludes about one library: process, ask or refuse. It judges the library as it was
+deposited, so a broken download or a wrong setting gives none.
+_Avoid_: result, status, decision; and never the outcome of a run or of a check, which is an exit
+code
+
+**Refusal**:
+The **Verdict** that no answer from a person can change. It carries at least one **Reason**, and to
+process the library, what that reason names as missing has to be added first.
+_Avoid_: rejection, failure, skip; and never a **Blocker**, which stops a run and can have a cause
+that says nothing about the library
+
+**Reason**:
+The fixed word that says why a **Verdict** is a refusal or a question, such as `two_species`. The
+list is closed, and a library carries every reason that holds.
+_Avoid_: a **Blocker** code, which can stop a run for a cause that says nothing about the library;
+also cause, ground, explanation
 
 **Manifest**:
 `manifest.yaml` — what the data IS: library + experiment, machine-independent, write-once,
