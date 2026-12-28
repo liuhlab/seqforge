@@ -6,8 +6,8 @@ writes it down, one file per dataset and library type, in YAML, a plain-text for
 lists. `seqforge compose` reads it with a recipe and writes a pipeline.
 
 `seqforge manifest fill` writes the file from the FASTQ files and the archive's records. Nobody
-edits it. The file records a hash of its own content, and every command refuses a file that no
-longer matches it.
+edits it. The file records a hash of its two main sections, `experiment` and `library`, and every
+command refuses a file whose sections no longer match it.
 
 This page describes every field and every rule of the file. It is all you need to read one.
 
@@ -163,8 +163,8 @@ Each entry of `elements` has:
 | `onlist_ref` | The name of the barcode list that holds its possible values. |
 | `anchor` | For a part whose position changes, how to find it: `relative_to` (`read_start`, `read_end` or `element`), `ref_element` and `ref_side` (which part, and its `start` or `end`), `offset` (how many bases from there), `motif` (bases to look for) and `max_mismatch` (how many of them may differ). |
 
-Each entry of `onlists` has `name`, `uri` (where to download the list), `sha256` (the checksum of
-that file), `length` (the length of a barcode), `n_entries` (how many barcodes) and
+Each entry of `onlists` has `name`, `uri` (where to download the list), `sha256` (a hash of the set
+of barcodes, not of the file), `length` (the length of a barcode), `n_entries` (how many barcodes) and
 `orientation_hint` (`forward`, `reverse_complement` or `null`).
 
 ### The provenance
@@ -186,7 +186,7 @@ that file), `length` (the length of a barcode), `n_entries` (how many barcodes) 
 ## What moves the dataset hash
 
 Any change in `library` or `experiment` gives another `dataset_hash`. Nothing in `provenance` does,
-and `format` does not either. `compose` names the pipeline folder after a hash that includes this
+and `format` does not either. So the check cannot see an edit there, such as another read count. `compose` names the pipeline folder after a hash that includes this
 one, so two datasets never share a folder.
 
 If you run `manifest fill` twice on the same files with the same records and flags, you get the same
@@ -195,7 +195,7 @@ hash.
 ## How to correct a manifest
 
 Do not edit the file. An edited file shows neither who changed it nor what changed, and the check
-rejects it. Run `seqforge manifest fill` again on all of the dataset's files, with the flag that
+rejects a change in `library` or `experiment`. Run `seqforge manifest fill` again on all of the dataset's files, with the flag that
 corrects the value:
 
 | To correct | Give `manifest fill` |
@@ -281,6 +281,13 @@ provenance:
   seqforge_version: 2026.12.1
 ```
 
+## How code writes the file
+
+`manifest fill` writes the format number first, then every section and field in alphabetical order. A
+list of plain values takes one line, and so does a small group of fields, such as a data file or a
+sample's project. Lines wrap at about 160 characters. The check reads the content and accepts any
+layout.
+
 ## The check
 
 `seqforge manifest validate <file>` reads one file and prints one JSON object:
@@ -316,7 +323,8 @@ The check rejects a file for any of these reasons:
   twice. A value has the wrong type, such as a number in quotes, or a form that its field does not
   allow, such as an absolute path. The text is not YAML. For a problem with the whole file, the
   field is `(file)`.
-- **The content changed** after `manifest fill` wrote it, so it does not match `dataset_hash`.
+- **`library` or `experiment` changed** after `manifest fill` wrote the file, so they do not match
+  `dataset_hash`.
 - **Its parts disagree.** The rules are below.
 - **It has a blocker**, a reason why `compose` could not make a correct pipeline: a file whose
   `read_id` is `null` or names no read of the layout, a read of the layout that no file holds, a
@@ -331,7 +339,7 @@ The rules between the parts are:
 - `estimated_reads` has one count for each data file and no other count.
 - The `evidence` of the chemistry names each data file and nothing else.
 - The knowledge base has an entry for each chemistry.
-- `assay` names the same chemistries in the same order. It leaves out only a chemistry whose
+- `assay` names only chemistries of `chemistry`, in the same order. It can leave out one whose
   knowledge base entry has no assay id.
 - In each read of the layout, `min_len` is not above `max_len`.
 
@@ -350,9 +358,8 @@ There is one format at a time. `format` is a whole number, and the check accepts
 one. A file with another number, or with none, is rejected, and the message says to run
 `manifest fill` again.
 
-A change that adds, renames or drops a field of `library` or `experiment` always raises the number,
-even when the field is optional. The dataset hash covers every field of the two sections, so no file
-from before the change would match its own hash.
+A change that adds, renames or drops a field always raises the number, even when the field is
+optional. The check asks for every field, so it would reject every file from before the change.
 
 Files from before the format had a number have no `format` line. If such a file has the fields of
 this page, add the line `format: 1` at the top. The hash leaves that line out, so the dataset keeps

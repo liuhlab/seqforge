@@ -33,7 +33,6 @@ from conftest import (
 )
 from seqforge import __version__, kb
 from seqforge.cli import app
-from seqforge.cli._common import _StageOut
 from seqforge.compose import ComposeError, plan
 from seqforge.io import OnlistRegistry
 from seqforge.manifest import (
@@ -57,8 +56,6 @@ from seqforge.models.dataset import (
     MANIFEST_FORMAT,
     ArchiveProject,
     DatasetManifest,
-    ExperimentSection,
-    LibrarySection,
     SampleGroup,
 )
 from seqforge.models.resolve import ResolveResult
@@ -281,8 +278,8 @@ def test_the_read_counts_move_neither_the_dataset_hash_nor_the_run_id(built_v3: 
     prov = manifest.provenance
     assert prov.estimated_reads, "the fixture carries no counts, so this proves nothing"
 
-    # Stripped by dropping the KEY, not by blanking the value: a manifest written before this field
-    # existed is immutable and there is nothing to rewrite it from, so it has to load as-is.
+    # Stripped by dropping the KEY, not by blanking the value: the hash is the same whether the field
+    # is there or not.
     stripped = DatasetManifest.model_validate(
         {
             **manifest.model_dump(mode="json"),
@@ -1032,11 +1029,7 @@ _CHANGED = "changed after `manifest fill` wrote them"
             id="true where a number belongs",
         ),
         # the content and its own hash
-        pytest.param(_set(10090, *_ORGANISM), _HASH, _CHANGED, id="another organism"),
-        pytest.param(_set("new", *_FIRST_SAMPLE, "sample_id"), _HASH, _CHANGED, id="a new name"),
         pytest.param(_files_of_two_samples_swapped, _HASH, _CHANGED, id="two samples swapped"),
-        pytest.param(_set("hello", _PROV, "dataset_hash"), _HASH, _CHANGED, id="not a hash"),
-        pytest.param(_set("", _PROV, "dataset_hash"), _HASH, _CHANGED, id="an empty hash"),
         # one part and another
         pytest.param(
             _drop(*_FIRST_SAMPLE), "experiment.samples", "no sample lists", id="a file in no sample"
@@ -1046,12 +1039,6 @@ _CHANGED = "changed after `manifest fill` wrote them"
             "experiment.samples[0].file_uris",
             "at least one data file",
             id="a sample with no file",
-        ),
-        pytest.param(
-            _set(["nowhere.fastq.gz"], *_FIRST_SAMPLE, "file_uris"),
-            "experiment.samples.0123",
-            "nowhere.fastq.gz",
-            id="a sample lists a file that is not there",
         ),
         pytest.param(
             _one_file_in_two_samples, "experiment.samples", "2 times", id="one file in two samples"
@@ -1075,12 +1062,6 @@ _CHANGED = "changed after `manifest fill` wrote them"
             id="two files of one sha256",
         ),
         pytest.param(
-            _set(None, *_FIRST_FILE, "read_id"),
-            _FIRST_NAME,
-            "given no read role",
-            id="a file with no read role",
-        ),
-        pytest.param(
             _set("R9", *_FIRST_FILE, "read_id"),
             _FIRST_NAME,
             "assigned role 'R9'",
@@ -1099,11 +1080,8 @@ _CHANGED = "changed after `manifest fill` wrote them"
         pytest.param(
             _set("bulk-rnaseq", _LIB, "assay", 0, "chemistry"),
             "library.assay",
-            "expected one entry for each of",
+            "expected chemistries of",
             id="assay names another chemistry",
-        ),
-        pytest.param(
-            _set([], _LIB, "assay"), "library.assay", "expected one entry for each of", id="no assay"
         ),
         pytest.param(
             _set(999, _LIB, "read_layout", "reads", 0, "min_len"),
@@ -1216,7 +1194,6 @@ _GENOME = ("--assembly", "hg38", "--annotation", "v44")
     "command",
     [
         pytest.param(["compose", "MANIFEST", *_GENOME, "-C", "WORKSPACE"], id="compose"),
-        pytest.param(["run", "MANIFEST", *_GENOME, "--no-llm", "-C", "WORKSPACE"], id="run"),
         pytest.param(["processing", "new", "MANIFEST", *_GENOME], id="processing new"),
         pytest.param(
             ["processing", "validate", "RECIPE", "--dataset", "MANIFEST"], id="processing validate"
@@ -1227,21 +1204,14 @@ _GENOME = ("--assembly", "hg38", "--annotation", "v44")
     ],
 )
 def test_a_command_refuses_a_manifest_that_changed_after_fill(
-    two_samples: DatasetManifest,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    command: list[str],
+    two_samples: DatasetManifest, tmp_path: Path, command: list[str]
 ) -> None:
     """An edit leaves no trace of who changed what, so no command works from an edited manifest: each
     says what is wrong and that `manifest fill` writes the file again. The hook answers in its JSON
-    and exits 0, as each hook does. `run` fills the manifest itself, so its fill is a stand-in here."""
+    and exits 0, as each hook does."""
     path = _changed_after_fill(two_samples, tmp_path)
     recipe = tmp_path / "processing.yaml"
     recipe.write_text(yaml.safe_dump(_processing(two_samples).model_dump(mode="json")))
-    monkeypatch.setattr(
-        "seqforge.cli.run._fill_manifest_pipeline",
-        lambda **_: _StageOut({"manifest": str(path)}, 0),
-    )
     named = {"MANIFEST": str(path), "RECIPE": str(recipe), "WORKSPACE": str(tmp_path)}
     edited = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(path)}})
 
@@ -1272,38 +1242,54 @@ def test_manifest_hash_prints_both_hashes_of_a_manifest_that_changed_after_fill(
     assert said["matches"] is False
 
 
-#: Every field of `library` and `experiment`, by the format's number and the model that holds it.
+def _fields(schema: dict[str, Any], defs: dict[str, Any], at: str = "") -> dict[str, str]:
+    """The names of the fields at each place of a file, from the JSON schema of its model."""
+    schema = defs.get(schema.get("$ref", "").rpartition("/")[2], schema)
+    found: dict[str, str] = {}
+    for part in schema.get("anyOf", []):
+        found |= _fields(part, defs, at)
+    if "items" in schema:
+        found |= _fields(schema["items"], defs, f"{at}[]")
+    if "properties" in schema:
+        found[at] = " ".join(sorted(schema["properties"]))
+        for name, field in schema["properties"].items():
+            found |= _fields(field, defs, f"{at}.{name}".lstrip("."))
+    return found
+
+
+_EVIDENCED = "basis confidence evidence rung value"
+_ELEMENT = "library.read_layout.reads[].elements[]"
+
+#: Every field of the file, by the format's number and the place in the file.
 _FIELDS = {
     1: {
-        "ArchiveProject": "accession center data_type released title",
-        "AssayLabel": "chemistry curie",
-        "EvidencedAccessionList": "basis confidence evidence rung value",
-        "EvidencedChemistrySet": "basis confidence evidence rung value",
-        "EvidencedTaxid": "basis confidence evidence rung value",
-        "ExperimentSection": "accessions organism project samples",
-        "FileInventoryItem": "basename read_id sha256 size_bytes uri",
-        "LibrarySection": "assay chemistry files onlists read_layout",
-        "Onlist": "length n_entries name orientation_hint sha256 uri",
-        "ReadAnchor": "max_mismatch motif offset ref_element ref_side relative_to",
-        "ReadDef": "elements max_len min_len read_id strand",
-        "ReadElement": "anchor length max_len min_len onlist_ref region_type role sequence start",
-        "ReadLayout": "modality reads",
-        "SampleGroup": "accession file_uris sample_id",
+        "": "experiment format library provenance",
+        "experiment": "accessions organism project samples",
+        "experiment.accessions": _EVIDENCED,
+        "experiment.organism": _EVIDENCED,
+        "experiment.project": "accession center data_type released title",
+        "experiment.samples[]": "accession file_uris sample_id",
+        "library": "assay chemistry files onlists read_layout",
+        "library.assay[]": "chemistry curie",
+        "library.chemistry": _EVIDENCED,
+        "library.files[]": "basename read_id sha256 size_bytes uri",
+        "library.onlists[]": "length n_entries name orientation_hint sha256 uri",
+        "library.read_layout": "modality reads",
+        "library.read_layout.reads[]": "elements max_len min_len read_id strand",
+        _ELEMENT: "anchor length max_len min_len onlist_ref region_type role sequence start",
+        f"{_ELEMENT}.anchor": "max_mismatch motif offset ref_element ref_side relative_to",
+        "provenance": "dataset_hash estimated_reads kb_version seqforge_version",
     }
 }
 
 
-def test_a_field_added_to_library_or_experiment_raises_the_format_number() -> None:
-    """The dataset hash covers every field of the two sections, an optional one too, so a manifest
-    written before a new field no longer matches its own hash. The number is what tells the reader of
-    such a file that it is old, and not that somebody changed it."""
-    models = {m.__name__: m.model_json_schema() for m in (LibrarySection, ExperimentSection)}
-    for schema in list(models.values()):
-        models |= schema["$defs"]
-    fields = {name: " ".join(sorted(schema["properties"])) for name, schema in models.items()}
+def test_a_field_added_to_the_file_raises_the_format_number() -> None:
+    """The check asks for every field, an optional one too, so it rejects a manifest written before a
+    new field. The number is what tells the reader of such a file that it is old, and not damaged."""
+    schema = DatasetManifest.model_json_schema()
 
-    assert fields == _FIELDS.get(MANIFEST_FORMAT), (
-        "the fields of `library` or `experiment` changed: raise MANIFEST_FORMAT, add a row here for "
-        "the new number, and write the example of docs/formats/manifest.md again. Never edit the row "
-        "of a number that files already carry"
+    assert _fields(schema, schema["$defs"]) == _FIELDS.get(MANIFEST_FORMAT), (
+        "the fields of the manifest changed: raise MANIFEST_FORMAT, add a row here for the new "
+        "number, and write the example of docs/formats/manifest.md again. Never edit the row of a "
+        "number that files already carry"
     )

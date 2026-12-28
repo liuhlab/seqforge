@@ -116,8 +116,8 @@ that reads a manifest runs the same check first. `manifest.yaml` is written **on
 pass; until then it is `manifest.draft.yaml`.
 
 Loop: correct what `fill` was given → run `manifest fill` again → repeat. **Never edit the file**,
-the draft included. It records the hash of its own content, so every verb refuses an edited one. Each
-problem names the flag that sets the value, where there is one:
+the draft included. It records the hash of its `library` and `experiment`, so every verb refuses one
+where they changed. Each problem names the flag that sets the value, where there is one:
 
 - the organism: `--organism`
 - the samples, the accessions or the project: `--accession` or `--records`
