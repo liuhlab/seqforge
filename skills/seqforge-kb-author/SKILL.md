@@ -47,7 +47,8 @@ the README; `spec.yaml` is the machine truth.
 `test_the_benign_twin_biconditional_holds_over_every_loaded_spec_pair` — so a new spec is covered
 because it exists. There is no `kb confusability` verb.
 
-- **Name the entry on one line of `kb/support_list.yaml`.** `kb lint` fails until you do. Then run
+- **Name the entry on one line of `kb/support_list.yaml`.** `kb lint` fails until you do. Delete the
+  method's row in `kb/technology_names.yaml`, which would stop it, and run
   `scripts/write_support_page.py`.
 - **`decidable_by` is derived; write none.** It is the union of `distinguishable_by` over the
   processing-divergent confusables. Declare those honestly and it follows.

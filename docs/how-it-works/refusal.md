@@ -179,14 +179,14 @@ samples.
 
 ### How a technology gets its name
 
-One table gives each technology and each kind of RNA a standard name, and lists the other ways to
-write it. When the table lacks a name, the verdict keeps the wording of the record until a person
-adds it.
+The support list names each technology that seqforge takes. A second table names technologies and
+kinds of RNA that it does not take. Both give the standard name and the other ways to write it. When
+neither has a name, the verdict keeps the wording of the record until a person adds it.
 
-A row of the table can stop a library, and it never lets one through. A record can write a name that
-is not on the support list together with one that is. The name that is not on the list then wins, so
-`10x 5' V(D)J` is V(D)J and not 10x 5' gene expression. seqforge refuses a technology that is not on
-the support list, whether or not the table has its name.
+A row of the second table can stop a library, and it never lets one through. A record can write a
+name that is not on the support list together with one that is. The name that is not on the list then
+wins, so `10x 5' V(D)J` is V(D)J and not 10x 5' gene expression. seqforge refuses a technology that
+is not on the support list, whether or not the second table has its name.
 
 When the reads fit no line and no record names a technology, the name is `unknown`. A species goes by
 its scientific name.

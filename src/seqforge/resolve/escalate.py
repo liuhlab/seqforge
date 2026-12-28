@@ -30,9 +30,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from ..kb.loader import sample_pooled_methods
 from ..kb.match import resolve_chemistry_id
 from ..kb.schema import FULL_READ_SET, Read, SegmentLength, Spec
+from ..kb.support import sample_pooled_methods
 from ..models.blocker import (
     MISSING_TECHNICAL_READ_REMEDY,
     SUBMITTED_FILES_REMEDY,

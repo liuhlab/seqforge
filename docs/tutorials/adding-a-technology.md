@@ -129,7 +129,9 @@ technology, or write a new line:
   - {rna_type: nuclear}      # RNA of nuclei
 ```
 
-Then write the tables of the [knowledge base page](../kb/index.md) again:
+If `src/seqforge/kb/technology_names.yaml` has a row for the method, delete that row. The file names
+what seqforge does not take, and a row in it stops the method. Then write the tables of the
+[knowledge base page](../kb/index.md) again:
 
 ```bash
 pixi run -e test python scripts/write_support_page.py
