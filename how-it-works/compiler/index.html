@@ -16,7 +16,7 @@
         <link rel="prev" href="../study/">
       
       
-        <link rel="next" href="../trust/">
+        <link rel="next" href="../refusal/">
       
       
         
@@ -618,6 +618,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../refusal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    When seqforge refuses a library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1658,7 +1686,8 @@ because time depends on the disk and on how busy the machine is.</p>
 SPLiT-seq. An entry states what the technology's files hold: for example, one 28-base read with a
 cell barcode and a UMI, and one read of RNA. It also states the strand and the barcode list. Each
 entry carries its own test, which proves that the entry finds its own technology again. The
-<a href="../../kb/">knowledge base</a> lists the supported assays.</p>
+<a href="../../kb/">knowledge base</a> lists the supported assays. Reads that fit an entry are not enough
+to make a library safe to process, and <a href="../refusal/">When seqforge refuses a library</a> says why.</p>
 <p>seqforge scores every entry against the bytes. For each one, it tries every way of matching your
 files to the entry's reads and keeps the best match. A swapped <code>_1</code> and <code>_2</code> gives the same answer.</p>
 <h3 id="cheap-checks-come-first">Cheap checks come first<a class="headerlink" href="#cheap-checks-come-first" title="Permanent link">&para;</a></h3>

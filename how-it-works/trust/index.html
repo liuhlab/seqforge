@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://liuhlab.github.io/seqforge/how-it-works/trust/">
       
       
-        <link rel="prev" href="../compiler/">
+        <link rel="prev" href="../refusal/">
       
       
         <link rel="next" href="../../guides/read-studies/">
@@ -414,6 +414,34 @@
     
   
     From FASTQ files to a pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../refusal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    When seqforge refuses a library
   
 
     
@@ -1484,6 +1512,8 @@ something is wrong with the data itself, and <code>4</code>, a question that onl
 <p>Each block carries a reason and a fix you can act on. "Could not process" is not a fix. "The
 barcode read is missing: download it again with the technical reads, or get the submitter's original
 files" is. Code decides whether a compile goes on. A model never does.</p>
+<p>These codes are about one run. <a href="../refusal/">When seqforge refuses a library</a> is the rule for which
+libraries seqforge should process at all. No command applies that rule yet.</p>
 <h2 id="it-catches-the-quiet-failures">It catches the quiet failures<a class="headerlink" href="#it-catches-the-quiet-failures" title="Permanent link">&para;</a></h2>
 <p>Loud failures take care of themselves: a corrupt file crashes and you notice. Each failure below
 gives a normal-looking result, and an ordinary pipeline exits 0 on all of them.</p>
@@ -1578,6 +1608,8 @@ whichever comes first. It never reads a whole FASTQ file.</p>
 <li><strong>A claim can sit in the wrong field.</strong> The quote check catches an invented quote and a quote
   pinned to the wrong value from a fixed list. It cannot catch a real quote filed under the wrong
   free-text field. Such a claim never decides the library type, which comes from the bytes.</li>
+<li><strong>A finished compile does not mean that the library should be processed.</strong> seqforge can still
+  compile a library that <a href="../refusal/">its own rule refuses</a>, such as one that pools several samples.</li>
 <li><strong>The pipeline still has to run.</strong> seqforge writes the <code>Snakefile</code>; you submit it. What the run
   measures comes back in the <a href="../../examples/">report</a> as advice. It never changes a decision
   already recorded.</li>
