@@ -22,27 +22,13 @@ import typer
 
 from ..liulab_data import LiulabDataMissing
 from ..study import bounds, reading
-from ..study.claims import load
 from ..study.folder import BOUNDS, JOB_BOUNDS, JOB_READING, READING
 from ..study.relations import relations
-from ._common import _emit, _StageOut
+from ._common import _emit, _print_check, _StageOut, _yaml_content
 from .root import study_app
 
 if TYPE_CHECKING:
     from labllm import TaskHolder, TaskReader
-
-
-def _content(file: Path) -> tuple[object, list[dict[str, str]]]:
-    """One file's content, or why it is not content: not YAML, or a key written twice.
-
-    Exits 2 for a file that cannot be read, which a file that is not UTF-8 text is.
-    """
-    try:
-        text = file.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        typer.echo(f"cannot read {file}: {exc}", err=True)
-        raise typer.Exit(2) from exc
-    return load(text)
 
 
 @contextmanager
@@ -57,12 +43,6 @@ def _needs_liulab_data() -> Iterator[None]:
     except LiulabDataMissing as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(2) from exc
-
-
-def _verdict(file: Path, accepted: int, problems: list[dict[str, str]], **more: object) -> None:
-    """Print the one JSON object every command here prints, and exit 0 if valid, 3 if rejected."""
-    said = {"file": str(file), "format": accepted, "valid": not problems, "problems": problems}
-    _emit(_StageOut({**said, **more}, 3 if problems else 0))
 
 
 def _write(
@@ -321,8 +301,8 @@ def study_check_bounds(
     valid, and its problems, each naming a field and the reason. Exit 0 for a valid file; 3 for a
     rejected one; 2 for a file that cannot be read.
     """
-    data, problems = _content(file)
-    _verdict(file, bounds.FORMAT, problems or bounds.check_bounds(data))
+    data, problems = _yaml_content(file)
+    _print_check(file, bounds.FORMAT, problems or bounds.check_bounds(data))
 
 
 @study_app.command("check-reading")
@@ -335,10 +315,10 @@ def study_check_reading(
     no verdict, when liulab-data is not installed: its vocabularies judge each ontology id. The
     check reads the file alone, so it does not look for a quote in the record it names.
     """
-    data, problems = _content(file)
+    data, problems = _yaml_content(file)
     with _needs_liulab_data():
         problems = problems or reading.check_reading(data)
-    _verdict(file, reading.FORMAT, problems)
+    _print_check(file, reading.FORMAT, problems)
 
 
 @study_app.command("relations")
@@ -351,15 +331,15 @@ def study_relations(
     object also holds `relations`: replicates, contrasts, series, shared_biosample and
     signal_to_control, recomputed on every run and written nowhere.
     """
-    data, problems = _content(file)
+    data, problems = _yaml_content(file)
     read = None
     if not problems:
         with _needs_liulab_data():
             read, problems = reading.read_reading(data)
     if read is None or problems:
-        _verdict(file, reading.FORMAT, problems)
+        _print_check(file, reading.FORMAT, problems)
         return
-    _verdict(file, reading.FORMAT, [], relations=relations(read))
+    _print_check(file, reading.FORMAT, [], relations=relations(read))
 
 
 @study_app.command("compare")

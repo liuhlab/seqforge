@@ -15,7 +15,6 @@ from ..manifest import (
     ProcessingInputs,
     exit_code_for_report,
     fill_processing,
-    validate_manifest,
     validate_processing,
 )
 from ._common import _load_manifest, _load_processing
@@ -63,14 +62,9 @@ def compose_cmd(
     ``--processing`` is optional: a processing manifest exists because someone wanted something
     non-default, and requiring one per dataset would mean 10^4 boilerplate files nobody reads. Either
     way compose writes the fully-resolved, dataset-bound manifest it used to processing.lock.yaml, so
-    the run's state is on disk regardless. Exit 3 if a gate fails.
+    the run's state is on disk regardless. Exit 3 if a gate fails, `manifest validate`'s own included.
     """
     manifest = _load_manifest(manifest_path)
-    report = validate_manifest(manifest)
-    if not report.ok:
-        typer.echo(json.dumps(report.model_dump(mode="json"), indent=2), err=True)
-        typer.echo("refusing to compose an invalid manifest", err=True)
-        raise typer.Exit(exit_code_for_report(report))
 
     if processing_path is not None:
         processing = _load_processing(processing_path)

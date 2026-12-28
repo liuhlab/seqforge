@@ -8,11 +8,15 @@ build helpers (``built_v3``, ``_build``, ``_manifest_from``, ``_processing`` …
 
 from __future__ import annotations
 
+import copy
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
+from typer.testing import CliRunner
 
 from conftest import (
     Built,
@@ -21,11 +25,15 @@ from conftest import (
     _manifest_from,
     _processing,
     _taxid,
+    one_run_each,
+    plate_of,
     registry_for,
     solo_block,
     write_fastq_gz,
 )
 from seqforge import __version__, kb
+from seqforge.cli import app
+from seqforge.cli._common import _StageOut
 from seqforge.compose import ComposeError, plan
 from seqforge.io import OnlistRegistry
 from seqforge.manifest import (
@@ -35,6 +43,7 @@ from seqforge.manifest import (
     dataset_content_hash,
     exit_code_for_report,
     fill_manifest,
+    manifest_text,
     processing_content_hash,
     run_id,
     validate_manifest,
@@ -43,9 +52,19 @@ from seqforge.manifest import (
 from seqforge.manifest.hash import spec_content_hash
 from seqforge.models.assertion import Assertion, ExtractorProvenance, SourceSpan
 from seqforge.models.blocker import Blocker, BlockerCode, BlockerSubject
-from seqforge.models.dataset import INDEX_ROLE, DatasetManifest, SampleGroup
+from seqforge.models.dataset import (
+    INDEX_ROLE,
+    MANIFEST_FORMAT,
+    ArchiveProject,
+    DatasetManifest,
+    ExperimentSection,
+    LibrarySection,
+    SampleGroup,
+)
 from seqforge.models.resolve import ResolveResult
 from seqforge.workflows import WORKFLOW_VERSION
+
+runner = CliRunner()
 
 
 def test_a_manifest_uri_keeps_the_path_relative_to_the_dataset_root(tmp_path: Path) -> None:
@@ -125,7 +144,7 @@ def test_fill_records_the_equivalence_class_and_byte_derived_roles(built_v3: Bui
 def test_the_dataset_manifest_carries_no_intent(built_v3: Built) -> None:
     """A dataset does not know how it will be processed, because it will be processed many ways."""
     manifest, _ = built_v3
-    assert set(DatasetManifest.model_fields) == {"library", "experiment", "provenance"}
+    assert set(DatasetManifest.model_fields) == {"format", "library", "experiment", "provenance"}
     # ...and its provenance carries no workflow_version: the assay happened before we had an opinion
     # about which rules would one day run over it.
     assert "workflow_version" not in type(manifest.provenance).model_fields
@@ -838,3 +857,477 @@ def test_the_unassigned_remedy_is_unchanged_for_a_file_that_is_nobody_s_lane(
     stray = _unassigned_blocker(_with_file(seated, "s_L002_I1_001.fastq.gz"))
     assert "several runs" in stray.remedy, "an index read is nobody's representative"
     assert stray.subject.ref == "s_L002_I1_001.fastq.gz"
+
+
+# --------------------------------------------------------------------------- #
+# the format check of a manifest file, through ``manifest validate``
+# --------------------------------------------------------------------------- #
+
+#: The base of every broken copy below: the file as `manifest fill` writes it, loaded.
+Content = dict[str, Any]
+#: One way to break it. It changes the content in place, or returns the text of the file instead.
+Break = Callable[[Content], str | None]
+
+
+@pytest.fixture
+def two_samples(built_v3: Built) -> DatasetManifest:
+    """Two samples of two files each, with a project. Its names are ones YAML reads as other types
+    when they lose their quotes, or as its own marks."""
+    manifest, _ = built_v3
+    project = ArchiveProject(accession="PRJNA1027859", title="a: b, [c] #d \"e\" 'f' \u00e9", released="2023-10-14")  # fmt: skip
+    files = sorted(manifest.library.files, key=lambda f: f.basename)
+    base = manifest.model_copy(
+        update={
+            "library": manifest.library.model_copy(update={"files": files}),
+            "experiment": manifest.experiment.model_copy(update={"project": project}),
+        }
+    )
+    return plate_of(base, one_run_each({"0123": 900, "1e3": 800}), accession="SAMN37778886")
+
+
+def _validate(tmp_path: Path, text: str | bytes) -> tuple[int, dict[str, Any], str]:
+    """What the verb says of one file: its exit, its JSON, and what it wrote on stderr."""
+    path = tmp_path / "manifest.yaml"
+    path.write_bytes(text.encode() if isinstance(text, str) else text)
+    result = runner.invoke(app, ["manifest", "validate", str(path)])
+    assert result.exception is None or isinstance(result.exception, SystemExit), result.exception
+    return result.exit_code, json.loads(result.stdout or "{}"), result.stderr
+
+
+def test_a_manifest_in_the_current_format_is_accepted_in_either_layout(
+    two_samples: DatasetManifest, tmp_path: Path
+) -> None:
+    """The file `manifest fill` writes, and one from before the format had a number, which needs the
+    number's line and nothing else: the dataset hash that such a file records leaves the number out."""
+    written = manifest_text(two_samples)
+    parts = two_samples.model_dump(mode="json", exclude={"format"})
+    older = "format: 1\n" + yaml.safe_dump(parts, sort_keys=True)
+
+    assert written.splitlines()[0] == "format: 1"
+    assert len(written.splitlines()) < len(older.splitlines()) / 2
+    for text in (written, older):
+        code, said, _ = _validate(tmp_path, text)
+        assert (code, said["valid"], said["problems"], said["blockers"]) == (0, True, [], [])
+
+
+def _set(value: Any, *path: str | int) -> Break:
+    def change(content: Content) -> None:
+        at: Any = content
+        for step in path[:-1]:
+            at = at[step]
+        at[path[-1]] = value
+
+    return change
+
+
+def _drop(*path: str | int, renamed: str | None = None) -> Break:
+    """Without the field at ``path``, or with it under another name."""
+
+    def change(content: Content) -> None:
+        at: Any = content
+        for step in path[:-1]:
+            at = at[step]
+        value = at.pop(path[-1])
+        if renamed is not None:
+            at[renamed] = value
+
+    return change
+
+
+def _text(text: str) -> Break:
+    return lambda _: text
+
+
+def _twice(line: str, again: str) -> Break:
+    """The file's text with ``again`` written before ``line``, a key that a dict cannot hold twice."""
+
+    def change(content: Content) -> str:
+        text = yaml.safe_dump(content)
+        assert text.count(line) == 1, text
+        return text.replace(line, again + line)
+
+    return change
+
+
+def _no_files(content: Content) -> None:
+    content["library"]["files"] = []
+    content["experiment"]["samples"] = []
+
+
+def _file_entry_twice(content: Content) -> None:
+    content["library"]["files"].append(copy.deepcopy(content["library"]["files"][0]))
+
+
+def _two_files_of_one_sha256(content: Content) -> None:
+    first, second, *_ = content["library"]["files"]
+    second["sha256"] = first["sha256"]
+
+
+def _one_file_in_two_samples(content: Content) -> None:
+    first, second = content["experiment"]["samples"]
+    second["file_uris"].append(first["file_uris"][0])
+
+
+def _files_of_two_samples_swapped(content: Content) -> None:
+    first, second = content["experiment"]["samples"]
+    first["file_uris"], second["file_uris"] = second["file_uris"], first["file_uris"]
+
+
+def _no_read_count(content: Content) -> None:
+    content["provenance"]["estimated_reads"].popitem()
+
+
+_LIB, _EXP, _PROV = "library", "experiment", "provenance"
+_ORGANISM = (_EXP, "organism", "value")
+_FIRST_FILE = (_LIB, "files", 0)
+_FIRST_SAMPLE = (_EXP, "samples", 0)
+_FIRST_NAME = "0123_r_R1.fastq.gz"
+_HASH = f"{_PROV}.dataset_hash"
+_UNKNOWN = "not a field of the format"
+_CHANGED = "changed after `manifest fill` wrote them"
+
+
+@pytest.mark.parametrize(
+    ("change", "field", "reason"),
+    [
+        # the format's number
+        pytest.param(_drop("format"), "format", "the file is old", id="no format number"),
+        pytest.param(_set(2, "format"), "format", "expected 1, found 2", id="another number"),
+        # the shape
+        pytest.param(_set("x", "note"), "note", _UNKNOWN, id="unknown field at the top"),
+        pytest.param(_set("x", _LIB, "note"), "library.note", _UNKNOWN, id="unknown in library"),
+        pytest.param(
+            _set("x", *_FIRST_FILE, "note"), "library.files[0].note", _UNKNOWN, id="unknown in a file"
+        ),
+        pytest.param(
+            _drop(*_FIRST_SAMPLE, "accession", renamed="acession"),
+            "experiment.samples[0].acession",
+            _UNKNOWN,
+            id="optional field of a sample misspelled",
+        ),
+        pytest.param(
+            _drop(_PROV, "estimated_reads", renamed="estimated_read"),
+            "provenance.estimated_read",
+            _UNKNOWN,
+            id="optional field of provenance misspelled",
+        ),
+        pytest.param(
+            _drop(_EXP, "project", renamed="projet"),
+            "experiment.projet",
+            _UNKNOWN,
+            id="optional field of experiment misspelled",
+        ),
+        pytest.param(
+            _drop(_EXP, "organism", "confidence"),
+            "experiment.organism.confidence",
+            "missing",
+            id="optional field left out",
+        ),
+        pytest.param(_drop(_LIB), "library", "missing", id="no library"),
+        pytest.param(
+            _drop(*_FIRST_FILE, "sha256"), "library.files[0].sha256", "missing", id="no sha256"
+        ),
+        pytest.param(_text("- a\n- b\n"), "(file)", "not a mapping", id="a list"),
+        pytest.param(_text(""), "(file)", "not a mapping", id="an empty file"),
+        pytest.param(_text("library: [1, 2\nexperiment: }"), "(file)", "not YAML", id="not YAML"),
+        pytest.param(_text("format: 1\n\0"), "(file)", "not YAML", id="a NUL byte"),
+        pytest.param(
+            _text("format: 1\nreleased: 2026-13-45"), "(file)", "not YAML", id="an impossible date"
+        ),
+        pytest.param(
+            _twice("  onlists:", "  onlists: []\n"),
+            "library.onlists",
+            "written twice",
+            id="a list written twice",
+        ),
+        pytest.param(
+            _twice("    value: 559292\n", "    value: 10090\n"),
+            "experiment.organism.value",
+            "written twice",
+            id="organism written twice",
+        ),
+        pytest.param(
+            _set("559292", *_ORGANISM), "experiment.organism.value", "integer", id="number in quotes"
+        ),
+        pytest.param(
+            _set(True, _LIB, "chemistry", "rung"),
+            "library.chemistry.rung",
+            "integer",
+            id="true where a number belongs",
+        ),
+        # the content and its own hash
+        pytest.param(_set(10090, *_ORGANISM), _HASH, _CHANGED, id="another organism"),
+        pytest.param(_set("new", *_FIRST_SAMPLE, "sample_id"), _HASH, _CHANGED, id="a new name"),
+        pytest.param(_files_of_two_samples_swapped, _HASH, _CHANGED, id="two samples swapped"),
+        pytest.param(_set("hello", _PROV, "dataset_hash"), _HASH, _CHANGED, id="not a hash"),
+        pytest.param(_set("", _PROV, "dataset_hash"), _HASH, _CHANGED, id="an empty hash"),
+        # one part and another
+        pytest.param(
+            _drop(*_FIRST_SAMPLE), "experiment.samples", "no sample lists", id="a file in no sample"
+        ),
+        pytest.param(
+            _set([], *_FIRST_SAMPLE, "file_uris"),
+            "experiment.samples[0].file_uris",
+            "at least one data file",
+            id="a sample with no file",
+        ),
+        pytest.param(
+            _set(["nowhere.fastq.gz"], *_FIRST_SAMPLE, "file_uris"),
+            "experiment.samples.0123",
+            "nowhere.fastq.gz",
+            id="a sample lists a file that is not there",
+        ),
+        pytest.param(
+            _one_file_in_two_samples, "experiment.samples", "2 times", id="one file in two samples"
+        ),
+        pytest.param(
+            _set("1e3", *_FIRST_SAMPLE, "sample_id"),
+            "experiment.samples[1].sample_id",
+            "the same sample_id as experiment.samples[0]",
+            id="two samples of one name",
+        ),
+        pytest.param(
+            _file_entry_twice,
+            "library.files[4].uri",
+            "the same uri as library.files[0]",
+            id="a file entry written twice",
+        ),
+        pytest.param(
+            _two_files_of_one_sha256,
+            "library.files[1].sha256",
+            "the same sha256 as library.files[0]",
+            id="two files of one sha256",
+        ),
+        pytest.param(
+            _set(None, *_FIRST_FILE, "read_id"),
+            _FIRST_NAME,
+            "given no read role",
+            id="a file with no read role",
+        ),
+        pytest.param(
+            _set("R9", *_FIRST_FILE, "read_id"),
+            _FIRST_NAME,
+            "assigned role 'R9'",
+            id="a read role the layout does not have",
+        ),
+        pytest.param(
+            _set([], _EXP, "samples"), "experiment.samples", "no sample", id="no samples at all"
+        ),
+        pytest.param(_no_files, "library.files", "no data file", id="no files at all"),
+        pytest.param(
+            _set(["10x-3p-gex-v33"], _LIB, "chemistry", "value"),
+            "library.chemistry.value[0]",
+            "not in the knowledge base",
+            id="a chemistry nobody knows",
+        ),
+        pytest.param(
+            _set("bulk-rnaseq", _LIB, "assay", 0, "chemistry"),
+            "library.assay",
+            "expected one entry for each of",
+            id="assay names another chemistry",
+        ),
+        pytest.param(
+            _set([], _LIB, "assay"), "library.assay", "expected one entry for each of", id="no assay"
+        ),
+        pytest.param(
+            _set(999, _LIB, "read_layout", "reads", 0, "min_len"),
+            "library.read_layout.reads[0].min_len",
+            "above the max_len",
+            id="min_len above max_len",
+        ),
+        pytest.param(
+            _no_read_count, "provenance.estimated_reads", "nothing for", id="a read count missing"
+        ),
+        pytest.param(
+            _set(5, _PROV, "estimated_reads", "0" * 64),
+            "provenance.estimated_reads",
+            "the sha256 of no data file",
+            id="a read count for no file",
+        ),
+        pytest.param(
+            _set("/data/x.fastq.gz", *_FIRST_FILE, "uri"),
+            "library.files[0].uri",
+            "absolute/local path",
+            id="an absolute path",
+        ),
+        pytest.param(
+            _set(["0" * 64], _LIB, "chemistry", "evidence"),
+            "library.chemistry.evidence",
+            "the sha256 of no data file",
+            id="evidence names no file",
+        ),
+    ],
+)  # fmt: skip
+def test_a_broken_manifest_is_rejected_with_the_field_and_the_way_out(
+    change: Break, field: str, reason: str, two_samples: DatasetManifest, tmp_path: Path
+) -> None:
+    """Each copy is broken in one way. The verb names the field, exits 3, and says to run `manifest
+    fill` again: a manifest is content-addressed, so nobody corrects one by hand."""
+    content = two_samples.model_dump(mode="json")
+    text = change(content)
+
+    code, said, _ = _validate(tmp_path, yaml.safe_dump(content) if text is None else text)
+
+    assert (code, said["format"], said["valid"]) == (3, 1, False)
+    found = [(p["field"], p["reason"]) for p in said["problems"]]
+    assert all("`seqforge manifest fill` again" in why for _, why in found)
+    found += [(b["subject"]["ref"], b["message"]) for b in said.get("blockers", [])]
+    assert any(where == field and reason in why for where, why in found), found
+
+
+def test_a_manifest_file_that_is_not_text_cannot_be_read(tmp_path: Path) -> None:
+    code, said, err = _validate(tmp_path, b"\xff\xfe\x00library")
+
+    assert (code, said) == (2, {})
+    assert "cannot read manifest" in err
+
+
+def _fill(files: list[Path], workspace: Path) -> tuple[int, dict[str, Any], list[str]]:
+    """What a fast `manifest fill` of bulk files says: its exit, its JSON, and the manifests it wrote."""
+    # A read budget this small ties bulk with a plate chemistry, so the fast fill names the answer.
+    fast = ["--max-reads", "100", "--cpus", "1", "--assert-chemistry", "bulk-rnaseq"]
+    given = [*map(str, files), "--organism", "559292", *fast, "-C", str(workspace)]
+    result = runner.invoke(app, ["manifest", "fill", *given])
+    written = [path.name for path in (workspace / "seqforge").glob("manifest*")]
+    return result.exit_code, json.loads(result.stdout), written
+
+
+def test_fill_writes_a_draft_when_the_parts_of_the_manifest_disagree(
+    synth_bulk_pe: SynthDataset, tmp_path: Path
+) -> None:
+    """One FASTQ of a pair, handed over twice: each read role has its file, so no blocker stops it,
+    and only a rule between the parts does. `manifest fill` applies those rules before a
+    `manifest.yaml` exists for any other verb to read."""
+    r1, r2 = synth_bulk_pe.paths
+
+    code, said, written = _fill([r1, r2, r2], tmp_path)
+
+    assert (code, said["report"]["ok"], written) == (3, True, ["manifest.draft.yaml"])
+    assert any("the same uri as" in p["reason"] for p in said["problems"]), said["problems"]
+
+
+def test_fill_takes_links_whose_names_are_not_their_files_names(
+    synth_bulk_pe: SynthDataset, tmp_path: Path
+) -> None:
+    """A person renames files by linking to them, and the sample takes the links' name. The manifest
+    then holds both names of a file, `uri` and `basename`, and no rule may ask them to agree."""
+    links = []
+    for mate, path in enumerate(synth_bulk_pe.paths, start=1):
+        file = tmp_path / f"SRR1_{mate}.fastq.gz"
+        file.write_bytes(path.read_bytes())
+        links.append(tmp_path / f"treated_R{mate}.fastq.gz")
+        links[-1].symlink_to(file)
+
+    code, said, written = _fill(links, tmp_path)
+
+    assert (code, said["problems"], written) == (0, [], ["manifest.yaml"]), said
+
+
+def _changed_after_fill(manifest: DatasetManifest, workspace: Path) -> Path:
+    """A compiled workspace whose manifest had another organism when its hash was taken."""
+    content = manifest.model_dump(mode="json")
+    content["experiment"]["organism"]["value"] = 9606
+    path = workspace / "seqforge" / "manifest.yaml"
+    path.parent.mkdir()
+    path.write_text(yaml.safe_dump(content))
+    return path
+
+
+_GENOME = ("--assembly", "hg38", "--annotation", "v44")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param(["compose", "MANIFEST", *_GENOME, "-C", "WORKSPACE"], id="compose"),
+        pytest.param(["run", "MANIFEST", *_GENOME, "--no-llm", "-C", "WORKSPACE"], id="run"),
+        pytest.param(["processing", "new", "MANIFEST", *_GENOME], id="processing new"),
+        pytest.param(
+            ["processing", "validate", "RECIPE", "--dataset", "MANIFEST"], id="processing validate"
+        ),
+        pytest.param(["project", "metadata", "-C", "WORKSPACE"], id="project metadata"),
+        pytest.param(["report", "-C", "WORKSPACE"], id="report"),
+        pytest.param(["hook", "post-tool-use"], id="the post-edit hook"),
+    ],
+)
+def test_a_command_refuses_a_manifest_that_changed_after_fill(
+    two_samples: DatasetManifest,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    command: list[str],
+) -> None:
+    """An edit leaves no trace of who changed what, so no command works from an edited manifest: each
+    says what is wrong and that `manifest fill` writes the file again. The hook answers in its JSON
+    and exits 0, as each hook does. `run` fills the manifest itself, so its fill is a stand-in here."""
+    path = _changed_after_fill(two_samples, tmp_path)
+    recipe = tmp_path / "processing.yaml"
+    recipe.write_text(yaml.safe_dump(_processing(two_samples).model_dump(mode="json")))
+    monkeypatch.setattr(
+        "seqforge.cli.run._fill_manifest_pipeline",
+        lambda **_: _StageOut({"manifest": str(path)}, 0),
+    )
+    named = {"MANIFEST": str(path), "RECIPE": str(recipe), "WORKSPACE": str(tmp_path)}
+    edited = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(path)}})
+
+    result = runner.invoke(app, [named.get(word, word) for word in command], input=edited)
+
+    if command[0] == "hook":
+        answer = json.loads(result.stdout)
+        assert (result.exit_code, answer["decision"]) == (0, "block"), result.output
+        said = answer["reason"]
+    else:
+        assert (result.exit_code, result.stdout) == (3, ""), result.output
+        said = result.stderr
+    assert "provenance.dataset_hash" in said
+    assert "Run `seqforge manifest fill` again" in said
+
+
+def test_manifest_hash_prints_both_hashes_of_a_manifest_that_changed_after_fill(
+    two_samples: DatasetManifest, tmp_path: Path
+) -> None:
+    """It is the verb that shows how an edited manifest differs, so the check does not stop it."""
+    path = _changed_after_fill(two_samples, tmp_path)
+
+    result = runner.invoke(app, ["manifest", "hash", str(path)])
+
+    assert result.exit_code == 0, result.output
+    said = json.loads(result.stdout)
+    assert said["recorded_hash"] == two_samples.provenance.dataset_hash
+    assert said["matches"] is False
+
+
+#: Every field of `library` and `experiment`, by the format's number and the model that holds it.
+_FIELDS = {
+    1: {
+        "ArchiveProject": "accession center data_type released title",
+        "AssayLabel": "chemistry curie",
+        "EvidencedAccessionList": "basis confidence evidence rung value",
+        "EvidencedChemistrySet": "basis confidence evidence rung value",
+        "EvidencedTaxid": "basis confidence evidence rung value",
+        "ExperimentSection": "accessions organism project samples",
+        "FileInventoryItem": "basename read_id sha256 size_bytes uri",
+        "LibrarySection": "assay chemistry files onlists read_layout",
+        "Onlist": "length n_entries name orientation_hint sha256 uri",
+        "ReadAnchor": "max_mismatch motif offset ref_element ref_side relative_to",
+        "ReadDef": "elements max_len min_len read_id strand",
+        "ReadElement": "anchor length max_len min_len onlist_ref region_type role sequence start",
+        "ReadLayout": "modality reads",
+        "SampleGroup": "accession file_uris sample_id",
+    }
+}
+
+
+def test_a_field_added_to_library_or_experiment_raises_the_format_number() -> None:
+    """The dataset hash covers every field of the two sections, an optional one too, so a manifest
+    written before a new field no longer matches its own hash. The number is what tells the reader of
+    such a file that it is old, and not that somebody changed it."""
+    models = {m.__name__: m.model_json_schema() for m in (LibrarySection, ExperimentSection)}
+    for schema in list(models.values()):
+        models |= schema["$defs"]
+    fields = {name: " ".join(sorted(schema["properties"])) for name, schema in models.items()}
+
+    assert fields == _FIELDS.get(MANIFEST_FORMAT), (
+        "the fields of `library` or `experiment` changed: raise MANIFEST_FORMAT, add a row here for "
+        "the new number, and write the example of docs/formats/manifest.md again. Never edit the row "
+        "of a number that files already carry"
+    )

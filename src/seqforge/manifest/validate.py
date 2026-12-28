@@ -165,7 +165,10 @@ def validate_manifest(
                             f"sample {sample.sample_id!r} references {uri!r}, which is not in the "
                             "library file inventory."
                         ),
-                        remedy="Add the file to library.files, or correct the sample's file_uris.",
+                        remedy=(
+                            "Run `seqforge manifest fill` again on every data file of the dataset, "
+                            "with --accession or --records to set the samples."
+                        ),
                         subject=BlockerSubject(
                             kind="field", ref=f"experiment.samples.{sample.sample_id}"
                         ),

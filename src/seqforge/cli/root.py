@@ -71,6 +71,11 @@ study_app = typer.Typer(
 )
 app.add_typer(study_app, name="study")
 
+verdicts_app = typer.Typer(
+    help="The verdict file: which libraries to process, ask about or refuse, and why."
+)
+app.add_typer(verdicts_app, name="verdicts")
+
 hook_app = typer.Typer(help="Agent hooks: the rules as mechanism, not aspiration.")
 app.add_typer(hook_app, name="hook")
 

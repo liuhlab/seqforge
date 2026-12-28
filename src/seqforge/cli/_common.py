@@ -8,6 +8,8 @@ which is what lets one stage body serve both a standalone verb and the one-pass 
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -17,8 +19,10 @@ import yaml
 from pydantic import ValidationError
 
 from ..io.taxonomy import resolve as resolve_organism
+from ..manifest import ManifestRefused, load_manifest
 from ..models.dataset import DatasetManifest
 from ..models.processing import ProcessingManifest
+from ..study.claims import load
 
 if TYPE_CHECKING:
     from ..study.folder import StudyFolder
@@ -80,6 +84,25 @@ def _open_study(folder: Path | None) -> StudyFolder | None:
     raise typer.Exit(2)
 
 
+def _yaml_content(file: Path) -> tuple[object, list[dict[str, str]]]:
+    """One file's content, or why it is not content: not YAML, or a key written twice.
+
+    Exits 2 for a file that cannot be read, which a file that is not UTF-8 text is.
+    """
+    try:
+        text = file.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        typer.echo(f"cannot read {file}: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    return load(text)
+
+
+def _print_check(file: Path, accepted: int, problems: list[dict[str, str]], **more: object) -> None:
+    """Print the one JSON object of a file's format check, and exit 0 if valid, 3 if rejected."""
+    said = {"file": str(file), "format": accepted, "valid": not problems, "problems": problems}
+    _emit(_StageOut({**said, **more}, 3 if problems else 0))
+
+
 def _auto_cpus(cpus: int) -> int:
     """Resolve ``--cpus``: a positive value is taken as-is; ``0`` means auto = ``min(8, detected)``.
 
@@ -95,12 +118,20 @@ def _auto_cpus(cpus: int) -> int:
     return max(1, min(8, os.cpu_count() or 1))
 
 
-def _load_manifest(path: Path) -> DatasetManifest:
+@contextmanager
+def _manifest_refusals() -> Iterator[None]:
+    """Turn a manifest that the format check refuses into the verb's own refusal, on stderr."""
     try:
-        return DatasetManifest.model_validate(yaml.safe_load(path.read_text()))
-    except (OSError, ValidationError, ValueError) as exc:
-        typer.echo(f"cannot read manifest {path}: {exc}", err=True)
-        raise typer.Exit(2) from exc
+        yield
+    except ManifestRefused as exc:
+        _emit(_StageOut(exc.said, exc.code, err=True))
+
+
+def _load_manifest(path: Path) -> DatasetManifest:
+    """The manifest a verb works from. Exit 3 when its check rejects it, 2 when it cannot be read."""
+    with _manifest_refusals():
+        manifest = load_manifest(path)
+    return manifest
 
 
 def _load_processing(path: Path) -> ProcessingManifest:

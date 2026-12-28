@@ -1297,16 +1297,17 @@ def one_run_each(depths: dict[str, int], *, files: int = 2) -> Plate:
 
 
 def plate_of(
-    base: DatasetManifest, cells: Plate, *, accession: str | None = None
+    base: DatasetManifest, cells: Plate, *, accession: str | dict[str, str] | None = None
 ) -> DatasetManifest:
     """``base`` with its one sample replaced by ``cells``, and a provenance count for every new file.
+    ``accession`` is the one of every cell, or one for each cell by name.
 
     The files are named, never written: ``compose.plan`` joins a path and reads no byte, so a plate of
     synthetic cells costs nothing on disk. Each file is a copy of one the real resolver assigned, so
     the read layout, the chemistry and every emitted param stay exactly what it decided; only the uri,
-    the checksum and the sample claiming it are new. ``dataset_hash`` is recomputed at the end, because
-    a manifest whose recorded identity disagrees with its own content is not one anything downstream
-    may be asked a question about.
+    the checksum, the evidence that names it and the sample claiming it are new. ``dataset_hash`` is
+    recomputed at the end, because a manifest whose recorded identity disagrees with its own content
+    is not one anything downstream may be asked a question about.
 
     Here rather than beside its first caller because both the composer's tests and the CLI's read it,
     and two builders of one fixture shape do not disagree until they do.
@@ -1324,10 +1325,18 @@ def plate_of(
                 files.append(item.model_copy(update={"uri": uri, "basename": uri, "sha256": sha}))
                 reads[sha] = depth
                 uris.append(uri)
-        samples.append(SampleGroup(sample_id=cell, accession=accession, file_uris=uris))
+        own = accession[cell] if isinstance(accession, dict) else accession
+        samples.append(SampleGroup(sample_id=cell, accession=own, file_uris=uris))
     plate = base.model_copy(
         update={
-            "library": base.library.model_copy(update={"files": files}),
+            "library": base.library.model_copy(
+                update={
+                    "chemistry": base.library.chemistry.model_copy(
+                        update={"evidence": sorted(reads)}
+                    ),
+                    "files": files,
+                }
+            ),
             "experiment": base.experiment.model_copy(update={"samples": samples}),
             "provenance": base.provenance.model_copy(update={"estimated_reads": reads}),
         }

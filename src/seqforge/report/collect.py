@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import yaml
 
 from ..liulab_data import LiulabDataMissing, needed
+from ..manifest import load_manifest
 from ..models.blocker import BlockerSubject, ValidationWarning
 from ..models.dataset import DatasetManifest, LibrarySection
 from ..models.processing import ProcessingManifest
@@ -118,7 +119,8 @@ def collect_report(
     ``seqforge/`` of one workspace and the study folder otherwise. All three are caller-supplied
     *machine* facts, and none can change what the page says the compiler decided.
     Raises :class:`FileNotFoundError` only when there is genuinely nothing to report — no manifest and
-    no draft anywhere under a workspace's ``seqforge/``.
+    no draft anywhere under a workspace's ``seqforge/`` — and
+    :class:`~seqforge.manifest.ManifestRefused` for a manifest that its check rejects.
     """
     from . import REPORT_VERSION
 
@@ -215,7 +217,7 @@ def _collect_assay(
     # Here, not at the top: `harvest/` loads the extraction stack, and the CLI imports this module.
     from ..harvest.artifacts import document_labels, read_assertions
 
-    manifest = DatasetManifest.model_validate(yaml.safe_load(manifest_path.read_text()))
+    manifest = load_manifest(manifest_path)
     base = manifest_path.parent
 
     harvest_log = read_assertions(ws)

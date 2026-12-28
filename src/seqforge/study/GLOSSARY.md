@@ -35,7 +35,9 @@ probability.
 _Avoid_: Assertion (harvest's span-verified claim read out of prose), fact
 
 **Passage**:
-One quote in a study file with where it was read, numbered once per file.
+One quote with where it was read, numbered once per study file or verdict file; in a verdict file it
+can be a person's words. One from the record of a sample covers that sample alone, and one from a
+Series, a paper or a person covers every sample.
 _Avoid_: Quote (harvest's), span, excerpt
 
 **Study reading**:

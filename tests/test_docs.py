@@ -1,6 +1,6 @@
 """Tests for the docs config and the agent-facing tree: do the documents agree with each other?
 
-Two independent claims, both about files no other test reads.
+Three independent claims, each about files no other test reads.
 
 **The two exclusion lists are the same list.** `mkdocs.yml`'s `exclude_docs` and
 `.markdownlint-cli2.yaml`'s `ignores` answer the same question about `docs/`: which trees under it are
@@ -10,6 +10,9 @@ MD040 and MD049, and turned the `markdownlint` job red on every open PR. A comme
 in sync" is not a mechanism; this is. The check is one-directional on purpose: everything mkdocs hides
 from the site must be ignored by markdownlint, but `ignores` legitimately holds more (the KB wrapper
 pages and a symlinked README are published, and skipped for their own reasons).
+
+**The full example of a file format is a valid file.** A reader copies its shape, so each example under
+"An example with every part" goes through the check that the page describes.
 
 **The run id is stated precisely once.** The formula that identifies a compiled run is decided in one
 record and glossed everywhere else, because a gloss cannot drift out of agreement with a decision it
@@ -31,6 +34,9 @@ from typing import Any
 
 import pytest
 import yaml
+from typer.testing import CliRunner
+
+from seqforge.cli import app
 
 #: Everything here checks the published pages, not `src/`. `pixi run check` runs it; `test-fast` does not.
 pytestmark = pytest.mark.repo
@@ -167,3 +173,26 @@ def test_the_precise_run_id_formula_is_written_once() -> None:
         "workflow) -- and cite ADR-0005. Two precise spellings drift; a gloss beside one precise "
         "statement does not."
     )
+
+
+@pytest.mark.parametrize(
+    ("page", "verb"),
+    [
+        ("bounds", ("study", "check-bounds")),
+        ("reading", ("study", "check-reading")),
+        ("manifest", ("manifest", "validate")),
+        ("library-verdicts", ("verdicts", "validate")),
+    ],
+)
+def test_the_full_example_of_a_format_page_passes_its_check(
+    page: str, verb: tuple[str, str], tmp_path: Path
+) -> None:
+    """The page says that its example passes, and it is all a reader needs to write such a file."""
+    text = (_REPO / "docs" / "formats" / f"{page}.md").read_text()
+    section = text.partition("\n## An example with every part\n")[2]
+    example = tmp_path / f"{page}.yaml"
+    example.write_text(section.partition("```yaml\n")[2].partition("```")[0])
+
+    result = CliRunner().invoke(app, [*verb, str(example)])
+
+    assert result.exit_code == 0, result.output

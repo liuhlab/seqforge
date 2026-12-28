@@ -7,7 +7,9 @@ it shows was decided upstream by ``resolve``/``validate``/``compose``.
 
 Exit is ``0`` on a successful render regardless of what the dataset's verdict was: the reader's job is
 to render, and the dataset's state (compiled / blocked / needs-a-human) is carried *in* the page and in
-the stdout summary, not smuggled into this verb's exit code. Only a usage or I/O failure exits nonzero.
+the stdout summary, not smuggled into this verb's exit code. What exits nonzero is a usage or I/O
+failure, and a ``manifest.yaml`` that ``manifest validate`` rejects, at ``3``: a page built from one
+would show facts that nobody decided.
 That holds for the **run** state too — a run that failed is rendered and reported, and rendering it
 succeeded — which is what keeps "I could not render" distinguishable from "the run I rendered did not
 finish". A caller that wants to gate on the run reads the field.
@@ -23,7 +25,7 @@ import typer
 
 from ..report import collect_report, write_report
 from ..workspace import REPORT_HTML, report_html_path
-from ._common import _open_study
+from ._common import _manifest_refusals, _open_study
 from .root import app
 
 
@@ -83,7 +85,8 @@ def report_cmd(
     double-click with no network. There is no diagram or charting engine to inline: the flow is plain
     HTML cards and the knee plots are hand-built inline SVG, which is what keeps a rendered page in
     the tens of KB. Missing artifacts degrade gracefully — the chemistry decision lives in the
-    manifest, so the page always renders — and every richer panel appears iff its artifact is found.
+    manifest, so a valid manifest always renders, and one that `manifest validate` rejects exits 3 —
+    and every richer panel appears iff its artifact is found.
     That includes the pipeline's own results: once the composed Snakefile has run, its per-sample QC
     artifacts are joined in as well, and a partial pipeline reports what landed.
 
@@ -119,13 +122,14 @@ def report_cmd(
         out = opened.path / REPORT_HTML
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M") if timestamp else None
     try:
-        report = collect_report(
-            roots,
-            study=opened,
-            generated_at=generated_at,
-            results_dir=results,
-            report_dir=out.parent,
-        )
+        with _manifest_refusals():
+            report = collect_report(
+                roots,
+                study=opened,
+                generated_at=generated_at,
+                results_dir=results,
+                report_dir=out.parent,
+            )
     except FileNotFoundError as exc:
         typer.echo(
             json.dumps({"error": "nothing_to_report", "detail": str(exc)}, indent=2), err=True

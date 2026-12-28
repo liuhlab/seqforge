@@ -518,7 +518,7 @@ def test_manifest_fill_validate_hash_compose_spine(tmp_path: Path) -> None:
 
     validated = runner.invoke(app, ["manifest", "validate", str(manifest_path)])
     assert validated.exit_code == 0
-    assert json.loads(validated.stdout)["ok"] is True
+    assert json.loads(validated.stdout)["valid"] is True
 
     hashed = runner.invoke(app, ["manifest", "hash", str(manifest_path)])
     assert hashed.exit_code == 0
@@ -890,7 +890,8 @@ def test_compose_refuses_invalid_manifest(tmp_path: Path) -> None:
     bad = tmp_path / "nope.yaml"
     bad.write_text("library: {}\n")
     result = runner.invoke(app, ["compose", str(bad), "-C", str(tmp_path)])
-    assert result.exit_code == 2  # unreadable/invalid manifest is a usage error, not a silent pass
+    # `manifest validate` rejects it, and compose runs that check first.
+    assert result.exit_code == 3
 
 
 def test_compose_says_on_the_human_stream_that_it_dropped_cells(
