@@ -33,6 +33,7 @@ from conftest import (
 )
 from seqforge import __version__, kb
 from seqforge.cli import app
+from seqforge.cli._common import _StageOut
 from seqforge.compose import ComposeError, plan
 from seqforge.io import OnlistRegistry
 from seqforge.manifest import (
@@ -1177,6 +1178,79 @@ def test_fill_writes_a_draft_when_the_parts_of_the_manifest_disagree(
     assert said["report"]["ok"] is True
     assert any("the same uri as" in p["reason"] for p in said["problems"]), said["problems"]
     assert [p.name for p in (tmp_path / "seqforge").glob("manifest*")] == ["manifest.draft.yaml"]
+
+
+def _changed_after_fill(manifest: DatasetManifest, workspace: Path) -> Path:
+    """A compiled workspace whose manifest had another organism when its hash was taken."""
+    content = manifest.model_dump(mode="json")
+    content["experiment"]["organism"]["value"] = 9606
+    path = workspace / "seqforge" / "manifest.yaml"
+    path.parent.mkdir()
+    path.write_text(yaml.safe_dump(content))
+    return path
+
+
+_GENOME = ("--assembly", "hg38", "--annotation", "v44")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param(["compose", "MANIFEST", *_GENOME, "-C", "WORKSPACE"], id="compose"),
+        pytest.param(["run", "MANIFEST", *_GENOME, "--no-llm", "-C", "WORKSPACE"], id="run"),
+        pytest.param(["processing", "new", "MANIFEST", *_GENOME], id="processing new"),
+        pytest.param(
+            ["processing", "validate", "RECIPE", "--dataset", "MANIFEST"], id="processing validate"
+        ),
+        pytest.param(["project", "metadata", "-C", "WORKSPACE"], id="project metadata"),
+        pytest.param(["report", "-C", "WORKSPACE"], id="report"),
+        pytest.param(["hook", "post-tool-use"], id="the post-edit hook"),
+    ],
+)
+def test_a_command_refuses_a_manifest_that_changed_after_fill(
+    two_samples: DatasetManifest,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    command: list[str],
+) -> None:
+    """An edit leaves no trace of who changed what, so no command works from an edited manifest: each
+    says what is wrong and that `manifest fill` writes the file again. The hook answers in its JSON
+    and exits 0, as each hook does. `run` fills the manifest itself, so its fill is a stand-in here."""
+    path = _changed_after_fill(two_samples, tmp_path)
+    recipe = tmp_path / "processing.yaml"
+    recipe.write_text(yaml.safe_dump(_processing(two_samples).model_dump(mode="json")))
+    monkeypatch.setattr(
+        "seqforge.cli.run._fill_manifest_pipeline",
+        lambda **_: _StageOut({"manifest": str(path)}, 0),
+    )
+    named = {"MANIFEST": str(path), "RECIPE": str(recipe), "WORKSPACE": str(tmp_path)}
+    edited = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(path)}})
+
+    result = runner.invoke(app, [named.get(word, word) for word in command], input=edited)
+
+    if command[0] == "hook":
+        answer = json.loads(result.stdout)
+        assert (result.exit_code, answer["decision"]) == (0, "block"), result.output
+        said = answer["reason"]
+    else:
+        assert (result.exit_code, result.stdout) == (3, ""), result.output
+        said = result.stderr
+    assert "provenance.dataset_hash" in said
+    assert "Run `seqforge manifest fill` again" in said
+
+
+def test_manifest_hash_prints_both_hashes_of_a_manifest_that_changed_after_fill(
+    two_samples: DatasetManifest, tmp_path: Path
+) -> None:
+    """It is the verb that shows how an edited manifest differs, so the check does not stop it."""
+    path = _changed_after_fill(two_samples, tmp_path)
+
+    result = runner.invoke(app, ["manifest", "hash", str(path)])
+
+    assert result.exit_code == 0, result.output
+    said = json.loads(result.stdout)
+    assert said["recorded_hash"] == two_samples.provenance.dataset_hash
+    assert said["matches"] is False
 
 
 #: Every field of `library` and `experiment`, by the format's number and the model that holds it.

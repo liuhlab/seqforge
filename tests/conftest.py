@@ -1297,9 +1297,10 @@ def one_run_each(depths: dict[str, int], *, files: int = 2) -> Plate:
 
 
 def plate_of(
-    base: DatasetManifest, cells: Plate, *, accession: str | None = None
+    base: DatasetManifest, cells: Plate, *, accession: str | dict[str, str] | None = None
 ) -> DatasetManifest:
     """``base`` with its one sample replaced by ``cells``, and a provenance count for every new file.
+    ``accession`` is the one of every cell, or one for each cell by name.
 
     The files are named, never written: ``compose.plan`` joins a path and reads no byte, so a plate of
     synthetic cells costs nothing on disk. Each file is a copy of one the real resolver assigned, so
@@ -1324,7 +1325,8 @@ def plate_of(
                 files.append(item.model_copy(update={"uri": uri, "basename": uri, "sha256": sha}))
                 reads[sha] = depth
                 uris.append(uri)
-        samples.append(SampleGroup(sample_id=cell, accession=accession, file_uris=uris))
+        own = accession[cell] if isinstance(accession, dict) else accession
+        samples.append(SampleGroup(sample_id=cell, accession=own, file_uris=uris))
     plate = base.model_copy(
         update={
             "library": base.library.model_copy(

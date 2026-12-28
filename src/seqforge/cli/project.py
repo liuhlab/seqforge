@@ -28,7 +28,8 @@ def project_metadata(
     Reads whatever manifests are already under seqforge/ — a single top-level manifest.yaml, or one
     per assay subdir — and unions their samples into the flat one-row-per-sample table + the assay
     index. Deterministic: same manifests in, same files out. `run` writes these automatically; this
-    verb rebuilds them (after editing a manifest, or naming a newer reading, say) without recompiling.
+    verb rebuilds them (after `manifest fill` wrote a manifest again, or to join a newer reading)
+    without recompiling. Exit 3 if `manifest validate` rejects one of the manifests.
     """
     from ..project import discover_assays, write_project_views
 
