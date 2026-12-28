@@ -29,8 +29,9 @@ SOURCES = {
     "a paper and its section": ("paper", "section"),
 }
 
-#: The record of one sample: a GEO Sample's, or a BioSample's.
-_SAMPLE_RECORD = re.compile(r"(GSM|SAMN|SAMEA|SAMD)[0-9]+")
+#: The records that can speak for any sample: a Series', a project's, and one of the Sequence Read
+#: Archive, because no file says which of its samples a sequencing run belongs to.
+_FOR_ANY_SAMPLE = re.compile(r"each_sample|GSE[0-9]+|PRJ[A-Z]+[0-9]+|[SED]R[A-Z][0-9]+")
 
 #: Why a backing mark's text cannot be blank, for the marks every file kind allows.
 _BLANK = {
@@ -163,15 +164,15 @@ def passage_problems(
 def covers(passage: Passage, *sample: str | None) -> bool:
     """Whether ``passage`` can speak for one sample, given each id that the file has for it.
 
-    A passage from sample records covers those samples alone. Any other covers every sample: one
-    from a Series or a paper, one with ``each_sample``, and one from the record of a sequencing
-    run, because no file says which sample the run belongs to. This is where a passage was read,
-    not what its words are about, which only a reader of the quote can tell.
+    A passage from sample records covers those samples alone, and one from a paper, a person or a
+    record of :data:`_FOR_ANY_SAMPLE` covers every sample. A record of any other form covers none, so
+    a mistyped id backs nothing. This is where a passage was read, not what its words are about,
+    which only a reader of the quote can tell.
     """
     if passage.record is None:
         return True
     records = [passage.record] if isinstance(passage.record, str) else passage.record
-    return any(one in sample or not _SAMPLE_RECORD.fullmatch(one) for one in records)
+    return any(one in sample or _FOR_ANY_SAMPLE.fullmatch(one) for one in records)
 
 
 def claim_problems(

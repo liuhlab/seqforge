@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from ..io.taxonomy import resolve as resolve_organism
 from ..models.dataset import DatasetManifest
 from ..models.processing import ProcessingManifest
+from ..study.claims import load
 
 if TYPE_CHECKING:
     from ..study.folder import StudyFolder
@@ -78,6 +79,25 @@ def _open_study(folder: Path | None) -> StudyFolder | None:
         said = {"error": "study_unchecked", "detail": str(exc)}
     typer.echo(json.dumps({**said, "folder": str(folder)}, indent=2), err=True)
     raise typer.Exit(2)
+
+
+def _yaml_content(file: Path) -> tuple[object, list[dict[str, str]]]:
+    """One file's content, or why it is not content: not YAML, or a key written twice.
+
+    Exits 2 for a file that cannot be read, which a file that is not UTF-8 text is.
+    """
+    try:
+        text = file.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        typer.echo(f"cannot read {file}: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    return load(text)
+
+
+def _print_check(file: Path, accepted: int, problems: list[dict[str, str]], **more: object) -> None:
+    """Print the one JSON object of a file's format check, and exit 0 if valid, 3 if rejected."""
+    said = {"file": str(file), "format": accepted, "valid": not problems, "problems": problems}
+    _emit(_StageOut({**said, **more}, 3 if problems else 0))
 
 
 def _auto_cpus(cpus: int) -> int:

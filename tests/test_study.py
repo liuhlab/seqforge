@@ -179,6 +179,14 @@ def test_a_bounds_file_in_the_current_format_is_accepted(tmp_path: Path) -> None
             "a record and its field",
             id="a passage that does not say where it was read",
         ),
+        pytest.param(
+            _with(
+                {"person": "an author", "date": "2026-12-27", "quote": "one mouse"}, "passages", 1
+            ),
+            "passages[1].person",
+            "not a field",
+            id="a person's words, which only a verdict file takes",
+        ),
     ],
 )
 def test_a_broken_bounds_file_is_rejected_with_the_field_and_the_reason(
@@ -535,13 +543,14 @@ def test_a_reading_check_without_liulab_data_refuses_to_run_and_names_the_remedy
     assert "liulab-runtime" in result.output
 
 
-def test_a_file_that_is_not_text_cannot_be_read(tmp_path: Path) -> None:
-    """Bytes that are not UTF-8 are no study file in any format: the command says it cannot read
-    the file and exits as it does for a missing one, where a rejection would name a field."""
-    path = tmp_path / "reading.yaml"
+@pytest.mark.parametrize("verb", [("study", "check-reading"), ("verdicts", "validate")])
+def test_a_file_that_is_not_text_cannot_be_read(verb: tuple[str, str], tmp_path: Path) -> None:
+    """Bytes that are not UTF-8 are no file of any format: the command says it cannot read the
+    file and exits as it does for a missing one, where a rejection would name a field."""
+    path = tmp_path / "file.yaml"
     path.write_bytes(b"format: 1\nstudy: \xff\xfe\n")
 
-    result = runner.invoke(app, ["study", "check-reading", str(path)])
+    result = runner.invoke(app, [*verb, str(path)])
 
     assert result.exit_code == 2
     assert "cannot read" in result.output

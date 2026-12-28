@@ -113,8 +113,9 @@ class NoVerdict(Strict):
     """A library that a local file, a setting or the run itself kept from having a verdict."""
 
     biosample_accession: _BioSample | None = None
-    #: Not strict, or only the enum's own members would pass and never the code a file writes.
-    blocker: Annotated[BlockerCode, Field(strict=False)]
+    #: Absent when the run stopped without a code, as it does when an archive gives no records. Not
+    #: strict, or only the enum's own members would pass and never the code a file writes.
+    blocker: Annotated[BlockerCode | None, Field(strict=False)] = None
     #: The steps of ``seqforge run`` that can stop it, by the names its summary has for them.
     step: Literal["records", "harvest", "manifest", "processing", "compose"]
 
@@ -157,7 +158,7 @@ def _backing_problems(
     if there and not any(covers(passage, name, biosample) for passage in there):
         yield (
             f"{where}.quoted",
-            f"no passage here covers {name}: each is from the records of other samples",
+            f"no passage here covers {name}: each record is another sample's, or of no known form",
         )
     if backing.p is not None and file.reading_hash is None:
         yield f"{where}.p", "a p is copied from a reading, and this file names no reading"
@@ -177,7 +178,7 @@ def _own_field_problems(
         yield f"{where}.{own}", f"missing: {word} has this field"
     elif word == "two_species":
         if not isinstance(value, list) or any(map(_blank, value)) or len(set(value)) < 2:
-            yield f"{where}.{own}", "a list with the name of each of the two species"
+            yield f"{where}.{own}", "a list with the name of each species, at least two"
     elif _blank(value) and not (own == "library" and value is None):
         yield f"{where}.{own}", f"{word} has one text here, and it is not blank"
 

@@ -140,8 +140,8 @@ name means. Each reason holds these fields:
 | `quoted` | when a quote backs it | The numbers of the passages. At least one of them has to cover the library. |
 | `p` | when a claim of the reading backs it | The lowest `p` among the claims that it rests on. |
 | `technology` | `technology_not_on_list` | The name of the technology, or `unknown`. |
-| `species` | `species_not_on_list` and `two_species` | The name of the species. For `two_species`, a list with both names. |
-| `library` | `mark_in_second_library` | The library that holds the tags, or `null` when the study has no sample for it. |
+| `species` | `species_not_on_list` and `two_species` | The name of the species. For `two_species`, a list with the name of each. |
+| `library` | `mark_in_second_library` | The library that holds the tags, or `null` when the study has no sample for it. A dataset can hold only part of a study, so the file does not have to list this library. |
 | `question` | every reason of an `ask` | The question that a person reads. |
 
 `p` is the chance, from 0 to 1, that a claim is right, as a model judged it. It is copied from the
@@ -185,11 +185,15 @@ that covers the library. It can list others beside it.
 | A list of such records | Each sample on the list. |
 | `each_sample` | Every library. |
 | The record of a Series, or a paper | Every library. |
-| The record of a sequencing run, such as `SRR20172077` | Every library, because the file does not say which library a run belongs to. |
+| A record of the Sequence Read Archive, such as that of the run `SRR20172077`, or the record of a project | Every library, because the file does not say which library a run belongs to. |
 | A person | Every library. |
 
 In the short example, passage 2 comes from the record of `GSM9703840` alone, so it cannot back the
 verdict on `GSM9703838` by itself. Passage 1 comes from the records of both.
+
+A record of any other form covers no library, so a mistyped id backs nothing. In a dataset without a
+reading, a library goes by its `sample_id`, which is usually a BioSample. Quote the BioSample's record
+there: the file cannot say which GEO Sample is the same library.
 
 The check sees only where a quote was read. A paper covers every library, also when the quoted
 sentence is about one of them.
@@ -203,10 +207,10 @@ library is in the file exactly once.
 | Field | Holds |
 | --- | --- |
 | `biosample_accession` | The same as above, when it is known. |
-| `blocker` | The code of the problem, as `seqforge run` prints it, such as `TRUNCATED_GZIP`. |
+| `blocker` | The code of the problem, as `seqforge run` prints it, such as `TRUNCATED_GZIP`. It is absent when the run stopped without a code, as it does when an archive gives no records. |
 | `step` | The step of `seqforge run` that stopped: `records`, `harvest`, `manifest`, `processing` or `compose`. |
 
-## A complete example
+## An example with every part
 
 This example is made up to show every part of the format. No such study exists. Its accessions have
 nine digits and start with `999999`, which no real one does. Its quotes, scores and hashes are not
@@ -322,7 +326,8 @@ names the field and the reason.
 | 3 | The file is rejected. `problems` lists why. |
 | 2 | The file cannot be read. A file that is not UTF-8 text cannot be read. |
 
-The check rejects a file that breaks a rule of this page. These are the rules between the fields:
+The check rejects a file with a field that is missing, unknown or of the wrong type, and a file that
+breaks one of these rules between the fields:
 
 - A verdict and each of its reasons have what backs them.
 - A reason is on the list of its verdict, and it has the fields that the table gives it.

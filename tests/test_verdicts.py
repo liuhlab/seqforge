@@ -1,7 +1,4 @@
-"""The format check of the verdict file, through ``seqforge verdicts validate``.
-
-The file here is written by hand. No command writes one yet.
-"""
+"""The format check of the verdict file, through ``seqforge verdicts validate``."""
 
 from __future__ import annotations
 
@@ -23,8 +20,8 @@ _DOCS = Path(__file__).resolve().parents[1] / "docs"
 
 #: Two expression libraries, each with the library that holds its tags, a technology that is not on
 #: the support list, an ordinary bulk library, a question that nothing quoted backs, two libraries
-#: whose one passage names no library, a run's record and a person's words, and an expression
-#: library whose tag library has no sample in the study.
+#: whose one passage names no library, a run's record and a person's words, an expression library
+#: whose tag library has no sample in the study, and a library that a run without a code stopped at.
 FILE = """
 format: 1
 study: GSE1
@@ -70,6 +67,8 @@ libraries:
   GSM10:
     verdict: refuse
     reasons: {mark_in_second_library: {library: null, quoted: [5]}}
+no_verdict:
+  GSM11: {step: records}
 """
 
 #: Stands for a field that a copy leaves out.
@@ -233,7 +232,12 @@ def _changed(changes: dict[str, Any]) -> str:
             ITS_TYPE,
             id="an unknown blocker code",
         ),
-        pytest.param({"libraries": {}}, "libraries", "no library", id="a file with no library"),
+        pytest.param(
+            {"libraries": {}, "no_verdict": {}},
+            "libraries",
+            "no library",
+            id="a file with no library",
+        ),
         pytest.param(
             {"support_list_hash": GONE},
             "support_list_hash",
@@ -273,6 +277,12 @@ def _changed(changes: dict[str, Any]) -> str:
             id="every quote is from the records of other libraries",
         ),
         pytest.param(
+            {"passages.4.record": "gsm5"},
+            "libraries.GSM5.reasons.technology_not_on_list.quoted",
+            "no known form",
+            id="a mistyped record speaks for no library",
+        ),
+        pytest.param(
             {"libraries.GSM3.reasons.tags_only.technology": "cell hashing"},
             "libraries.GSM3.reasons.tags_only.technology",
             "not a field of tags_only",
@@ -287,7 +297,7 @@ def _changed(changes: dict[str, Any]) -> str:
         pytest.param(
             {"libraries.GSM5.reasons": {"two_species": {"species": "Mus musculus", "quoted": [4]}}},
             "libraries.GSM5.reasons.two_species.species",
-            "each of the two species",
+            "at least two",
             id="two species of which one is named",
         ),
         pytest.param(
@@ -318,24 +328,14 @@ def test_a_file_broken_in_one_way_is_rejected_with_the_field_and_the_reason(
     assert all(reason in p["reason"] for p in said["problems"]), said
 
 
-def test_a_file_that_cannot_be_read_gets_no_answer_on_its_format(tmp_path: Path) -> None:
-    """Bytes that are not UTF-8 are no verdict file in any format: the command says that it cannot
-    read the file, where a rejection would name a field."""
-    path = tmp_path / "library_verdicts.yaml"
-    path.write_bytes(b"format: 1\nstudy: \xff\xfe\n")
-
-    result = runner.invoke(app, ["verdicts", "validate", str(path)])
-
-    assert result.exit_code == 2
-    assert "cannot read" in result.output
-
-
 @pytest.mark.repo
 def test_the_complete_example_on_the_format_page_passes_the_check(tmp_path: Path) -> None:
     """A person copies the page's example to start a file of their own, so it follows the format in
     every part, among them a question, a person's words and a library without a verdict."""
     page = (_DOCS / "formats" / "library-verdicts.md").read_text()
-    example = page.split("\n## A complete example\n")[1].split("```yaml\n")[1].split("```")[0]
+    example = (
+        page.split("\n## An example with every part\n")[1].split("```yaml\n")[1].split("```")[0]
+    )
 
     code, said = _validate(tmp_path, example)
 
