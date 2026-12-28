@@ -212,7 +212,9 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
     """Each of the four backings, a passage of each source, a label of the study's own, a range, a
     row that replaces a shared claim, a gap that names the passages it rests on, a claim that names
     a passage against it, a treatment of two compounds, a dose and a duration with no number, a
-    number on the study's own label, and the id for healthy as a disease term."""
+    number on the study's own label, and the id for healthy as a disease term. A sample is covered by
+    the BioSample record it links. One sample's record can stand against a factor, which is about the
+    study, and can be what an inferred claim on another sample rests on."""
     code, said = _check(tmp_path, READING, "check-reading")
 
     assert (code, said["valid"], said["problems"]) == (0, True, [])
@@ -254,6 +256,24 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
             "shared.assay.against",
             "passage 9 does not exist",
             id="a claim that names a passage against it that is not there",
+        ),
+        pytest.param(
+            _with([3], "samples", "GSM3", "age", "quoted"),
+            "samples.GSM3.age.quoted",
+            "no passage here covers GSM3",
+            id="a claim that quotes only another sample's record",
+        ),
+        pytest.param(
+            _with([3], "shared", "age", "quoted"),
+            "shared.age.quoted",
+            "no passage here covers GSM1, GSM2, GSM6 or GSM7",
+            id="a shared claim whose passage covers only one of the samples it stands for",
+        ),
+        pytest.param(
+            _with([4, 3], "samples", "GSM4", "age", "against"),
+            "samples.GSM4.age.against",
+            "passage 3 does not cover GSM4",
+            id="another sample's record against a claim",
         ),
         pytest.param(
             _with(["UBERON:0002107", "UBERON:0001114"], "shared", "tissue", "term"),

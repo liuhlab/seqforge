@@ -32,6 +32,7 @@ from .claims import (
     Passage,
     Strict,
     claim_problems,
+    covers,
     format_problems,
     passage_problems,
     validation_problems,
@@ -278,6 +279,43 @@ def _against_problems(
             yield f"{where}.against", f"passage {number} does not exist"
 
 
+def _coverage_problems(
+    where: str, claim: SampleClaim, samples: Sequence[str], reading: Reading
+) -> Iterator[tuple[str, str]]:
+    """A claim that quotes no passage covering its sample, or lists one against it that does not.
+
+    ``samples`` are the ones the claim stands for. A shared claim can stand for hundreds, so one
+    problem names all that are left out. ``see`` may list any passage, so nothing is asked of it.
+    """
+
+    def left_out(passages: Sequence[Passage]) -> list[str]:
+        """The samples that none of ``passages`` covers."""
+        return [
+            sample
+            for sample in samples
+            if not any(
+                covers(passage, sample, reading.samples[sample].biosample_accession)
+                for passage in passages
+            )
+        ]
+
+    held = reading.passages
+    quoted = [held[number] for number in claim.quoted or [] if number in held]
+    if quoted and (out := left_out(quoted)):
+        yield (
+            f"{where}.quoted",
+            f"no passage here covers {_either(out)}: "
+            "each record is another sample's, or of no known form",
+        )
+    for number in claim.against or []:
+        if number in held and (out := left_out([held[number]])):
+            yield (
+                f"{where}.against",
+                f"passage {number} does not cover {_either(out)}: "
+                "its record is another sample's, or of no known form",
+            )
+
+
 def _between_fields(reading: Reading) -> Iterator[tuple[str, str]]:
     """What no single field shows: a claim's mark, a pointer to nothing, a label a sample lacks."""
     by = reading.models.probabilities
@@ -304,22 +342,33 @@ def _between_fields(reading: Reading) -> Iterator[tuple[str, str]]:
         for level in dict.fromkeys(factor.levels):
             if level not in carried:
                 yield f"{where}.levels", f"no sample is at the level {level}"
-    written = [(f"shared.{label}", label, claim) for label, claim in reading.shared.items()]
+    # Each written claim with the samples it stands for. A shared claim stands for those whose own row
+    # does not write its label.
+    written = [
+        (
+            f"shared.{label}",
+            label,
+            claim,
+            [s for s, own in reading.samples.items() if label not in own.claims],
+        )
+        for label, claim in reading.shared.items()
+    ]
     written += [
-        (f"samples.{sample}.{label}", label, claim)
+        (f"samples.{sample}.{label}", label, claim, [sample])
         for sample, own in reading.samples.items()
         for label, claim in own.claims.items()
     ]
-    for where, label, claim in written:
+    for where, label, claim, samples in written:
         yield from claim_problems(
             where, claim, reading.passages, marks=SAMPLE_MARKS, probabilities_by=by
         )
         yield from _against_problems(where, claim, reading.passages)
+        yield from _coverage_problems(where, claim, samples, reading)
         yield from _label_problems(where, label, claim, reading.factors)
     # An id is only as good as the ontology it was read from, so a file that writes one says which.
     # A term from a label's own words is no id.
     yield from _vocabulary_problems(reading)
-    ids = [where for where, label, claim in written if claim.term and not label_row(label).words]
+    ids = [where for where, label, claim, _ in written if claim.term and not label_row(label).words]
     if ids and snapshot is None:
         yield (
             "ontology_snapshot",

@@ -68,6 +68,7 @@ READING: dict[str, Any] = {
         2: {"record": "each_sample", "field": "Sample_organism_ch1", "quote": "Mus musculus"},
         3: {"record": ["GSM5"], "field": "Sample_title", "quote": "input"},
         4: {"paper": "pmid:11", "section": "Methods", "quote": "fed standard chow"},
+        5: {"record": "SAMN9", "field": "title", "quote": "IgG"},
     },
     "factors": {
         "age": {
@@ -75,6 +76,7 @@ READING: dict[str, Any] = {
             "baseline": "young",
             "ordered": True,
             "quoted": [1],
+            "against": [3],
             "p": 0.9,
         },
         "genotype": {
@@ -130,15 +132,18 @@ READING: dict[str, Any] = {
         "GSM8": material(
             "B3",
             target=gap("na"),
-            control_type=quoted("input"),
+            control_type={"text": "input", "inferred": "Made as GSM5 was.", "see": [3], "p": 0.9},
             age=quoted("12 months", value=12, unit="month", level="middle"),
         ),
-        "GSM9": material(
-            "B4",
-            target=gap("na"),
-            control_type=quoted("IgG"),
-            age=quoted("20 to 24 months", value=[20, 24], level="old"),
-        ),
+        "GSM9": {
+            "biosample_accession": "SAMN9",
+            **material(
+                "B4",
+                target=gap("na"),
+                control_type={"text": "IgG", "quoted": [5], "p": 0.9},
+                age=quoted("20 to 24 months", value=[20, 24], level="old"),
+            ),
+        },
     },
 }
 
