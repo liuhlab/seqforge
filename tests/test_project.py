@@ -139,22 +139,91 @@ def _labels_named_like_columns(reading: dict[str, Any]) -> None:
         reading["samples"]["GSM1"][label] = quoted(label.upper())
 
 
+def _six_that_all_share(reading: dict[str, Any]) -> None:
+    """One value, the same for all four samples, in each label that a person needs by the counts."""
+    reading["shared"] |= {
+        "rna_type": quoted("EGFP-L10a pulldown", term="ribosome_bound"),
+        "target": quoted("EGFP-L10a"),
+        "control_type": quoted("input"),
+        "cell_type": quoted("D1 neurons"),
+        "strain": quoted("C57BL/6J"),
+    }
+
+
+def _fixed_words(reading: dict[str, Any]) -> None:
+    """``rna_type`` as a factor, a mark in two places and one without words of its source, and a
+    second species in one library."""
+    levels = {"levels": ["cells", "nuclei"], "baseline": "cells"}
+    reading["factors"]["rna_type"] = {**reading["factors"]["genotype"], **levels}
+    reading["shared"]["rna_type"] = quoted("total RNA", term="whole_cell", level="cells")
+    samples = reading["samples"]
+    samples["GSM3"]["rna_type"] = quoted("sorted nuclei", term="nuclear", level="nuclei")
+    samples["GSM1"]["sample_mark"] = quoted("plate wells", term=["cell_barcode", "genotype"])
+    samples["GSM3"]["sample_mark"] = {"term": "genotype", "quoted": [1], "p": 0.9}
+    samples["GSM4"]["other_species"] = quoted("human graft", term="NCBITaxon:9606")
+
+
+def _on_each(first: str, middle: str, old: str, knockout: str) -> dict[str, str]:
+    """A column's value on each of the four joined samples, by accession."""
+    return {"SAMN1": first, "SAMN3": middle, "SAMN4": old, "SAMN6": knockout}
+
+
+def _on_all(value: str) -> dict[str, str]:
+    return _on_each(value, value, value, value)
+
+
 def _only_on_first(value: str) -> dict[str, str]:
-    return {"SAMN1": value, "SAMN3": "", "SAMN4": "", "SAMN6": ""}
+    return _on_each(value, "", "", "")
+
+
+_BIOSAMPLE = {"biosample": _on_each("B1", "B3", "B4", "B5")}
+_ASSAY = {"reading_assay": _on_all("10x 3' v3")}
+_TARGET = {"target": _on_all("H3K4me3")}
+#: The columns of the reading as written, past its two factors. The samples share their assay, their
+#: target and their tissue, and a person needs the first two by the counts.
+_AS_WRITTEN = _BIOSAMPLE | _ASSAY | _TARGET
 
 
 @pytest.mark.parametrize(
-    ("change", "extra"),
+    ("change", "columns"),
     [
-        pytest.param(None, {}, id="the reading as written"),
+        pytest.param(None, _AS_WRITTEN, id="the reading as written"),
+        pytest.param(
+            _six_that_all_share,
+            _BIOSAMPLE
+            | _ASSAY
+            | {
+                "rna_type": _on_all("ribosome_bound: EGFP-L10a pulldown"),
+                "target": _on_all("EGFP-L10a"),
+                "control_type": _on_all("input"),
+                "cell_type": _on_all("D1 neurons"),
+                "strain": _on_all("C57BL/6J"),
+            },
+            id="six labels have a column although every sample shares the value",
+        ),
+        pytest.param(
+            _fixed_words,
+            {"rna_type": _on_each("cells", "nuclei", "cells", "cells")}
+            | _BIOSAMPLE
+            | _ASSAY
+            | {
+                "sample_mark": _on_each(
+                    "cell_barcode;genotype: plate wells", "genotype", "na", "na"
+                )
+            }
+            | _TARGET
+            | {"other_species": _on_each("na", "na", "human graft", "na")},
+            id="a cell shows the level of a factor, or else its fixed words and the source's text",
+        ),
         pytest.param(
             _batch_on_two,
-            {"batch": {"SAMN1": "first", "SAMN3": "first", "SAMN4": "", "SAMN6": ""}},
+            _AS_WRITTEN | {"batch": _on_each("first", "first", "", "")},
             id="a label some samples lack varies",
         ),
         pytest.param(
             _labels_named_like_columns,
-            {
+            _AS_WRITTEN
+            | {
                 "reading_reading_hash": _only_on_first("READING_HASH"),
                 "reading_organism": _only_on_first("ORGANISM"),
                 "reading_reading_organism": _only_on_first("READING_ORGANISM"),
@@ -164,13 +233,14 @@ def _only_on_first(value: str) -> dict[str, str]:
     ],
 )
 def test_a_named_study_joins_its_factors_and_varying_labels_into_the_sample_table(
-    tmp_path: Path, synth_10x_v3: SynthDataset, change: Any, extra: dict[str, dict[str, str]]
+    tmp_path: Path, synth_10x_v3: SynthDataset, change: Any, columns: dict[str, dict[str, str]]
 ) -> None:
     """The reading owns what each sample was, and the compile joins it by BioSample accession: one
     column per factor and per label that varies across the compiled samples, and the hash of the
-    reading the labels came from. A label the same for every sample tells no sample apart, so it
-    gets no column; one that some samples lack does tell them apart, so it gets one. A different
-    reading has a different hash, which is how a stale label shows."""
+    reading the labels came from. Six labels that a person needs by the counts, such as the kind of
+    RNA, also have one whenever a sample has a value. Any other label the same for every sample
+    tells no sample apart, so it gets no column; one that some samples lack does tell them apart,
+    so it gets one. A different reading has a different hash, which is how a stale label shows."""
     compiled(tmp_path, synth_10x_v3.manifest, list(JOINED.values()))
     said, rows = _metadata(tmp_path, joined_study(tmp_path / "GSE1", change))
     views = [tmp_path / "seqforge" / name for name in ("sample_metadata.tsv", "project.yaml")]
@@ -178,16 +248,16 @@ def test_a_named_study_joins_its_factors_and_varying_labels_into_the_sample_tabl
 
     assert list(rows[0]) == [
         *["sample_id", "accession", "assay", "organism", "n_files", "files"],
-        *["age", "genotype", "biosample", *extra, "reading_hash"],
+        *["age", "genotype", *columns, "reading_hash"],
     ]
     by_accession = {r["accession"]: r for r in rows}
-    assert {a: (r["age"], r["genotype"], r["biosample"]) for a, r in by_accession.items()} == {
-        "SAMN1": ("young", "wt", "B1"),
-        "SAMN3": ("middle", "wt", "B3"),
-        "SAMN4": ("old", "wt", "B4"),
-        "SAMN6": ("young", "ko", "B5"),
+    assert {a: (r["age"], r["genotype"]) for a, r in by_accession.items()} == {
+        "SAMN1": ("young", "wt"),
+        "SAMN3": ("middle", "wt"),
+        "SAMN4": ("old", "wt"),
+        "SAMN6": ("young", "ko"),
     }
-    for column, values in extra.items():
+    for column, values in columns.items():
         assert {a: r[column] for a, r in by_accession.items()} == values
     assert {r["reading_hash"] for r in rows} == {said["study"]["reading_hash"]}
     assert said["study"]["warnings"] == []
@@ -350,8 +420,14 @@ def test_each_h5ad_carries_its_samples_labels_as_categorical_obs_and_the_reading
     assert counts.read_bytes() == kept
 
     obs: Any = labelled.obs
-    assert list(obs.columns) == ["age", "genotype", "biosample"]
+    assert list(obs.columns) == ["age", "genotype", "biosample", "reading_assay", "target"]
     assert all(str(obs[c].dtype) == "category" for c in obs.columns)
-    assert obs.iloc[0].to_dict() == {"age": "middle", "genotype": "wt", "biosample": "B3"}
+    assert obs.iloc[0].to_dict() == {
+        "age": "middle",
+        "genotype": "wt",
+        "biosample": "B3",
+        "reading_assay": "10x 3' v3",
+        "target": "H3K4me3",
+    }
     assert labelled.uns["reading_hash"] == said["study"]["reading_hash"]
     assert np.array_equal(csr_matrix(labelled.X).toarray(), np.eye(3, dtype=np.int32))

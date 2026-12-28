@@ -4,8 +4,10 @@ The manifest owns which samples there are, their organism and their assay; the r
 each sample was. :func:`join_reading` meets the two on the BioSample accession: a manifest sample's
 ``accession``, and the ``biosample_accession`` a reading row copied from its GEO record. It hands
 back one column per factor and per label that varies across the joined samples, each sample's
-value in it, and the reading's hash. Labels the same for every sample tell no sample apart, so
-they get no column; a label some samples lack varies (:func:`~.labels.varies`).
+value in it, and the reading's hash. A few labels, such as the kind of RNA, also get a column
+whenever one of those samples has a value (:attr:`~.labels.LabelRow.always_in_table`). Any other
+label the same for every sample tells no sample apart, so it gets no column; a label some samples
+lack varies (:func:`~.labels.varies`).
 
 Where the two overlap, one checks the other, and a disagreement is a warning and never a
 ``Conflict``: neither side is an observation of the bytes, and a reading never blocks a compile.
@@ -69,23 +71,28 @@ def term_under(term: str, ancestor: str) -> bool | None:
 
 
 def cell(label: str, claim: SampleClaim) -> str:
-    """A claim as one cell: its level, its made-up id, its text, its number, or the gap it marks."""
+    """A claim as one cell: its level, its made-up id, its text, its number, or the gap it marks.
+
+    A label with fixed words that code reads shows them before the text, as in
+    ``ribosome_bound: EGFP-L10a pulldown``: either one alone would hide a part of the claim.
+    """
     if claim.unknown is not None:
         return "unknown"
     if claim.na is not None:
         return "na"
     if claim.level is not None:
         return claim.level
-    if label_row(label).id_alone and claim.id:
+    rules = label_row(label)
+    if rules.id_alone and claim.id:
         return claim.id
+    terms = ";".join(claim.term) if isinstance(claim.term, list) else claim.term or ""
     if claim.text:
-        return claim.text
+        return f"{terms}: {claim.text}" if rules.needs_term else claim.text
     if claim.value is not None:
         value = claim.value
         said = f"{value[0]}-{value[1]}" if isinstance(value, list) else str(value)
         return f"{said} {claim.unit}" if claim.unit else said
-    term = claim.term
-    return ";".join(term) if isinstance(term, list) else term or ""
+    return terms
 
 
 def _subject(ref: str) -> BlockerSubject:
@@ -202,7 +209,9 @@ def join_reading(
     kept = [
         label
         for label, by_sample in values.items()
-        if label in reading.factors or varies([by_sample.get(sid) for sid in joined])
+        if label in reading.factors
+        or varies([by_sample.get(sid) for sid in joined])
+        or (label_row(label).always_in_table and any(r[label].says for r in joined.values()))
     ]
     assigned = {*taken, READING_HASH}
     names: dict[str, str] = {}
