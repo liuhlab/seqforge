@@ -113,7 +113,8 @@ answers: measuring accuracy is a separate effort.
 
 - **Start here:** [Getting started](getting-started.md) installs seqforge and points to each job.
 - **Understand it:** [Understanding a study](how-it-works/study.md),
-  [From FASTQ files to a pipeline](how-it-works/compiler.md) and
+  [From FASTQ files to a pipeline](how-it-works/compiler.md),
+  [When seqforge refuses a library](how-it-works/refusal.md) and
   [Why you can trust the output](how-it-works/trust.md).
 - **See the output:** [Example reports](examples/index.md).
 - **Look something up:** [Commands](reference/commands.md) and the other Reference pages.

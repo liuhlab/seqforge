@@ -6,7 +6,9 @@ seqforge scores your files against every entry and picks the one the bytes match
 decides how your data is aligned.
 
 You do not choose an entry. The bytes do. This page answers "is my assay supported?", and helps you
-read seqforge's answer when it tells you what your data is.
+read seqforge's answer when it tells you what your data is. A supported assay is not always enough:
+[When seqforge refuses a library](../how-it-works/refusal.md) says which libraries not to process,
+such as one that pools several samples.
 
 ## Supported assays
 
