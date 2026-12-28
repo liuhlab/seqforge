@@ -181,8 +181,8 @@ samples.
 ### How a technology gets its name
 
 One table gives each technology and each kind of RNA a standard name, and lists the other ways to
-write it. When the table lacks a name, the verdict keeps the wording of the record until a person
-adds it.
+write it. Code looks the name up there. When the table lacks a name, the verdict keeps the wording of
+the record until a person adds it.
 
 A row of the table can stop a library, and it never lets one through. A record can write a name that
 is not on the support list together with one that is. The name that is not on the list then wins, so
@@ -245,8 +245,9 @@ A verdict judges the library as it was deposited. Some problems say nothing abou
   study.
 - The run stopped, for example because the model budget ran out.
 
-seqforge then gives no verdict. It lists the library apart, with the code of the problem and the step
-where it stopped. Once someone fixes the problem, the library runs again.
+seqforge then gives no verdict. It lists the library apart, with the blocker code, such as
+`CORRUPT_FASTQ`, and the step where it stopped. Once someone fixes the problem, the library runs
+again.
 
 ### When a read looks missing
 
