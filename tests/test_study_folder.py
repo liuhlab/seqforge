@@ -13,7 +13,16 @@ from typer.testing import CliRunner
 from seqforge.cli import app
 from seqforge.study.bounds import check_bounds
 from seqforge.study.claims import load
-from seqforge.study.folder import StudyFolderRefused, open_study_folder
+from seqforge.study.folder import (
+    BOUNDS,
+    JOB_BOUNDS,
+    JOB_READING,
+    StudyFolderRefused,
+    default_set_dir,
+    file_text,
+    open_study_folder,
+    pick_entries,
+)
 from seqforge.study.reading import check_reading
 from study_kit import READING, VALID
 
@@ -86,8 +95,6 @@ def test_the_standard_set_lists_fifty_studies_each_with_identifiers_reason_and_b
     nothing else is, in the pick's order. A study added or dropped without the pick, a direction split that drifted, a
     study file missing what later stages read, or a bounds file or a worked reading that is not in
     the current format goes red here."""
-    from seqforge.study.folder import default_set_dir, pick_entries
-
     listed = {s["id"]: s for s in json.loads(runner.invoke(app, ["standard-set", "list"]).stdout)}
     picked = pick_entries(default_set_dir())
 
@@ -114,3 +121,20 @@ def test_the_standard_set_lists_fifty_studies_each_with_identifiers_reason_and_b
         assert check_reading(reading) == [], path.parent.name
         assert reading["study"] == path.parent.name  # type: ignore[index]
         assert path.parent.name in listed
+
+
+@pytest.mark.repo
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(path, id=f"{path.parent.name}/{name}")
+        for name in (BOUNDS, JOB_BOUNDS, JOB_READING)
+        for path in sorted(default_set_dir().glob(f"*/{name}"))
+    ],
+)
+def test_a_file_that_code_wrote_has_the_layout_code_writes(path: Path) -> None:
+    """The check reads content and accepts any layout, so only this keeps the set's files short:
+    each entry on one line, as a job would write the file today. The five hand-worked readings are
+    not here, because writing them again would delete their comments."""
+    text = path.read_text(encoding="utf-8")
+    assert text == file_text(yaml.safe_load(text))

@@ -24,23 +24,16 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE131269
-  inferred: 'code: the study starts from GSE131269'
-  p: null
-papers:
-- pmid:32494643
+- {id: GSE131269, inferred: 'code: the study starts from GSE131269', p: null}
+papers: ['pmid:32494643']
 left_out:
-- id: pmid:31279658
-  inferred: 'Jev''s p(yes) that pmid:31279658 first reports the data of GEO Series GSE131269: 0.10; its
-    p(yes) to the reversed question: 0.89'
-  p: 0.9
+- {id: 'pmid:31279658', inferred: 'Jev''s p(yes) that pmid:31279658 first reports the data of GEO Series GSE131269: 0.10; its p(yes) to the reversed question: 0.89',
+  p: 0.9}
 reason: Code kept GEO Series GSE131269; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE131269: Identification of the m6Am Methyltransferase PCIF1 Reveals the Location and Functions of
-    m6Am in the Transcriptome.
-  pmid:31279658: Identification of the m6Am Methyltransferase PCIF1 Reveals the Location and Functions
-    of m6Am in the Transcriptome.
+  GSE131269: Identification of the m6Am Methyltransferase PCIF1 Reveals the Location and Functions of m6Am in the Transcriptome.
+  pmid:31279658: Identification of the m6Am Methyltransferase PCIF1 Reveals the Location and Functions of m6Am in the Transcriptome.
   pmid:32494643: N6-adenosine methylation of ribosomal RNA affects lipid oxidation and stress resistance.
 ```
 
@@ -244,6 +237,21 @@ titles:
   GSE101112: An example Series title
   pmid:31742554: An example paper title
 ```
+
+## How code writes the file
+
+Code writes each entry on one line, as [the short example](#a-short-example) shows. An entry is a
+claim, a passage or a title. A list of plain values, such as `papers`, also takes one line. Lines
+wrap at about 160 characters.
+
+### Files that a person writes
+
+`check-bounds` reads the content and accepts any layout. A file written by hand can keep its own
+layout and its comments.
+
+Some texts need quotes in any layout, such as one with a colon before a space. In an entry on one
+line, a text with a comma or a bracket needs them too. If the quotes are missing, the check rejects
+the file.
 
 ## The check
 
