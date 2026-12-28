@@ -78,7 +78,7 @@ The check reads the file alone, and it needs no network. See [The check](#the-ch
 ## The fields
 
 `manifest fill` writes every field below. It writes `null` or an empty list where there is nothing
-to say. The check rejects a file with any other field.
+to say. The check rejects a file that lacks one of them or has any other.
 
 | Field | Holds |
 | --- | --- |
@@ -135,7 +135,7 @@ Each entry of `files` has:
 | Field | Holds |
 | --- | --- |
 | `uri` | Where the file is, below the folder that all the files share. It is never an absolute path, so the manifest is the same on every computer. No two files share one. |
-| `basename` | The file's name: the last part of `uri`. |
+| `basename` | The file's name, as `manifest fill` was given it. It is the last part of `uri`, unless you gave a link that has another name than its file: `uri` then names the file, and `basename` the link. |
 | `sha256` | The file's identity, 64 characters. It is not a checksum of the whole file, because seqforge never reads a whole FASTQ file. seqforge computes it from the name, the size and the first reads, or from the checksum that the archive gives. No two files share one. |
 | `size_bytes` | The size of the file, compressed. |
 | `read_id` | Which read of `read_layout` the file holds, such as `R1`. `index` marks a file of sample index reads, which the pipeline does not use. In a draft it can be `null`: seqforge found no read that the file fits. |
@@ -147,7 +147,7 @@ entry of `reads` has:
 | --- | --- |
 | `read_id` | The read's name, such as `R1`. |
 | `strand` | `pos` or `neg`: the strand of the molecule that the read follows. |
-| `min_len`, `max_len` | The shortest and the longest read that seqforge saw. `min_len` is never above `max_len`. |
+| `min_len`, `max_len` | The shortest and the longest among the first reads of one file. seqforge measures one file for each read of the layout, so another file can hold shorter or longer ones. `min_len` is never above `max_len`. |
 | `elements` | The parts of the read, in order. |
 
 Each entry of `elements` has:
@@ -318,16 +318,16 @@ The check rejects a file for any of these reasons:
   field is `(file)`.
 - **The content changed** after `manifest fill` wrote it, so it does not match `dataset_hash`.
 - **Its parts disagree.** The rules are below.
-- **It has a blocker**, a reason why `compose` could not make a correct pipeline: a file without a
-  read role, a read of the layout that no file holds, a sample that names a file that is not in
-  `files`, or no chemistry. Each blocker has a `code`, a `message` and a `remedy`.
+- **It has a blocker**, a reason why `compose` could not make a correct pipeline: a file whose
+  `read_id` is `null` or names no read of the layout, a read of the layout that no file holds, a
+  sample that names a file that is not in `files`, or no chemistry. Each blocker has a `code`, a
+  `message` and a `remedy`.
 
 The rules between the parts are:
 
 - The file lists at least one data file and at least one sample.
 - Each data file belongs to exactly one sample, and each sample has at least one data file.
 - No two samples share a `sample_id`, and no two data files share a `uri` or a `sha256`.
-- `basename` is the last part of `uri`.
 - `estimated_reads` has one count for each data file and no other count.
 - The `evidence` of the chemistry names each data file and nothing else.
 - The knowledge base has an entry for each chemistry.

@@ -102,8 +102,8 @@ def check_manifest(file: Path) -> ManifestCheck:
         manifest = DatasetManifest.model_validate(data, strict=True)
     except ValidationError as exc:
         return ManifestCheck(file, _with_the_way_out(validation_problems(exc)))
-    if unknown := list(_unknown_fields(data, manifest.model_dump())):
-        return ManifestCheck(file, _with_the_way_out(unknown))
+    if fields := list(_field_problems(data, manifest.model_dump())):
+        return ManifestCheck(file, _with_the_way_out(fields))
     return ManifestCheck(file, part_problems(manifest), manifest, validate_manifest(manifest))
 
 
@@ -131,22 +131,26 @@ def _with_the_way_out(problems: list[dict[str, str]]) -> list[dict[str, str]]:
     return [{**p, "reason": f"{p['reason']}. {way_out(p['field'])}."} for p in problems]
 
 
-def _unknown_fields(
+def _field_problems(
     given: object, known: object, path: tuple[int | str, ...] = ()
 ) -> Iterator[dict[str, str]]:
-    """Each field of the file that the model did not keep, found in the model's own dump of it.
+    """Each field that only the file has, or only the model's own dump of it.
 
-    The models drop a field they do not name and say nothing, which would hide a misspelled one.
+    The models drop a field they do not name, which would hide a misspelled one, and they fill in a
+    field that is missing when it has a default. They say nothing of either.
     """
     if isinstance(given, Mapping) and isinstance(known, Mapping):
         for name, value in given.items():
             if name in known:
-                yield from _unknown_fields(value, known[name], (*path, name))
+                yield from _field_problems(value, known[name], (*path, name))
             else:
                 yield {"field": field_path((*path, name)), "reason": "not a field of the format"}
+        for name in known:
+            if name not in given:
+                yield {"field": field_path((*path, name)), "reason": "missing"}
     elif isinstance(given, list) and isinstance(known, list):
         for at, (value, kept) in enumerate(zip(given, known, strict=True)):
-            yield from _unknown_fields(value, kept, (*path, at))
+            yield from _field_problems(value, kept, (*path, at))
 
 
 def _disagreements(manifest: DatasetManifest) -> Iterator[tuple[str, str]]:
@@ -174,9 +178,6 @@ def _disagreements(manifest: DatasetManifest) -> Iterator[tuple[str, str]]:
         if (times := listed[uri]) != 1:
             said = f"{uri!r} is listed {times} times" if times else f"no sample lists {uri!r}"
             yield "experiment.samples", f"{said}, and each data file belongs to exactly one sample"
-    for at, file in enumerate(files):
-        if file.basename != file.uri.rsplit("/", 1)[-1]:
-            yield f"library.files[{at}].basename", f"not the last part of the uri {file.uri!r}"
     for at, sample in enumerate(samples):
         if not sample.file_uris:
             yield f"experiment.samples[{at}].file_uris", "a sample has at least one data file"

@@ -993,6 +993,12 @@ _CHANGED = "changed after `manifest fill` wrote them"
             _UNKNOWN,
             id="optional field of experiment misspelled",
         ),
+        pytest.param(
+            _drop(_EXP, "organism", "confidence"),
+            "experiment.organism.confidence",
+            "missing",
+            id="optional field left out",
+        ),
         pytest.param(_drop(_LIB), "library", "missing", id="no library"),
         pytest.param(
             _drop(*_FIRST_FILE, "sha256"), "library.files[0].sha256", "missing", id="no sha256"
@@ -1067,12 +1073,6 @@ _CHANGED = "changed after `manifest fill` wrote them"
             "library.files[1].sha256",
             "the same sha256 as library.files[0]",
             id="two files of one sha256",
-        ),
-        pytest.param(
-            _set("other.fastq.gz", *_FIRST_FILE, "basename"),
-            "library.files[0].basename",
-            "not the last part of the uri",
-            id="basename is not the end of the uri",
         ),
         pytest.param(
             _set(None, *_FIRST_FILE, "read_id"),
@@ -1158,26 +1158,45 @@ def test_a_manifest_file_that_is_not_text_cannot_be_read(tmp_path: Path) -> None
     assert "cannot read manifest" in err
 
 
+def _fill(files: list[Path], workspace: Path) -> tuple[int, dict[str, Any], list[str]]:
+    """What a fast `manifest fill` of bulk files says: its exit, its JSON, and the manifests it wrote."""
+    # A read budget this small ties bulk with a plate chemistry, so the fast fill names the answer.
+    fast = ["--max-reads", "100", "--cpus", "1", "--assert-chemistry", "bulk-rnaseq"]
+    given = [*map(str, files), "--organism", "559292", *fast, "-C", str(workspace)]
+    result = runner.invoke(app, ["manifest", "fill", *given])
+    written = [path.name for path in (workspace / "seqforge").glob("manifest*")]
+    return result.exit_code, json.loads(result.stdout), written
+
+
 def test_fill_writes_a_draft_when_the_parts_of_the_manifest_disagree(
     synth_bulk_pe: SynthDataset, tmp_path: Path
 ) -> None:
     """One FASTQ of a pair, handed over twice: each read role has its file, so no blocker stops it,
     and only a rule between the parts does. `manifest fill` applies those rules before a
     `manifest.yaml` exists for any other verb to read."""
-    r1, r2 = (str(path) for path in synth_bulk_pe.paths)
-    # A read budget this small ties bulk with a plate chemistry, so the fast fill names the answer.
-    fast = ["--max-reads", "100", "--cpus", "1", "--assert-chemistry", "bulk-rnaseq"]
+    r1, r2 = synth_bulk_pe.paths
 
-    result = runner.invoke(
-        app,
-        ["manifest", "fill", r1, r2, r2, "--organism", "559292", *fast, "-C", str(tmp_path)],
-    )
+    code, said, written = _fill([r1, r2, r2], tmp_path)
 
-    assert result.exit_code == 3, result.output
-    said = json.loads(result.stdout)
-    assert said["report"]["ok"] is True
+    assert (code, said["report"]["ok"], written) == (3, True, ["manifest.draft.yaml"])
     assert any("the same uri as" in p["reason"] for p in said["problems"]), said["problems"]
-    assert [p.name for p in (tmp_path / "seqforge").glob("manifest*")] == ["manifest.draft.yaml"]
+
+
+def test_fill_takes_links_whose_names_are_not_their_files_names(
+    synth_bulk_pe: SynthDataset, tmp_path: Path
+) -> None:
+    """A person renames files by linking to them, and the sample takes the links' name. The manifest
+    then holds both names of a file, `uri` and `basename`, and no rule may ask them to agree."""
+    links = []
+    for mate, path in enumerate(synth_bulk_pe.paths, start=1):
+        file = tmp_path / f"SRR1_{mate}.fastq.gz"
+        file.write_bytes(path.read_bytes())
+        links.append(tmp_path / f"treated_R{mate}.fastq.gz")
+        links[-1].symlink_to(file)
+
+    code, said, written = _fill(links, tmp_path)
+
+    assert (code, said["problems"], written) == (0, [], ["manifest.yaml"]), said
 
 
 def _changed_after_fill(manifest: DatasetManifest, workspace: Path) -> Path:
