@@ -4,15 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE135532
-  inferred: 'code: the study starts from GSE135532'
-  p: null
-papers:
-- pmid:31415241
+- {id: GSE135532, inferred: 'code: the study starts from GSE135532', p: null}
+papers: ['pmid:31415241']
 left_out: []
 reason: Code kept GEO Series GSE135532; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
   GSE135532: Role of diet in cardiac aging and fibrosis
-  pmid:31415241: Effect of dietary fat and sucrose consumption on cardiac fibrosis in mice and rhesus
-    monkeys.
+  pmid:31415241: Effect of dietary fat and sucrose consumption on cardiac fibrosis in mice and rhesus monkeys.

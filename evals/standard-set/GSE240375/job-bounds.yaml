@@ -4,19 +4,12 @@ models:
   bounds: null
   probabilities: null
 series:
-- id: GSE240373
-  inferred: 'code: a sub-Series of GSE240375'
-  p: null
-- id: GSE240374
-  inferred: 'code: a sub-Series of GSE240375'
-  p: null
+- {id: GSE240373, inferred: 'code: a sub-Series of GSE240375', p: null}
+- {id: GSE240374, inferred: 'code: a sub-Series of GSE240375', p: null}
 papers: []
 left_out:
-- id: GSE240375
-  inferred: 'code: a SuperSeries only repeats its sub-Series'' samples'
-  p: null
-reason: Code kept the Series under SuperSeries GSE240375; the linked group holds no other record to ask
-  about.
+- {id: GSE240375, inferred: 'code: a SuperSeries only repeats its sub-Series'' samples', p: null}
+reason: Code kept the Series under SuperSeries GSE240375; the linked group holds no other record to ask about.
 passages: {}
 titles:
   GSE240373: Aging and senescence-associated signatures of aged kidney glomerular cells [bulk RNA-seq]

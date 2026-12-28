@@ -4,26 +4,18 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE101112
-  inferred: 'code: the study starts from GSE101112'
-  p: null
-papers:
-- pmid:31742554
+- {id: GSE101112, inferred: 'code: the study starts from GSE101112', p: null}
+papers: ['pmid:31742554']
 left_out:
-- id: pmid:32884834
-  inferred: 'Jev''s p(yes) that pmid:32884834 first reports the data of GEO Series GSE101112: 0.13; its
-    p(yes) to the reversed question: 0.86'
-  p: 0.87
-- id: pmid:33294943
-  inferred: 'Jev''s p(yes) that pmid:33294943 first reports the data of GEO Series GSE101112: 0.09; its
-    p(yes) to the reversed question: 0.89'
-  p: 0.91
+- {id: 'pmid:32884834', inferred: 'Jev''s p(yes) that pmid:32884834 first reports the data of GEO Series GSE101112: 0.13; its p(yes) to the reversed question: 0.86',
+  p: 0.87}
+- {id: 'pmid:33294943', inferred: 'Jev''s p(yes) that pmid:33294943 first reports the data of GEO Series GSE101112: 0.09; its p(yes) to the reversed question: 0.89',
+  p: 0.91}
 reason: Code kept GEO Series GSE101112; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE101112: Whole transcriptome analysis of brain hippocampal tissue from SAMP8 mice and rat primary
-    neurons treated with the Alzheimer's disease drug candidates CMS121 and J147
+  GSE101112: Whole transcriptome analysis of brain hippocampal tissue from SAMP8 mice and rat primary neurons treated with the Alzheimer's disease drug candidates
+    CMS121 and J147
   pmid:31742554: Elevating acetyl-CoA levels reduces aspects of brain aging.
-  pmid:32884834: Targeting of intracellular Ca2+ stores as a therapeutic strategy against age-related
-    neurotoxicities.
+  pmid:32884834: Targeting of intracellular Ca2+ stores as a therapeutic strategy against age-related neurotoxicities.
   pmid:33294943: SUMMER, a shiny utility for metabolomics and multiomics exploratory research.

@@ -4,13 +4,8 @@ models:
   bounds: deepseek/deepseek-v4-flash
   probabilities: null
 series:
-- id: GSE329430
-  inferred: One study profiling bone marrow and brain myeloid cells in 5xFAD versus WT mice by single-cell
-    and bulk RNA-seq.
-  p: null
-papers:
-- pmid:42711429
+- {id: GSE329430, inferred: One study profiling bone marrow and brain myeloid cells in 5xFAD versus WT mice by single-cell and bulk RNA-seq., p: null}
+papers: ['pmid:42711429']
 left_out: []
-reason: One study profiling bone marrow and brain myeloid cells in 5xFAD versus WT mice by single-cell
-  and bulk RNA-seq.
+reason: One study profiling bone marrow and brain myeloid cells in 5xFAD versus WT mice by single-cell and bulk RNA-seq.
 passages: {}

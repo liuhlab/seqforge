@@ -4,16 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE106105
-  inferred: 'code: the study starts from GSE106105'
-  p: null
-papers:
-- pmid:28891792
+- {id: GSE106105, inferred: 'code: the study starts from GSE106105', p: null}
+papers: ['pmid:28891792']
 left_out: []
 reason: Code kept GEO Series GSE106105; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE106105: PGAM5 promotes lasting FoxO activation after developmental mitochondrial stress and extends
-    lifespan in Drosophila
-  pmid:28891792: PGAM5 promotes lasting FoxO activation after developmental mitochondrial stress and extends
-    lifespan in Drosophila.
+  GSE106105: PGAM5 promotes lasting FoxO activation after developmental mitochondrial stress and extends lifespan in Drosophila
+  pmid:28891792: PGAM5 promotes lasting FoxO activation after developmental mitochondrial stress and extends lifespan in Drosophila.

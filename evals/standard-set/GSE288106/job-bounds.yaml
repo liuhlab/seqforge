@@ -4,16 +4,11 @@ models:
   bounds: typesafe/jev-1.14.0
   probabilities: typesafe/jev-1.14.0
 series:
-- id: GSE288106
-  inferred: 'code: the study starts from GSE288106'
-  p: null
-papers:
-- pmid:42327368
+- {id: GSE288106, inferred: 'code: the study starts from GSE288106', p: null}
+papers: ['pmid:42327368']
 left_out: []
 reason: Code kept GEO Series GSE288106; Jev judged each other record kept here to be from the same research.
 passages: {}
 titles:
-  GSE288106: Alterations in single-cell transcriptomic levels and cellular localisation of hnRNP proteins
-    in Frontotemporal Lobar Degeneration
-  pmid:42327368: Transcriptomic and pathological analysis of the hnRNP network reveals glial involvement
-    in frontotemporal lobar degeneration pathological subtypes.
+  GSE288106: Alterations in single-cell transcriptomic levels and cellular localisation of hnRNP proteins in Frontotemporal Lobar Degeneration
+  pmid:42327368: Transcriptomic and pathological analysis of the hnRNP network reveals glial involvement in frontotemporal lobar degeneration pathological subtypes.

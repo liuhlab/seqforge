@@ -180,8 +180,9 @@ samples.
 ### How a technology gets its name
 
 The support list names each technology that seqforge takes. A second table names technologies and
-kinds of RNA that it does not take. Both give the standard name and the other ways to write it. When
-neither has a name, the verdict keeps the wording of the record until a person adds it.
+kinds of RNA that it does not take. Both give the standard name and the other ways to write it, and
+code looks the name up there. When neither has a name, the verdict keeps the wording of the record
+until a person adds it.
 
 A row of the second table can stop a library, and it never lets one through. A record can write a
 name that is not on the support list together with one that is. The name that is not on the list then
@@ -230,7 +231,7 @@ A fact that no record states is not always missing:
 | The 10x libraries of GSE126954 | ask, `technology_unclear` | The reads fit both 3' v2 and 5' v2 |
 | GSE222638, filed as RIP-Seq | ask, `technology_unclear` | The text says RiboTag |
 | `GSM3351628` in GSE118944, bulk RNA-seq | ask, `technology_unclear` | Half of its first 2,000 reads start with one of six 10-base sequences, and its record does not say why |
-| `GSM6365793` in GSE208733, BD Rhapsody with sample tags | ask, `samples_unclear` | The record does not say whether the files were split |
+| `GSM8446960` in GSE274290, BD Rhapsody with sample tags | ask, `samples_unclear` | The record does not say whether the files were split |
 
 Sequencing that was never deposited has no public record. A person states the deciding facts once,
 before seqforge gives a verdict.
@@ -244,8 +245,9 @@ A verdict judges the library as it was deposited. Some problems say nothing abou
   study.
 - The run stopped, for example because the model budget ran out.
 
-seqforge then gives no verdict. It lists the library apart, with the code of the problem and the step
-where it stopped. Once someone fixes the problem, the library runs again.
+seqforge then gives no verdict. It lists the library apart, with the blocker code, such as
+`CORRUPT_FASTQ`, and the step where it stopped. Once someone fixes the problem, the library runs
+again.
 
 ### When a read looks missing
 
