@@ -128,7 +128,10 @@ SAMPLES = {
     "GSE100": {
         "GSM101": _sample("pooled cells, lane 1", "brain", "RNA-Seq"),
         "GSM102": _sample("hashtags, lane 1", "brain", "RNA-Seq"),
-        "GSM103": _sample("one mouse, nuclei", "brain", "RNA-Seq"),
+        "GSM103": {
+            **_sample("one mouse, sorted", "brain", "RNA-Seq"),
+            "Sample_data_processing": "reads of nuclei, introns counted too",
+        },
         "GSM104": _sample("one mouse, cells", "brain", "RNA-Seq"),
         "GSM105": _sample("two mice, multiplexing kit", "brain", "RNA-Seq"),
         "GSM106": _sample("pooled cells, second day", "brain", "RNA-Seq"),
@@ -542,7 +545,7 @@ PICKS = {
     ("GSM102", "The rna type"): "hashtag oligos",
     ("GSM102", "The sample mark"): "hashtags",
     ("GSM103", "The rna type"): "RNA of nuclei",
-    ("GSM103", "Claim: the rna type"): "Sample_title: one mouse, nuclei",
+    ("GSM103", "Claim: the rna type"): "Sample_data_processing: reads of nuclei",
     ("GSM104", "The rna type"): "mRNA bound to ribosomes",
     ("GSM104", "Is another species in"): "yes",
     ("GSM105", "The sample mark"): "leaves open",
@@ -576,6 +579,8 @@ def _writer(form: dict[str, Any]) -> str:
         return "{the writer's answer, cut off"
     if key == "GSE40" and "could not be used" not in user:
         return f"Here are the lists:\n{json.dumps(LISTS[key])}\nDone."
+    if key == "GSE100" and "could not be used" not in user:
+        return json.dumps(LISTS[key]).replace('"word": "tags"', '"word": "hashtag oligos"')
     if key == "GSE40":
         return f"Here are the lists {{as asked}}:\n```json\n{json.dumps(LISTS[key])}\n```\nDone."
     return json.dumps(LISTS[key])
@@ -874,12 +879,18 @@ def test_a_broken_writer_answer_is_asked_for_once_more_and_a_second_refuses(
     """The writer thinks and is sent no schema, so its JSON is read out of the reply's text by the
     one rule: the whole reply, or its one fenced block. GSE40's first answer sets the object among
     prose with no fence, which the rule does not read; its second fences it among prose, and it is
-    read. GSE30's writer is cut off twice: the study is refused with the reason, and no file is
-    written."""
+    read. GSE100's first answer gives a kind of RNA by a word that the reading does not have, and
+    code would have nothing to compare. GSE30's writer is cut off twice: the study is refused with
+    the reason, and no file is written."""
     set_dir, said, fake = read
     asked = [_first_id(f["messages"][-1]["content"]) for f in _sent(fake) if f["route"] == "chat"]
 
-    assert (asked.count("GSE40"), asked.count("GSE30"), asked.count("GSE10")) == (2, 2, 1)
+    assert {key: asked.count(key) for key in ("GSE10", "GSE30", "GSE40", "GSE100")} == {
+        "GSE10": 1,
+        "GSE30": 2,
+        "GSE40": 2,
+        "GSE100": 2,
+    }
     assert said["GSE40"] == {"ending": "settled", "file": "written"}
     assert said["GSE30"]["ending"] == "refused"
     assert "could not be used twice" in said["GSE30"]["reason"]
@@ -971,7 +982,11 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
         pytest.param(
             "GSM103",
             "rna_type",
-            {"term": "nuclear", "quoted": [("GSM103", "one mouse, nuclei")], "p": 0.8},
+            {
+                "term": "nuclear",
+                "quoted": [("GSM103", "reads of nuclei, introns counted too")],
+                "p": 0.8,
+            },
             id="a word that the writer overlooked is quoted from the sample's own record",
         ),
         pytest.param(

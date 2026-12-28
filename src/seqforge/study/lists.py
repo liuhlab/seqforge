@@ -70,8 +70,9 @@ Points of meaning:
   its gap is "unknown". When a library has two marks, "word" is a list of both.
 - other_species counts the cells or the RNA of another animal, plant or yeast: from a graft, a
   co-culture, a mixture or a spike-in. It counts a virus, a bacterium or a parasite only when the study
-  counts its genes too. It leaves out synthetic spike-ins such as ERCC, a cross of two species, and a
-  species that was sorted out before sequencing. "search" is its NCBI Taxonomy id, such as "9606".
+  counts its genes too. It leaves out synthetic spike-ins such as ERCC, a cross of two species, a
+  species that was sorted out before sequencing, and one that only gave a gene that the samples carry,
+  such as human APP in a mouse. "search" is its NCBI Taxonomy id, such as "9606".
 - parental_copies is apart only when the study counts the two parental copies of each gene apart, as
   for allele-specific expression. For a cross with a wild-derived strain, when nothing shows what the
   study needs, its gap is "unknown".
