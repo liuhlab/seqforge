@@ -1134,6 +1134,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../formats/manifest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The manifest file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../hand-work-files/" class="md-nav__link">
         
   
@@ -1172,10 +1200,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8" >
         
           
-          <label class="md-nav__link" for="__nav_5_7" id="__nav_5_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
             
   
   
@@ -1193,8 +1221,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1249,10 +1277,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_7_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8_2" >
         
           
-          <label class="md-nav__link" for="__nav_5_7_2" id="__nav_5_7_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_8_2" id="__nav_5_8_2_label" tabindex="0">
             
   
   
@@ -1270,8 +1298,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_7_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_7_2">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_8_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1873,19 +1901,21 @@ answers it; see <a href="#join-a-study-reading">Join a study reading</a> below.<
 reads the bytes and decides the library: the chemistry, and which file is which read. The metadata
 step reads the archive records and decides which sample each file is. Either can refuse.</p>
 <p>You get <code>seqforge/manifest.yaml</code>. An excerpt:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">experiment</span><span class="p">:</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">organism</span><span class="p">:</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6239</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">    </span><span class="nt">basis</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">asserted</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">SAMN40935616</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935617</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935618</span><span class="p p-Indicator">,</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">               </span><span class="nv">SAMN40935619</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935620</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935621</span><span class="p p-Indicator">]</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="nt">confidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nt">experiment</span><span class="p">:</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span><span class="c1"># ... the accessions</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span><span class="nt">organism</span><span class="p">:</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="nt">basis</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">asserted</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">    </span><span class="nt">confidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">SAMN40935616</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935617</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935618</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935619</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935620</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN40935621</span><span class="p p-Indicator">]</span>
 <a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">    </span><span class="nt">rung</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
-<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">  </span><span class="nt">samples</span><span class="p">:</span>
-<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">sample_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN40935616</span>
-<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">      </span><span class="nt">accession</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN40935616</span>
-<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">      </span><span class="nt">file_uris</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">SRX24283130/SRR28716558_1.fastq.gz</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SRX24283130/SRR28716558_2.fastq.gz</span><span class="p p-Indicator">]</span>
-<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="w">    </span><span class="c1"># ... five more</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6239</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">  </span><span class="c1"># ... the project</span>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">  </span><span class="nt">samples</span><span class="p">:</span>
+<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">accession</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN40935616</span>
+<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="w">    </span><span class="nt">file_uris</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">SRX24283130/SRR28716558_1.fastq.gz</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SRX24283130/SRR28716558_2.fastq.gz</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="w">    </span><span class="nt">sample_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN40935616</span>
+<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="w">  </span><span class="c1"># ... five more samples, and the library</span>
 </code></pre></div>
 <p>Two things to notice.</p>
 <ul>
@@ -1898,7 +1928,11 @@ step reads the archive records and decides which sample each file is. Either can
 </ul>
 <p>The manifest takes no genome. The genome is a choice about what to do with the data, so it goes in
 the recipe. seqforge writes <code>manifest.yaml</code> only after the manifest passes its own checks;
-<code>seqforge manifest validate seqforge/manifest.yaml</code> runs those checks again.</p>
+<code>seqforge manifest validate seqforge/manifest.yaml</code> runs those checks again.
+<a href="../../formats/manifest/">The manifest file</a> explains every field.</p>
+<p>If a value is wrong, do not edit the file. Every command refuses a manifest whose <code>library</code> or
+<code>experiment</code> changed after <code>manifest fill</code> wrote it. Run <code>manifest fill</code> again with
+<a href="../../formats/manifest/#how-to-correct-a-manifest">the flag that corrects the value</a>.</p>
 <h3 id="with-no-accession">With no accession<a class="headerlink" href="#with-no-accession" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>seqforge<span class="w"> </span>manifest<span class="w"> </span>fill<span class="w"> </span>reads/*.fastq.gz<span class="w"> </span>--organism<span class="w"> </span><span class="m">6239</span>
 </code></pre></div>

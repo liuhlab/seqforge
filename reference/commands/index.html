@@ -1023,6 +1023,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../formats/manifest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The manifest file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../hand-work-files/" class="md-nav__link">
         
   
@@ -1061,10 +1089,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8" >
         
           
-          <label class="md-nav__link" for="__nav_5_7" id="__nav_5_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
             
   
   
@@ -1082,8 +1110,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1138,10 +1166,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_7_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8_2" >
         
           
-          <label class="md-nav__link" for="__nav_5_7_2" id="__nav_5_7_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_8_2" id="__nav_5_8_2_label" tabindex="0">
             
   
   
@@ -1159,8 +1187,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_7_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_7_2">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_8_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1620,7 +1648,7 @@ it may spend, required) and <code>--keys</code> (a file of Series ids, one per l
 </tr>
 <tr>
 <td><code>seqforge manifest validate</code></td>
-<td>Check a manifest</td>
+<td>Check one <a href="../../formats/manifest/">manifest file</a> against its format</td>
 <td></td>
 </tr>
 <tr>
@@ -1655,6 +1683,9 @@ it may spend, required) and <code>--keys</code> (a file of Series ids, one per l
 </tr>
 </tbody>
 </table>
+<p>Every command that reads a manifest, <code>report</code> included, checks it first as <code>manifest validate</code> does.
+It exits 3 on a manifest whose <code>library</code> or <code>experiment</code> changed after <code>manifest fill</code> wrote it.
+<code>manifest hash</code> still prints both hashes of such a file.</p>
 <p><a href="../../tutorials/step-by-step/">Compile step by step</a> runs these in order on a real dataset.</p>
 <h2 id="check-the-knowledge-base">Check the knowledge base<a class="headerlink" href="#check-the-knowledge-base" title="Permanent link">&para;</a></h2>
 <p>The knowledge base is the list of sequencing technologies seqforge knows. Each entry describes its
@@ -1902,7 +1933,7 @@ reads and tests itself.</p>
 </tr>
 <tr>
 <td><code>seqforge hook post-tool-use</code></td>
-<td>The guard that checks a manifest again after each edit</td>
+<td>The guard that checks a manifest after each edit, and sends Claude back to <code>manifest fill</code></td>
 <td></td>
 </tr>
 <tr>

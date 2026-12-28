@@ -1084,6 +1084,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../formats/manifest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The manifest file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../hand-work-files/" class="md-nav__link">
         
   
@@ -1122,10 +1150,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8" >
         
           
-          <label class="md-nav__link" for="__nav_5_7" id="__nav_5_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
             
   
   
@@ -1143,8 +1171,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1199,10 +1227,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_7_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8_2" >
         
           
-          <label class="md-nav__link" for="__nav_5_7_2" id="__nav_5_7_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_8_2" id="__nav_5_8_2_label" tabindex="0">
             
   
   
@@ -1220,8 +1248,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_7_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_7_2">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_8_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1750,7 +1778,8 @@ sequencer and produced those bytes, and nothing you decide later changes that.</
   hash is computed from what it says about the library and the experiment. The same data gives the
   same hash, on any machine.</li>
 <li><strong>Written once.</strong> A finished manifest is never rewritten when you change your mind about
-  processing.</li>
+  processing. Every command refuses a manifest whose <code>library</code> or <code>experiment</code> changed after
+  <code>manifest fill</code> wrote it.</li>
 <li><strong>No machine paths.</strong> The genome is a UCSC id plus a registered annotation name, software is a
   named environment, and data is a web or archive address. The manifest means the same thing on
   any machine.</li>

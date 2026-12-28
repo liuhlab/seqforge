@@ -1,0 +1,2264 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Reads sequencing studies and their files, and writes down what they are, from the bounds of a study to a pipeline you submit.">
+      
+      
+      
+        <link rel="canonical" href="https://liuhlab.github.io/seqforge/formats/manifest/">
+      
+      
+        <link rel="prev" href="../reading/">
+      
+      
+        <link rel="next" href="../../hand-work-files/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>The manifest file - seqforge</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+  
+  
+
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-6M1CJF9WXY"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-6M1CJF9WXY",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-6M1CJF9WXY",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+  
+    <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
+  
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#the-manifest-file" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="seqforge" class="md-header__button md-logo" aria-label="seqforge" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            seqforge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              The manifest file
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/liuhlab/seqforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    liuhlab/seqforge
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="seqforge" class="md-nav__button md-logo" aria-label="seqforge" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    seqforge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/liuhlab/seqforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    liuhlab/seqforge
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How it works
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/study/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Understanding a study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/compiler/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From FASTQ files to a pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/refusal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    When seqforge refuses a library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../how-it-works/trust/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why you can trust the output
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use it
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use it
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/read-studies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Read your own studies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/with-agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compile with a coding agent
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/step-by-step/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compile step by step
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/adding-a-technology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a technology
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../passes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Passes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../study-workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The study workflow in detail
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bounds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The bounds file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The reading file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The manifest file
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The manifest file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-short-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A short example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-files-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the files are
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The fields
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The fields">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#values-with-their-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Values with their evidence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-experiment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The experiment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The library
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-provenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The provenance
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-not-in-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is not in the file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-moves-the-dataset-hash" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What moves the dataset hash
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-correct-a-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to correct a manifest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#an-example-with-every-part" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An example with every part
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-code-writes-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How code writes the file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-format-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the format changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hand-work-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files from the hand work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_8" id="__nav_5_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Knowledge base
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Knowledge base
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_8_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_8_2" id="__nav_5_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Supported assays
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Supported assays
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kb/10x-3p-gex-v3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10x Chromium 3' v3 & v3.1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kb/10x-3p-gex-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10x Chromium 3' v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kb/bd-rhapsody-wta/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BD Rhapsody WTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kb/splitseq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SPLiT-seq
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../kb/bulk-rnaseq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bulk RNA-seq
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#a-short-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A short example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-files-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the files are
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The fields
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The fields">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#values-with-their-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Values with their evidence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-experiment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The experiment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The library
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-provenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The provenance
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-not-in-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is not in the file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-moves-the-dataset-hash" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What moves the dataset hash
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-correct-a-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to correct a manifest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#an-example-with-every-part" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An example with every part
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-code-writes-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How code writes the file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-format-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the format changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/liuhlab/seqforge/edit/main/docs/formats/manifest.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="the-manifest-file">The manifest file<a class="headerlink" href="#the-manifest-file" title="Permanent link">&para;</a></h1>
+<p>A dataset's <strong>manifest</strong> says what the data is: the library type, how the reads of each file are
+laid out, the organism, and which files belong to which sample. The manifest file, <code>manifest.yaml</code>,
+writes it down, one file per dataset and library type, in YAML, a plain-text format of fields and
+lists. <code>seqforge compose</code> reads it with a recipe and writes a pipeline.</p>
+<p><code>seqforge manifest fill</code> writes the file from the FASTQ files and the archive's records. Nobody
+edits it. The file records a hash of its two main sections, <code>experiment</code> and <code>library</code>, and every
+command refuses a file whose sections no longer match it.</p>
+<p>This page describes every field and every rule of the file. It is all you need to read one.</p>
+<h2 id="a-short-example">A short example<a class="headerlink" href="#a-short-example" title="Permanent link">&para;</a></h2>
+<p>This is part of the manifest that seqforge wrote for one mouse RNA-seq library of the BioProject
+PRJNA1192296. Comments mark what is cut.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">experiment</span><span class="p">:</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="c1"># ... the accessions cut</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">organism</span><span class="p">:</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="nt">basis</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">asserted</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="nt">confidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">SAMN45105215</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">rung</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10090</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="c1"># ... the project cut</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span><span class="nt">samples</span><span class="p">:</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">accession</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN45105215</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="nt">file_uris</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">SRR31555437_1.fastq.gz</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SRR31555437_2.fastq.gz</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">    </span><span class="nt">sample_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN45105215</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="nt">library</span><span class="p">:</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">  </span><span class="nt">assay</span><span class="p">:</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">chemistry</span><span class="p">:</span><span class="w"> </span><span class="nv">bulk-rnaseq</span><span class="p p-Indicator">,</span><span class="nt"> curie</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;EFO:0008896&#39;</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">  </span><span class="nt">chemistry</span><span class="p">:</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="nt">basis</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">observed</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">    </span><span class="nt">confidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.96125</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">321387fe08dd0ff3d5707de1184dc2e3c29f574920e840949fbd67c84633ea32</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">83a6049da788e19fa0fb3d7339618ae0df124a9a2216f7f19497877b3f729265</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="nt">rung</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">bulk-rnaseq</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">  </span><span class="nt">files</span><span class="p">:</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">basename</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR31555437_1.fastq.gz</span><span class="p p-Indicator">,</span><span class="nt"> read_id</span><span class="p">:</span><span class="w"> </span><span class="nv">R1</span><span class="p p-Indicator">,</span><span class="nt"> sha256</span><span class="p">:</span><span class="w"> </span><span class="nv">321387fe08dd0ff3d5707de1184dc2e3c29f574920e840949fbd67c84633ea32</span><span class="p p-Indicator">,</span><span class="nt"> size_bytes</span><span class="p">:</span><span class="w"> </span><span class="nv">6855414690</span><span class="p p-Indicator">,</span><span class="nt"> uri</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR31555437_1.fastq.gz</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">basename</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR31555437_2.fastq.gz</span><span class="p p-Indicator">,</span><span class="nt"> read_id</span><span class="p">:</span><span class="w"> </span><span class="nv">R2</span><span class="p p-Indicator">,</span><span class="nt"> sha256</span><span class="p">:</span><span class="w"> </span><span class="nv">83a6049da788e19fa0fb3d7339618ae0df124a9a2216f7f19497877b3f729265</span><span class="p p-Indicator">,</span><span class="nt"> size_bytes</span><span class="p">:</span><span class="w"> </span><span class="nv">7141124909</span><span class="p p-Indicator">,</span><span class="nt"> uri</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR31555437_2.fastq.gz</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="w">  </span><span class="nt">onlists</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="w">  </span><span class="c1"># ... the read layout cut</span>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="nt">provenance</span><span class="p">:</span>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="w">  </span><span class="nt">dataset_hash</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">658380d9ecd2cf4e2cdb363c3ce60d6c3a16ab8770fb5fd552a14b44bff5b33e</span>
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="w">  </span><span class="c1"># ... the read counts and the versions cut</span>
+</code></pre></div>
+<p>Read it from the top:</p>
+<ul>
+<li><code>organism</code> is 10090, the NCBI taxonomy id of the mouse. The BioSample record in <code>evidence</code> says so.</li>
+<li><code>samples</code> holds one sample with two files.</li>
+<li><code>chemistry</code> says that this is bulk RNA-seq. seqforge decided it from the reads, and <code>evidence</code>
+  names the two files that it read, each by its <code>sha256</code>.</li>
+<li><code>files</code> holds one line per FASTQ file. <code>read_id</code> says which read of the library the file holds.</li>
+<li><code>dataset_hash</code> is the hash of <code>experiment</code> and <code>library</code>. It identifies the dataset.</li>
+</ul>
+<h2 id="where-the-files-are">Where the files are<a class="headerlink" href="#where-the-files-are" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>seqforge/manifest.yaml</code></td>
+<td>A valid manifest. <code>seqforge manifest fill</code> writes it, and <code>seqforge run</code> does so as one of its steps.</td>
+</tr>
+<tr>
+<td><code>seqforge/&lt;assay&gt;/manifest.yaml</code></td>
+<td>The same, for a dataset whose samples were made with several library types: one manifest for each, in a folder named after its chemistry.</td>
+</tr>
+<tr>
+<td><code>seqforge/manifest.draft.yaml</code></td>
+<td>What <code>manifest fill</code> writes instead when the manifest has a problem. No other command reads it. Correct the cause and run <code>manifest fill</code> again.</td>
+</tr>
+</tbody>
+</table>
+<p>To check one file, run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>seqforge<span class="w"> </span>manifest<span class="w"> </span>validate<span class="w"> </span>seqforge/manifest.yaml
+</code></pre></div>
+<p>The check reads the file alone, and it needs no network. See <a href="#the-check">The check</a>.</p>
+<h2 id="the-fields">The fields<a class="headerlink" href="#the-fields" title="Permanent link">&para;</a></h2>
+<p><code>manifest fill</code> writes every field below. It writes <code>null</code> or an empty list where there is nothing
+to say. The check rejects a file that lacks one of them or has any other.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>format</code></td>
+<td>The whole number <code>1</code>, on the first line. See <a href="#when-the-format-changes">When the format changes</a>.</td>
+</tr>
+<tr>
+<td><code>experiment</code></td>
+<td>The organism, the samples and the project, from the archive's records or from a person. See <a href="#the-experiment">The experiment</a>.</td>
+</tr>
+<tr>
+<td><code>library</code></td>
+<td>The library type, the files and their reads, from the bytes of the files. See <a href="#the-library">The library</a>.</td>
+</tr>
+<tr>
+<td><code>provenance</code></td>
+<td>The hash of the two sections above, the read counts, and the versions that wrote the file. See <a href="#the-provenance">The provenance</a>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="values-with-their-evidence">Values with their evidence<a class="headerlink" href="#values-with-their-evidence" title="Permanent link">&para;</a></h3>
+<p>Three fields are decisions or statements that could be wrong: <code>library.chemistry</code>,
+<code>experiment.organism</code> and <code>experiment.accessions</code>. Each has these five parts:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>value</code></td>
+<td>The value.</td>
+</tr>
+<tr>
+<td><code>basis</code></td>
+<td>How seqforge knows it. <code>observed</code>: from the reads. <code>asserted</code>: a record, a document or a person says so. <code>inferred</code>: worked out from other facts. <code>user_confirmed</code>: a person gave it with a flag.</td>
+</tr>
+<tr>
+<td><code>evidence</code></td>
+<td>What the value rests on: the <code>sha256</code> of each file for the chemistry, and the accession of each sample record for the organism.</td>
+</tr>
+<tr>
+<td><code>confidence</code></td>
+<td>A number from 0 to 1, or <code>null</code> when the value was copied and nothing was judged.</td>
+</tr>
+<tr>
+<td><code>rung</code></td>
+<td>The step that settled the value, a whole number from 0 to 7. seqforge tries the cheap steps first. 0 is a record or a person, 2 is the shape of the reads, and 3 is a comparison with a list of barcodes.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-experiment">The experiment<a class="headerlink" href="#the-experiment" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>organism</code></td>
+<td>The NCBI taxonomy id of the organism, such as <code>10090</code>, as a <a href="#values-with-their-evidence">value with its evidence</a>.</td>
+</tr>
+<tr>
+<td><code>accessions</code></td>
+<td>The accessions of the samples and of the project, as a value with its evidence. The list is empty for data that no archive holds.</td>
+</tr>
+<tr>
+<td><code>samples</code></td>
+<td>The samples. At least one.</td>
+</tr>
+<tr>
+<td><code>project</code></td>
+<td>The archive's project, or <code>null</code> when there is no record of one.</td>
+</tr>
+</tbody>
+</table>
+<p>Each entry of <code>samples</code> has:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sample_id</code></td>
+<td>The sample's name: its BioSample accession, or a name taken from the file names or the record set. No two samples share one.</td>
+</tr>
+<tr>
+<td><code>accession</code></td>
+<td>The sample's accession in the archive, or <code>null</code>.</td>
+</tr>
+<tr>
+<td><code>file_uris</code></td>
+<td>The <code>uri</code> of each file of the sample. At least one.</td>
+</tr>
+</tbody>
+</table>
+<p><code>project</code> has <code>accession</code>, <code>title</code>, <code>center</code> (who deposited the data), <code>data_type</code> and <code>released</code>
+(the date that the project's record gives). Each is copied from the record, or <code>null</code>.</p>
+<h3 id="the-library">The library<a class="headerlink" href="#the-library" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chemistry</code></td>
+<td>The library type, as a <a href="#values-with-their-evidence">value with its evidence</a>. <code>value</code> lists the ids of one or more entries of the <a href="../../kb/">knowledge base</a>. It lists several when seqforge processes them in the same way and the reads cannot tell them apart, such as 10x 3' v3 and v3.1.</td>
+</tr>
+<tr>
+<td><code>assay</code></td>
+<td>One entry for each chemistry, in the same order: <code>chemistry</code> is its id, and <code>curie</code> is its term in the ontology of assays, such as <code>EFO:0009922</code>.</td>
+</tr>
+<tr>
+<td><code>files</code></td>
+<td>The data files. At least one.</td>
+</tr>
+<tr>
+<td><code>read_layout</code></td>
+<td>What each read of the library holds.</td>
+</tr>
+<tr>
+<td><code>onlists</code></td>
+<td>The barcode lists that the library uses. Empty for a library without cell barcodes.</td>
+</tr>
+</tbody>
+</table>
+<p>Each entry of <code>files</code> has:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uri</code></td>
+<td>Where the file is, below the folder that all the files share. It is never an absolute path, so the manifest is the same on every computer. No two files share one.</td>
+</tr>
+<tr>
+<td><code>basename</code></td>
+<td>The file's name, as <code>manifest fill</code> was given it. It is the last part of <code>uri</code>, unless you gave a link that has another name than its file: <code>uri</code> then names the file, and <code>basename</code> the link.</td>
+</tr>
+<tr>
+<td><code>sha256</code></td>
+<td>The file's identity, 64 characters. It is not a checksum of the whole file, because seqforge never reads a whole FASTQ file. seqforge computes it from the name, the size and the first reads, or from the checksum that the archive gives. No two files share one.</td>
+</tr>
+<tr>
+<td><code>size_bytes</code></td>
+<td>The size of the file, compressed.</td>
+</tr>
+<tr>
+<td><code>read_id</code></td>
+<td>Which read of <code>read_layout</code> the file holds, such as <code>R1</code>. <code>index</code> marks a file of sample index reads, which the pipeline does not use. In a draft it can be <code>null</code>: seqforge found no read that the file fits.</td>
+</tr>
+</tbody>
+</table>
+<p><code>read_layout</code> has <code>modality</code>, which is <code>rna</code>, <code>atac</code>, <code>protein</code>, <code>crispr</code> or <code>dna</code>, and <code>reads</code>. Each
+entry of <code>reads</code> has:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>read_id</code></td>
+<td>The read's name, such as <code>R1</code>.</td>
+</tr>
+<tr>
+<td><code>strand</code></td>
+<td><code>pos</code> or <code>neg</code>: the strand of the molecule that the read follows.</td>
+</tr>
+<tr>
+<td><code>min_len</code>, <code>max_len</code></td>
+<td>The shortest and the longest among the first reads of one file. seqforge measures one file for each read of the layout, so another file can hold shorter or longer ones. <code>min_len</code> is never above <code>max_len</code>.</td>
+</tr>
+<tr>
+<td><code>elements</code></td>
+<td>The parts of the read, in order.</td>
+</tr>
+</tbody>
+</table>
+<p>Each entry of <code>elements</code> has:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>role</code></td>
+<td>What the part is for: <code>CB</code> (cell barcode), <code>UMI</code> (unique molecular identifier), <code>cDNA</code>, <code>gDNA</code>, <code>index</code>, <code>linker</code>, <code>polyT</code> or <code>polyA</code>.</td>
+</tr>
+<tr>
+<td><code>region_type</code></td>
+<td>The same in the words of seqspec, a standard for describing reads: <code>barcode</code>, <code>umi</code>, <code>cdna</code>, <code>gdna</code>, <code>index5</code>, <code>index7</code>, <code>linker</code>, <code>poly_A</code>, <code>poly_t</code> or <code>custom_primer</code>.</td>
+</tr>
+<tr>
+<td><code>start</code></td>
+<td>The position of its first base, counted from 0. <code>null</code> for a part whose position changes from read to read.</td>
+</tr>
+<tr>
+<td><code>length</code></td>
+<td>Its length, when it is fixed.</td>
+</tr>
+<tr>
+<td><code>min_len</code>, <code>max_len</code></td>
+<td>The limits of its length, when it is not fixed.</td>
+</tr>
+<tr>
+<td><code>sequence</code></td>
+<td>Its bases, when they are always the same.</td>
+</tr>
+<tr>
+<td><code>onlist_ref</code></td>
+<td>The name of the barcode list that holds its possible values.</td>
+</tr>
+<tr>
+<td><code>anchor</code></td>
+<td>For a part whose position changes, how to find it: <code>relative_to</code> (<code>read_start</code>, <code>read_end</code> or <code>element</code>), <code>ref_element</code> and <code>ref_side</code> (which part, and its <code>start</code> or <code>end</code>), <code>offset</code> (how many bases from there), <code>motif</code> (bases to look for) and <code>max_mismatch</code> (how many of them may differ).</td>
+</tr>
+</tbody>
+</table>
+<p>Each entry of <code>onlists</code> has <code>name</code>, <code>uri</code> (where to download the list), <code>sha256</code> (a hash of the set
+of barcodes, not of the file), <code>length</code> (the length of a barcode), <code>n_entries</code> (how many barcodes) and
+<code>orientation_hint</code> (<code>forward</code>, <code>reverse_complement</code> or <code>null</code>).</p>
+<h3 id="the-provenance">The provenance<a class="headerlink" href="#the-provenance" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dataset_hash</code></td>
+<td>The hash of <code>experiment</code> and <code>library</code>. See <a href="#what-moves-the-dataset-hash">What moves the dataset hash</a>.</td>
+</tr>
+<tr>
+<td><code>estimated_reads</code></td>
+<td>The number of reads in each file, under the file's <code>sha256</code>. For a large file it is an estimate from the reads that seqforge read.</td>
+</tr>
+<tr>
+<td><code>kb_version</code></td>
+<td>The version of the knowledge base that decided the chemistry.</td>
+</tr>
+<tr>
+<td><code>seqforge_version</code></td>
+<td>The version of seqforge that wrote the file.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-is-not-in-the-file">What is not in the file<a class="headerlink" href="#what-is-not-in-the-file" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>What each sample was</strong>, such as its tissue, strain or treatment. The study's
+  <a href="../reading/">reading</a> says that.</li>
+<li><strong>What to do with the data</strong>, such as the genome to align to. The recipe, <code>processing.yaml</code>, says
+  that. One manifest can have many recipes.</li>
+</ul>
+<h2 id="what-moves-the-dataset-hash">What moves the dataset hash<a class="headerlink" href="#what-moves-the-dataset-hash" title="Permanent link">&para;</a></h2>
+<p>Any change in <code>library</code> or <code>experiment</code> gives another <code>dataset_hash</code>. Nothing in <code>provenance</code> does,
+and <code>format</code> does not either. So the check cannot see an edit there, such as another read count. <code>compose</code> names the pipeline folder after a hash that includes this
+one, so two datasets never share a folder.</p>
+<p>If you run <code>manifest fill</code> twice on the same files with the same records and flags, you get the same
+hash.</p>
+<h2 id="how-to-correct-a-manifest">How to correct a manifest<a class="headerlink" href="#how-to-correct-a-manifest" title="Permanent link">&para;</a></h2>
+<p>Do not edit the file. An edited file shows neither who changed it nor what changed, and the check
+rejects a change in <code>library</code> or <code>experiment</code>. Run <code>seqforge manifest fill</code> again on all of the dataset's files, with the flag that
+corrects the value:</p>
+<table>
+<thead>
+<tr>
+<th>To correct</th>
+<th>Give <code>manifest fill</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The organism</td>
+<td><code>--organism</code> with a taxonomy id or a scientific name. <code>basis</code> then says <code>user_confirmed</code>.</td>
+</tr>
+<tr>
+<td>The samples, the accessions or the project</td>
+<td><code>--accession</code> to fetch the archive's records, or <code>--records</code> with a record set. For files that no archive holds, <code>seqforge records new</code> drafts a record set that you can edit.</td>
+</tr>
+<tr>
+<td>The chemistry, when the reads fit two equally well</td>
+<td><code>--assert-chemistry</code> with an id from the knowledge base. It cannot overrule what the reads show.</td>
+</tr>
+<tr>
+<td>The files</td>
+<td>Each data file of the dataset, once.</td>
+</tr>
+</tbody>
+</table>
+<p>No flag sets the other fields. <code>manifest fill</code> works them out from the files.</p>
+<h2 id="an-example-with-every-part">An example with every part<a class="headerlink" href="#an-example-with-every-part" title="Permanent link">&para;</a></h2>
+<p>This example is made up to show every part of the format: a 10x library type with a barcode list, two
+samples, a project, and a file of sample index reads. Its accessions, names and numbers are not
+real. It passes the check.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">experiment</span><span class="p">:</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">accessions</span><span class="p">:</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">basis</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">asserted</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="nt">confidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">rung</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">PRJNA900001</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN90000001</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN90000002</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">organism</span><span class="p">:</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">basis</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">asserted</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="nt">confidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">SAMN90000001</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">SAMN90000002</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="nt">rung</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10090</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="nt">project</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">accession</span><span class="p">:</span><span class="w"> </span><span class="nv">PRJNA900001</span><span class="p p-Indicator">,</span><span class="nt"> center</span><span class="p">:</span><span class="w"> </span><span class="nv">Example University</span><span class="p p-Indicator">,</span><span class="nt"> data_type</span><span class="p">:</span><span class="w"> </span><span class="nv">Transcriptome or Gene expression</span><span class="p p-Indicator">,</span><span class="nt"> released</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;2026-01-15&#39;</span><span class="p p-Indicator">,</span><span class="nt"> title</span><span class="p">:</span><span class="w"> </span><span class="nv">Liver of young and old</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">      </span><span class="nv">mice</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">  </span><span class="nt">samples</span><span class="p">:</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">accession</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN90000001</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="nt">file_uris</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">young/SRR90000001_I1.fastq.gz</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">young/SRR90000001_R1.fastq.gz</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">young/SRR90000001_R2.fastq.gz</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">    </span><span class="nt">sample_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN90000001</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">accession</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN90000002</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">    </span><span class="nt">file_uris</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">old/SRR90000002_R1.fastq.gz</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">old/SRR90000002_R2.fastq.gz</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">    </span><span class="nt">sample_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SAMN90000002</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="nt">library</span><span class="p">:</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="w">  </span><span class="nt">assay</span><span class="p">:</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">chemistry</span><span class="p">:</span><span class="w"> </span><span class="nv">10x-3p-gex-v3</span><span class="p p-Indicator">,</span><span class="nt"> curie</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;EFO:0009922&#39;</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">chemistry</span><span class="p">:</span><span class="w"> </span><span class="nv">10x-3p-gex-v3.1</span><span class="p p-Indicator">,</span><span class="nt"> curie</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;EFO:0022980&#39;</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="w">  </span><span class="nt">chemistry</span><span class="p">:</span>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="w">    </span><span class="nt">basis</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">observed</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="w">    </span><span class="nt">confidence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.98</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="w">    </span><span class="nt">evidence</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1a5cbab3b80fa5cb2c400c929682cc59e33cc3cc7b7cf1cbb87125e1de52dede</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2a78c59591006c222018ee529e330449edc7ddb70cac64879730934068364877</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">403655e77e3d7f3d146a6b097179df86e4a8bdb82d208265a5a8849b2d13e5a2</span><span class="p p-Indicator">,</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a><span class="w">      </span><span class="nv">4088f5fb5a8d80006df733636b1c9284ad6679c0d483a1ddc232aee58476a80c</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">bc23211ed1bdcc6410a5e8b88b8beb1465e528a735f7243ab21873ac12965e27</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a><span class="w">    </span><span class="nt">rung</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a><span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">10x-3p-gex-v3</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">10x-3p-gex-v3.1</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a><span class="w">  </span><span class="nt">files</span><span class="p">:</span>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">basename</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR90000002_R1.fastq.gz</span><span class="p p-Indicator">,</span><span class="nt"> read_id</span><span class="p">:</span><span class="w"> </span><span class="nv">R1</span><span class="p p-Indicator">,</span><span class="nt"> sha256</span><span class="p">:</span><span class="w"> </span><span class="nv">1a5cbab3b80fa5cb2c400c929682cc59e33cc3cc7b7cf1cbb87125e1de52dede</span><span class="p p-Indicator">,</span><span class="nt"> size_bytes</span><span class="p">:</span><span class="w"> </span><span class="nv">876543210</span><span class="p p-Indicator">,</span><span class="nt"> uri</span><span class="p">:</span><span class="w"> </span><span class="nv">old/SRR90000002_R1.fastq.gz</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">basename</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR90000001_I1.fastq.gz</span><span class="p p-Indicator">,</span><span class="nt"> read_id</span><span class="p">:</span><span class="w"> </span><span class="nv">index</span><span class="p p-Indicator">,</span><span class="nt"> sha256</span><span class="p">:</span><span class="w"> </span><span class="nv">2a78c59591006c222018ee529e330449edc7ddb70cac64879730934068364877</span><span class="p p-Indicator">,</span><span class="nt"> size_bytes</span><span class="p">:</span><span class="w"> </span><span class="nv">123456789</span><span class="p p-Indicator">,</span><span class="nt"> uri</span><span class="p">:</span><span class="w"> </span><span class="nv">young/SRR90000001_I1.fastq.gz</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">basename</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR90000002_R2.fastq.gz</span><span class="p p-Indicator">,</span><span class="nt"> read_id</span><span class="p">:</span><span class="w"> </span><span class="nv">R2</span><span class="p p-Indicator">,</span><span class="nt"> sha256</span><span class="p">:</span><span class="w"> </span><span class="nv">403655e77e3d7f3d146a6b097179df86e4a8bdb82d208265a5a8849b2d13e5a2</span><span class="p p-Indicator">,</span><span class="nt"> size_bytes</span><span class="p">:</span><span class="w"> </span><span class="nv">2109876543</span><span class="p p-Indicator">,</span><span class="nt"> uri</span><span class="p">:</span><span class="w"> </span><span class="nv">old/SRR90000002_R2.fastq.gz</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">basename</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR90000001_R2.fastq.gz</span><span class="p p-Indicator">,</span><span class="nt"> read_id</span><span class="p">:</span><span class="w"> </span><span class="nv">R2</span><span class="p p-Indicator">,</span><span class="nt"> sha256</span><span class="p">:</span><span class="w"> </span><span class="nv">4088f5fb5a8d80006df733636b1c9284ad6679c0d483a1ddc232aee58476a80c</span><span class="p p-Indicator">,</span><span class="nt"> size_bytes</span><span class="p">:</span><span class="w"> </span><span class="nv">2345678901</span><span class="p p-Indicator">,</span><span class="nt"> uri</span><span class="p">:</span><span class="w"> </span><span class="nv">young/SRR90000001_R2.fastq.gz</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">basename</span><span class="p">:</span><span class="w"> </span><span class="nv">SRR90000001_R1.fastq.gz</span><span class="p p-Indicator">,</span><span class="nt"> read_id</span><span class="p">:</span><span class="w"> </span><span class="nv">R1</span><span class="p p-Indicator">,</span><span class="nt"> sha256</span><span class="p">:</span><span class="w"> </span><span class="nv">bc23211ed1bdcc6410a5e8b88b8beb1465e528a735f7243ab21873ac12965e27</span><span class="p p-Indicator">,</span><span class="nt"> size_bytes</span><span class="p">:</span><span class="w"> </span><span class="nv">912345678</span><span class="p p-Indicator">,</span><span class="nt"> uri</span><span class="p">:</span><span class="w"> </span><span class="nv">young/SRR90000001_R1.fastq.gz</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a><span class="w">  </span><span class="nt">onlists</span><span class="p">:</span>
+<a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">length</span><span class="p">:</span><span class="w"> </span><span class="nv">16</span><span class="p p-Indicator">,</span><span class="nt"> n_entries</span><span class="p">:</span><span class="w"> </span><span class="nv">6794880</span><span class="p p-Indicator">,</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">3M-february-2018</span><span class="p p-Indicator">,</span><span class="nt"> orientation_hint</span><span class="p">:</span><span class="w"> </span><span class="nv">forward</span><span class="p p-Indicator">,</span><span class="nt"> sha256</span><span class="p">:</span><span class="w"> </span><span class="nv">53d8182fd8d4c705ff99b6a583c640e28f58b847ac5bc7b20bb8f4f11ebe50ee</span><span class="p p-Indicator">,</span>
+<a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a><span class="nt">    uri</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;https://teichlab.github.io/scg_lib_structs/data/10X-Genomics/3M-february-2018.txt.gz&#39;</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a><span class="w">  </span><span class="nt">read_layout</span><span class="p">:</span>
+<a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a><span class="w">    </span><span class="nt">modality</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rna</span>
+<a id="__codelineno-2-46" name="__codelineno-2-46" href="#__codelineno-2-46"></a><span class="w">    </span><span class="nt">reads</span><span class="p">:</span>
+<a id="__codelineno-2-47" name="__codelineno-2-47" href="#__codelineno-2-47"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">elements</span><span class="p">:</span>
+<a id="__codelineno-2-48" name="__codelineno-2-48" href="#__codelineno-2-48"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">anchor</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> length</span><span class="p">:</span><span class="w"> </span><span class="nv">16</span><span class="p p-Indicator">,</span><span class="nt"> max_len</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> min_len</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> onlist_ref</span><span class="p">:</span><span class="w"> </span><span class="nv">3M-february-2018</span><span class="p p-Indicator">,</span><span class="nt"> region_type</span><span class="p">:</span><span class="w"> </span><span class="nv">barcode</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">CB</span><span class="p p-Indicator">,</span><span class="nt"> sequence</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> start</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-49" name="__codelineno-2-49" href="#__codelineno-2-49"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">anchor</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> length</span><span class="p">:</span><span class="w"> </span><span class="nv">12</span><span class="p p-Indicator">,</span><span class="nt"> max_len</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> min_len</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> onlist_ref</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> region_type</span><span class="p">:</span><span class="w"> </span><span class="nv">umi</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">UMI</span><span class="p p-Indicator">,</span><span class="nt"> sequence</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> start</span><span class="p">:</span><span class="w"> </span><span class="nv">16</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-50" name="__codelineno-2-50" href="#__codelineno-2-50"></a><span class="w">      </span><span class="nt">max_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">28</span>
+<a id="__codelineno-2-51" name="__codelineno-2-51" href="#__codelineno-2-51"></a><span class="w">      </span><span class="nt">min_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">28</span>
+<a id="__codelineno-2-52" name="__codelineno-2-52" href="#__codelineno-2-52"></a><span class="w">      </span><span class="nt">read_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">R1</span>
+<a id="__codelineno-2-53" name="__codelineno-2-53" href="#__codelineno-2-53"></a><span class="w">      </span><span class="nt">strand</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pos</span>
+<a id="__codelineno-2-54" name="__codelineno-2-54" href="#__codelineno-2-54"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">elements</span><span class="p">:</span>
+<a id="__codelineno-2-55" name="__codelineno-2-55" href="#__codelineno-2-55"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">anchor</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> length</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> max_len</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> min_len</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> onlist_ref</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> region_type</span><span class="p">:</span><span class="w"> </span><span class="nv">cdna</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">cDNA</span><span class="p p-Indicator">,</span><span class="nt"> sequence</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span><span class="nt"> start</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-56" name="__codelineno-2-56" href="#__codelineno-2-56"></a><span class="w">      </span><span class="nt">max_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">91</span>
+<a id="__codelineno-2-57" name="__codelineno-2-57" href="#__codelineno-2-57"></a><span class="w">      </span><span class="nt">min_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">91</span>
+<a id="__codelineno-2-58" name="__codelineno-2-58" href="#__codelineno-2-58"></a><span class="w">      </span><span class="nt">read_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">R2</span>
+<a id="__codelineno-2-59" name="__codelineno-2-59" href="#__codelineno-2-59"></a><span class="w">      </span><span class="nt">strand</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pos</span>
+<a id="__codelineno-2-60" name="__codelineno-2-60" href="#__codelineno-2-60"></a><span class="nt">provenance</span><span class="p">:</span>
+<a id="__codelineno-2-61" name="__codelineno-2-61" href="#__codelineno-2-61"></a><span class="w">  </span><span class="nt">dataset_hash</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0a63d3bfb191d8c7cf5f1b3a6c96e69ea363ae92921b6ea65f0d5edb71d7c27d</span>
+<a id="__codelineno-2-62" name="__codelineno-2-62" href="#__codelineno-2-62"></a><span class="w">  </span><span class="nt">estimated_reads</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">1a5cbab3b80fa5cb2c400c929682cc59e33cc3cc7b7cf1cbb87125e1de52dede</span><span class="p">:</span><span class="w"> </span><span class="nv">47000000</span><span class="p p-Indicator">,</span><span class="nt"> 2a78c59591006c222018ee529e330449edc7ddb70cac64879730934068364877</span><span class="p">:</span><span class="w"> </span><span class="nv">52000000</span><span class="p p-Indicator">,</span>
+<a id="__codelineno-2-63" name="__codelineno-2-63" href="#__codelineno-2-63"></a><span class="nt">    403655e77e3d7f3d146a6b097179df86e4a8bdb82d208265a5a8849b2d13e5a2</span><span class="p">:</span><span class="w"> </span><span class="nv">47000000</span><span class="p p-Indicator">,</span><span class="nt"> 4088f5fb5a8d80006df733636b1c9284ad6679c0d483a1ddc232aee58476a80c</span><span class="p">:</span><span class="w"> </span><span class="nv">52000000</span><span class="p p-Indicator">,</span><span class="nt"> bc23211ed1bdcc6410a5e8b88b8beb1465e528a735f7243ab21873ac12965e27</span><span class="p">:</span><span class="w"> </span><span class="nv">52000000</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-64" name="__codelineno-2-64" href="#__codelineno-2-64"></a><span class="w">  </span><span class="nt">kb_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2026.8.8</span>
+<a id="__codelineno-2-65" name="__codelineno-2-65" href="#__codelineno-2-65"></a><span class="w">  </span><span class="nt">seqforge_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2026.12.1</span>
+</code></pre></div>
+<h2 id="how-code-writes-the-file">How code writes the file<a class="headerlink" href="#how-code-writes-the-file" title="Permanent link">&para;</a></h2>
+<p><code>manifest fill</code> writes the format number first, then every section and field in alphabetical order. A
+list of plain values takes one line, and so does a small group of fields, such as a data file or a
+sample's project. Lines wrap at about 160 characters. The check reads the content and accepts any
+layout.</p>
+<h2 id="the-check">The check<a class="headerlink" href="#the-check" title="Permanent link">&para;</a></h2>
+<p><code>seqforge manifest validate &lt;file&gt;</code> reads one file and prints one JSON object:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">&quot;file&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;seqforge/manifest.yaml&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">&quot;format&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">&quot;valid&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">&quot;problems&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="p">{</span><span class="nt">&quot;field&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;provenance.dataset_hash&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;not the hash of library and experiment: they changed after `manifest fill` wrote them. Run `seqforge manifest fill` again: --organism, --accession or --records, and --assert-chemistry each correct a value.&quot;</span><span class="p">},</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="p">{</span><span class="nt">&quot;field&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;experiment.samples[1].sample_id&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;reason&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;the same sample_id as experiment.samples[0]. Run `seqforge manifest fill` again: --accession or --records sets the samples.&quot;</span><span class="p">}</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="nt">&quot;blockers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">  </span><span class="nt">&quot;warnings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">}</span>
+</code></pre></div>
+<p><code>file</code> is the path you gave. <code>format</code> is the format number that the check accepts. Each problem names
+the field, the reason and what to do. <code>experiment.samples[1]</code> is the second entry of
+<code>experiment.samples</code>. <code>blockers</code> and <code>warnings</code> are there only when the shape of the file is right.</p>
+<table>
+<thead>
+<tr>
+<th>Exit code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>The file is valid. It can still have warnings.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The file is rejected. <code>problems</code> and <code>blockers</code> say why.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The file cannot be read. A file that is not UTF-8 text cannot be read.</td>
+</tr>
+</tbody>
+</table>
+<p>The check rejects a file for any of these reasons:</p>
+<ul>
+<li><strong>The format number is wrong or missing.</strong> The check asks about it first, and alone.</li>
+<li><strong>The shape is wrong.</strong> A field is missing, or the format has no such field. A key is written
+  twice. A value has the wrong type, such as a number in quotes, or a form that its field does not
+  allow, such as an absolute path. The text is not YAML. For a problem with the whole file, the
+  field is <code>(file)</code>.</li>
+<li><strong><code>library</code> or <code>experiment</code> changed</strong> after <code>manifest fill</code> wrote the file, so they do not match
+  <code>dataset_hash</code>.</li>
+<li><strong>Its parts disagree.</strong> The rules are below.</li>
+<li><strong>It has a blocker</strong>, a reason why <code>compose</code> could not make a correct pipeline: a file whose
+  <code>read_id</code> is <code>null</code> or names no read of the layout, a read of the layout that no file holds, a
+  sample that names a file that is not in <code>files</code>, or no chemistry. Each blocker has a <code>code</code>, a
+  <code>message</code> and a <code>remedy</code>.</li>
+</ul>
+<p>The rules between the parts are:</p>
+<ul>
+<li>The file lists at least one data file and at least one sample.</li>
+<li>Each data file belongs to exactly one sample, and each sample has at least one data file.</li>
+<li>No two samples share a <code>sample_id</code>, and no two data files share a <code>uri</code> or a <code>sha256</code>.</li>
+<li><code>estimated_reads</code> has one count for each data file and no other count.</li>
+<li>The <code>evidence</code> of the chemistry names each data file and nothing else.</li>
+<li>The knowledge base has an entry for each chemistry.</li>
+<li><code>assay</code> names only chemistries of <code>chemistry</code>, in the same order. It can leave out one whose
+  knowledge base entry has no assay id.</li>
+<li>In each read of the layout, <code>min_len</code> is not above <code>max_len</code>.</li>
+</ul>
+<p>A warning does not make a file invalid. There are two: a barcode list that the layout names and
+<code>onlists</code> does not hold, and a chemistry with a low confidence.</p>
+<p>The check does not open the FASTQ files, and it does not judge whether the chemistry or the samples
+are right.</p>
+<p><code>seqforge manifest hash &lt;file&gt;</code> prints the hash of the content and the hash that the file records,
+and says whether they match. It prints both for a changed file too.</p>
+<h2 id="when-the-format-changes">When the format changes<a class="headerlink" href="#when-the-format-changes" title="Permanent link">&para;</a></h2>
+<p>There is one format at a time. <code>format</code> is a whole number, and the check accepts only the current
+one. A file with another number, or with none, is rejected, and the message says to run
+<code>manifest fill</code> again.</p>
+<p>A change that adds, renames or drops a field always raises the number, even when the field is
+optional. The check asks for every field, so it would reject every file from before the change.</p>
+<p>Files from before the format had a number have no <code>format</code> line. If such a file has the fields of
+this page, add the line <code>format: 1</code> at the top. The hash leaves that line out, so the dataset keeps
+its identity. Otherwise, run <code>manifest fill</code> again.</p>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "content.code.copy", "content.code.annotate", "content.action.edit", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>
