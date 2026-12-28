@@ -7,10 +7,8 @@ import os
 from pathlib import Path
 
 import typer
-from pydantic import ValidationError
 
-from ..manifest import FillError, exit_code_for_report, validate_manifest
-from ._common import _load_manifest
+from ..manifest import ManifestRefused, check_manifest
 from .root import hook_app
 
 
@@ -40,9 +38,17 @@ def hook_pre_tool_use() -> None:
     )
 
 
+#: How many problems the post-edit hook spells out. One wrong edit can give one for every data file.
+_HOOK_PROBLEMS = 5
+
+
 @hook_app.command("post-tool-use")
 def hook_post_tool_use() -> None:
-    """After any manifest edit, re-run `manifest validate`. The model does not grade its own work."""
+    """After any manifest edit, re-run `manifest validate`. The model does not grade its own work.
+
+    A manifest that `manifest fill` wrote holds the hash of its own content, so an edit of a value in
+    it is answered with `block`. Exit 0 always: the decision travels in the JSON.
+    """
     from ..hooks import post_tool_use_targets
 
     payload = _hook_payload()
@@ -50,39 +56,37 @@ def hook_post_tool_use() -> None:
     if target is None or not Path(target).is_file():
         raise typer.Exit(0)
     try:
-        manifest = _load_manifest(Path(target))
-        report = validate_manifest(manifest)
-    except (FillError, ValidationError, ValueError, OSError) as exc:
-        typer.echo(
-            json.dumps(
-                {
-                    "decision": "block",
-                    "reason": f"{target} did not parse as a Manifest: {exc}",
-                }
-            )
-        )
-        raise typer.Exit(0) from None
-    if report.ok:
-        typer.echo(
-            json.dumps(
-                {
-                    "hookSpecificOutput": {
-                        "hookEventName": "PostToolUse",
-                        "additionalContext": f"manifest validate: OK ({Path(target).name}).",
+        check = check_manifest(Path(target))
+    except ManifestRefused as exc:
+        wrong = [str(exc.said)]
+    else:
+        if check.valid:
+            typer.echo(
+                json.dumps(
+                    {
+                        "hookSpecificOutput": {
+                            "hookEventName": "PostToolUse",
+                            "additionalContext": f"manifest validate: OK ({Path(target).name}).",
+                        }
                     }
-                }
+                )
             )
-        )
-        raise typer.Exit(0)
-    codes = [str(getattr(b.code, "value", b.code)) for b in report.blockers]
+            raise typer.Exit(0)
+        wrong = [f"{p['field']}: {p['reason']}" for p in check.problems]
+        if check.report is not None:
+            wrong += [f"{b.code.value}: {b.message} {b.remedy}" for b in check.report.blockers]
+    if len(wrong) > _HOOK_PROBLEMS:
+        more = f"and {len(wrong) - _HOOK_PROBLEMS} more, from `seqforge manifest validate {target}`"
+        wrong = [*wrong[:_HOOK_PROBLEMS], more]
     typer.echo(
         json.dumps(
             {
                 "decision": "block",
                 "reason": (
-                    f"manifest validate FAILED on {Path(target).name} (exit "
-                    f"{exit_code_for_report(report)}): {codes}. Refusal is the contract — fix "
-                    "the manifest; do not proceed as though it validated."
+                    f"{Path(target).name} is not a valid manifest, and no command will use it. Do "
+                    "not correct it by hand. Run `seqforge manifest fill` again on the dataset's "
+                    "files, with the flag that sets the right value. What is wrong:\n- "
+                    + "\n- ".join(wrong)
                 ),
             }
         )

@@ -185,19 +185,21 @@ step reads the archive records and decides which sample each file is. Either can
 You get `seqforge/manifest.yaml`. An excerpt:
 
 ```yaml
+format: 1
 experiment:
+  # ... the accessions
   organism:
-    value: 6239
     basis: asserted
-    evidence: [SAMN40935616, SAMN40935617, SAMN40935618,
-               SAMN40935619, SAMN40935620, SAMN40935621]
     confidence: null
+    evidence: [SAMN40935616, SAMN40935617, SAMN40935618, SAMN40935619, SAMN40935620, SAMN40935621]
     rung: 0
+    value: 6239
+  # ... the project
   samples:
-    - sample_id: SAMN40935616
-      accession: SAMN40935616
-      file_uris: [SRX24283130/SRR28716558_1.fastq.gz, SRX24283130/SRR28716558_2.fastq.gz]
-    # ... five more
+  - accession: SAMN40935616
+    file_uris: [SRX24283130/SRR28716558_1.fastq.gz, SRX24283130/SRR28716558_2.fastq.gz]
+    sample_id: SAMN40935616
+  # ... five more samples, and the library
 ```
 
 Two things to notice.
@@ -212,6 +214,11 @@ Two things to notice.
 The manifest takes no genome. The genome is a choice about what to do with the data, so it goes in
 the recipe. seqforge writes `manifest.yaml` only after the manifest passes its own checks;
 `seqforge manifest validate seqforge/manifest.yaml` runs those checks again.
+[The manifest file](../formats/manifest.md) explains every field.
+
+If a value is wrong, do not edit the file. Every command refuses a manifest that changed after
+`manifest fill` wrote it. Run `manifest fill` again with
+[the flag that corrects the value](../formats/manifest.md#how-to-correct-a-manifest).
 
 ### With no accession
 

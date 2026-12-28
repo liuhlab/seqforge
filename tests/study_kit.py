@@ -14,7 +14,9 @@ from typing import Any
 
 import yaml
 
-from seqforge.models.dataset import DatasetManifest, SampleGroup
+from conftest import one_run_each, plate_of
+from seqforge.manifest import manifest_text
+from seqforge.models.dataset import DatasetManifest
 
 #: One claim of each backing: a quoted Series, an inferred Series, and a left-out paper marked unknown.
 VALID: dict[str, Any] = {
@@ -171,12 +173,7 @@ def joined_study(folder: Path, change: Any = None) -> Path:
 
 def compiled(workspace: Path, base: DatasetManifest, accessions: list[str]) -> None:
     """A compiled workspace whose one manifest holds one sample per BioSample accession."""
-    manifest = base.model_copy(deep=True)
-    manifest.experiment.samples = [
-        SampleGroup(sample_id=f"s_{a}", accession=a, file_uris=[f"reads/{a}_R1.fastq.gz"])
-        for a in accessions
-    ]
+    cells = one_run_each({f"s_{a}": 1000 for a in accessions}, files=len(base.library.files))
+    manifest = plate_of(base, cells, accession=dict(zip(cells, accessions, strict=True)))
     (workspace / "seqforge").mkdir(parents=True)
-    (workspace / "seqforge" / "manifest.yaml").write_text(
-        yaml.safe_dump(manifest.model_dump(mode="json"), sort_keys=True)
-    )
+    (workspace / "seqforge" / "manifest.yaml").write_text(manifest_text(manifest))

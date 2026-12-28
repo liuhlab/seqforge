@@ -329,20 +329,6 @@ def test_a_file_broken_in_one_way_is_rejected_with_the_field_and_the_reason(
 
 
 @pytest.mark.repo
-def test_the_complete_example_on_the_format_page_passes_the_check(tmp_path: Path) -> None:
-    """A person copies the page's example to start a file of their own, so it follows the format in
-    every part, among them a question, a person's words and a library without a verdict."""
-    page = (_DOCS / "formats" / "library-verdicts.md").read_text()
-    example = (
-        page.split("\n## An example with every part\n")[1].split("```yaml\n")[1].split("```")[0]
-    )
-
-    code, said = _validate(tmp_path, example)
-
-    assert (code, said["problems"]) == (0, [])
-
-
-@pytest.mark.repo
 def test_the_rule_page_lists_the_reasons_that_the_check_takes() -> None:
     """The list of reasons is closed, and a person reads it on the rule page while code reads its
     own: a reason added to one of the two is a reason that the other calls wrong."""

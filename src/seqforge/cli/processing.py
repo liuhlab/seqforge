@@ -99,7 +99,8 @@ def processing_new(
 
     With no flags you get the policy default, which counts every soloFeature — so the common
     case needs no decision from you. --quantify replaces that list exactly; narrowing it warns,
-    because dropping a feature is the only irreversible act here.
+    because dropping a feature is the only irreversible act here. Exit 3 if `manifest validate`
+    rejects the dataset's manifest.
     """
     dataset = _load_manifest(dataset_path)
     spec = load_spec(dataset.library.chemistry.value[0])
@@ -155,7 +156,7 @@ def processing_validate(
         None, "--dataset", help="Cross-check against this dataset manifest (pin + organism)."
     ),
 ) -> None:
-    """Validate a processing manifest. Exit 3 on a Blocker."""
+    """Validate a processing manifest. Exit 3 on a Blocker, or if --dataset is not a valid manifest."""
     processing = _load_processing(processing_path)
     dataset = _load_manifest(dataset_path) if dataset_path is not None else None
     report = validate_processing(processing, dataset=dataset)
