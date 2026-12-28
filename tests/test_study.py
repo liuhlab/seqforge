@@ -221,7 +221,9 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("change", "field", "reason"),
     [
-        pytest.param(_with(1, "format"), "format", "expected 2", id="an older format number"),
+        pytest.param(
+            _with(2, "format"), "format", "expected 3, found 2", id="an older format number"
+        ),
         pytest.param(
             _with(["records", "full text"], "read"),
             "read[1]",
@@ -256,8 +258,8 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
         pytest.param(
             _with(["UBERON:0002107", "UBERON:0001114"], "shared", "tissue", "term"),
             "shared.tissue.term",
-            "only for a treatment",
-            id="a list of terms on a label that is not the treatment",
+            "a list is for sample_mark, other_species or treatment",
+            id="a list of terms on a label that takes one",
         ),
         pytest.param(
             _without("ontology_snapshot"),
@@ -265,15 +267,18 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
             "missing",
             id="ontology ids with no snapshot named",
         ),
-        pytest.param(
-            _with(
-                {"levels": ["H3K4me3"], "baseline": None, "ordered": False, "quoted": [1], "p": 1},
-                "factors",
-                "target",
-            ),
-            "factors.target",
-            "never a factor",
-            id="the target of a pull-down made a factor",
+        *(
+            pytest.param(
+                _with(
+                    {"levels": ["a"], "baseline": None, "ordered": False, "quoted": [1], "p": 1},
+                    "factors",
+                    label,
+                ),
+                f"factors.{label}",
+                "never a factor",
+                id=f"{label} made a factor",
+            )
+            for label in ("target", "sample_mark", "other_species", "parental_copies")
         ),
         pytest.param(
             _without("shared", "strain"),
@@ -384,6 +389,36 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
             "shared.sex.term",
             "one of female, male, hermaphrodite or mixed",
             id="a sex term that is not one of the four words",
+        ),
+        pytest.param(
+            _with(quoted("nuclear RNA"), "shared", "rna_type"),
+            "shared.rna_type.term",
+            "missing",
+            id="a kind of RNA in the source's words alone",
+        ),
+        pytest.param(
+            _with(
+                {"term": ["genotype", "hashtag"], "quoted": [1], "p": 1}, "shared", "sample_mark"
+            ),
+            "shared.sample_mark.term",
+            "one of second_library, cell_barcode, genotype or sample_barcode",
+            id="a second mark that is not one of the four words",
+        ),
+        pytest.param(
+            _with({"term": "together", "quoted": [1], "p": 1}, "shared", "parental_copies"),
+            "shared.parental_copies.term",
+            "a parental_copies term is apart",
+            id="another word on a label that has one",
+        ),
+        pytest.param(
+            _with(
+                quoted("human and liver", term=["NCBITaxon:9606", "UBERON:0002107"]),
+                "shared",
+                "other_species",
+            ),
+            "shared.other_species.term",
+            "comes from ncbitaxon",
+            id="a second species that is no species",
         ),
         pytest.param(
             _with("WBbt:0005772", "shared", "tissue", "term"),

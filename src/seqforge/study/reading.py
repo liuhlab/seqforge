@@ -20,7 +20,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StrictBool, ValidationError
@@ -39,7 +39,7 @@ from .claims import (
 from .labels import LABELS, OWN, LabelRow, label_row
 
 #: The one format the check accepts. A change to the file's shape raises it, and rewrites every file.
-FORMAT = 2
+FORMAT = 3
 
 #: A sample's claim has one more backing mark than a bounds claim: the label does not apply.
 SAMPLE_MARKS = (*MARKS, "na")
@@ -59,7 +59,7 @@ class SampleClaim(ReadingClaim):
 
     na: str | None = None
     text: str | None = None
-    #: One ontology id; a list only on a treatment of several compounds.
+    #: One ontology id, or one of the label's own words; a list only where the label table has one.
     term: str | list[str] | None = None
     #: One number, or the two ends of a range. Typed loosely so that the check says which in the
     #: format's own words: see :func:`_number_or_range`.
@@ -124,7 +124,7 @@ class OntologySnapshot(Strict):
 class Reading(Strict):
     """A whole reading file."""
 
-    format: Literal[2]
+    format: Literal[3]
     study: str = Field(min_length=1)
     models: Models
     read: list[Literal["records", "abstract", "full_text"]] = Field(min_length=1)
@@ -159,6 +159,11 @@ def _number_or_range(value: object) -> bool:
     )
 
 
+def _either(names: Sequence[str]) -> str:
+    """A choice as a sentence writes it: ``a, b or c``."""
+    return " or ".join(part for part in (", ".join(names[:-1]), *names[-1:]) if part)
+
+
 def _label_problems(
     where: str, label: str, claim: SampleClaim, factors: dict[str, Factor]
 ) -> Iterator[tuple[str, str]]:
@@ -174,18 +179,24 @@ def _label_problems(
             f"{where}.value",
             f"{label} takes no number; a number is for {numbered} or a label of the study's own",
         )
-    if rules.words and isinstance(claim.term, str) and claim.term not in rules.words:
-        *rest, last = rules.words
-        yield f"{where}.term", f"a {label} term is one of {', '.join(rest)} or {last}"
+    terms = [claim.term] if isinstance(claim.term, str) else claim.term or []
+    one_of = "one of " if len(rules.words) > 1 else ""
+    its_word = f"a {label} term is {one_of}{_either(rules.words)}"
+    if rules.words and any(term not in rules.words for term in terms):
+        yield f"{where}.term", its_word
     if isinstance(claim.term, list):
         if not rules.many_terms:
-            yield f"{where}.term", "a list of terms is only for a treatment of several compounds"
+            listed = _either([r.name for r in LABELS if r.many_terms])
+            yield f"{where}.term", f"{label} takes one term; a list is for {listed}"
         elif not claim.term:
             yield f"{where}.term", "an empty list names no term"
     if not claim.says:
         for name in _VALUE_FIELDS:
             if getattr(claim, name) is not None:
                 yield f"{where}.{name}", f"an unknown or na claim gives no value, so no {name}"
+    elif rules.needs_term:
+        if claim.term is None:
+            yield f"{where}.term", f"missing: {its_word}"
     elif not ((claim.text or "").strip() or claim.value is not None or (named and claim.id)):
         what = "text, value or id" if named else "text or value"
         yield where, f"a quoted or inferred claim says something: {what}"

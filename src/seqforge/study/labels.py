@@ -1,9 +1,9 @@
-"""The 18 labels of a reading, one row each: what a label holds and every rule that hangs on it.
+"""The 22 labels of a reading, one row each: what a label holds and every rule that hangs on it.
 
 The format check, the writer's instructions, Jev's questions, the term lookup and the report's
 sample tables all read this table, so a label is added, or the vocabulary of its terms changed, in
 one row. A row's ``holds`` and ``na`` are the words the writer and Jev read. A label of the study's
-own, beyond the 18, takes :data:`OWN`.
+own, beyond the 22, takes :data:`OWN`.
 """
 
 from __future__ import annotations
@@ -40,7 +40,8 @@ class LabelRow:
     id_names: str | None = None
     #: Whether every claim of it is quoted or inferred, never unknown or na.
     always_known: bool = False
-    #: Whether its term may be a list: one sample can be given several compounds.
+    #: Whether its term may be a list: one sample can be given several compounds, and one library
+    #: can have two marks or several other species.
     many_terms: bool = False
     #: The vocabulary its terms come from, for a sample of any species not in ``by_species``.
     vocabulary: str | None = None
@@ -48,6 +49,9 @@ class LabelRow:
     by_species: Mapping[str, str] = field(default_factory=dict)
     #: The words of the format's own its term is one of, which is no ontology id.
     words: tuple[str, ...] = ()
+    #: Whether a claim that gives it a value always has a term, because code reads the word. The
+    #: word is then enough, and the claim may have no text.
+    needs_term: bool = False
     #: A text, folded to lower case, whose id code maps on its own.
     ids: Mapping[str, str] = field(default_factory=dict)
     #: A text, folded to lower case, whose term code finds by names of its own, the first
@@ -86,6 +90,29 @@ LABELS: tuple[LabelRow, ...] = (
         vocabulary="efo",
     ),
     LabelRow(
+        "rna_type",
+        "which RNA went into the library: whole_cell for RNA of whole cells or tissue, nuclear for "
+        "RNA of nuclei, ribosome_bound for mRNA bound to ribosomes, cell_part for mRNA of one part "
+        "of the cell, tags for no RNA of the cells but only sample tags, antibody tags or guides, "
+        "and other for any other RNA, such as small RNA; na for a library of DNA",
+        topic="Assay",
+        words=("whole_cell", "nuclear", "ribosome_bound", "cell_part", "other", "tags"),
+        needs_term=True,
+        na="a library of DNA, such as ATAC-seq",
+    ),
+    LabelRow(
+        "sample_mark",
+        "what tells the samples of one library apart: second_library for tags in another library, "
+        "cell_barcode for a part of the cell barcode, genotype for the genotype of each cell, and "
+        "sample_barcode for a barcode of its own in the read; na for a library of one sample",
+        topic="Assay",
+        factor=False,
+        many_terms=True,
+        words=("second_library", "cell_barcode", "genotype", "sample_barcode"),
+        needs_term=True,
+        na="a library that holds one sample, or whose files were split by sample",
+    ),
+    LabelRow(
         "target",
         "what a pull-down enriches: a histone mark or a protein; na for an assay with no "
         "pull-down and for a control library",
@@ -108,6 +135,15 @@ LABELS: tuple[LabelRow, ...] = (
         written_by="code",
         vocabulary="ncbitaxon",
         always_known=True,
+    ),
+    LabelRow(
+        "other_species",
+        "every species in the library except the one in species; na when there is no other",
+        topic="Organism",
+        factor=False,
+        many_terms=True,
+        vocabulary="ncbitaxon",
+        na="a library with one species in it",
     ),
     LabelRow(
         "sex",
@@ -157,6 +193,16 @@ LABELS: tuple[LabelRow, ...] = (
     LabelRow("genotype", "the genotype", topic="Organism"),
     LabelRow(
         "strain", "the strain", topic="Organism", na="a species with no strains, such as human"
+    ),
+    LabelRow(
+        "parental_copies",
+        "apart when the study counts the two parental copies of each gene apart in this library; "
+        "na for every other library",
+        topic="Organism",
+        factor=False,
+        words=("apart",),
+        needs_term=True,
+        na="a library whose study uses only total counts",
     ),
     LabelRow(
         "treatment",
