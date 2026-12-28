@@ -175,9 +175,9 @@ the agent uses the `seqforge-study` skill for it.
 If you already have a study folder, name it in your request. The agent passes it as `--study`, and
 seqforge joins the reading into `sample_metadata.tsv` by each sample's BioSample accession. Each
 factor and each label that differs between samples gets a column. So do six labels that say
-[what the counts mean](../how-it-works/compiler.md#joining-a-studys-reading), such as the kind of RNA
-and the cell type, even when every sample shares the value. A sample the reading does not cover, or
-a reading row with no compiled sample, gives a warning and nothing more. The manifest does not
+[what the counts mean](../how-it-works/compiler.md#joining-a-studys-reading), such as the kind of
+RNA and the cell type, even when every sample shares the value. A sample the reading does not cover,
+or a reading row with no compiled sample, gives a warning and nothing more. The manifest does not
 change. A compile never starts the study chain.
 
 ## Run the pipeline

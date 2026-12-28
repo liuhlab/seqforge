@@ -448,11 +448,11 @@ class StudyCell(_View):
 
     ``value`` is what the claim says, without its level: its made-up id, its text, its number or
     its term. A label with fixed words that code reads, such as ``rna_type``, has its term and then
-    its text. ``value`` is ``None`` for a gap, which ``backing`` names as unknown or na. ``level`` is
-    the factor level the claim names, ``None`` for a claim outside its factor's levels and for every
-    label that is no factor. ``note`` is how an inferred claim was worked out, or the gap's note.
-    ``passages`` are the reading's passages the claim is quoted from, or rests on when it is not
-    quoted, and ``against`` those that speak against it, each by its number in
+    its text. ``value`` is ``None`` for a gap, which ``backing`` names as unknown or na. ``level``
+    is the factor level the claim names, ``None`` for a claim outside its factor's levels and for
+    every label that is no factor. ``note`` is how an inferred claim was worked out, or the gap's
+    note. ``passages`` are the reading's passages the claim is quoted from, or rests on when it is
+    not quoted, and ``against`` those that speak against it, each by its number in
     :attr:`StudyReport.passages`. ``inherited`` is true for a claim the sample takes from
     ``shared``. ``hidden_chars`` is how much of the value is past the cap, cut on the page.
     """

@@ -185,8 +185,8 @@ these columns:
 
 You need the six labels in the middle to know what the counts mean. So they have a column even when
 every sample shares the value. `na` and `unknown` are not values: a label that is `na` for every
-sample has no column. Any other label that is the same for every sample tells no samples apart, so it
-gets no column either. The reading's `assay` goes into `reading_assay`, because the table's own
+sample has no column. Any other label that is the same for every sample tells no samples apart, so
+it gets no column either. The reading's `assay` goes into `reading_assay`, because the table's own
 `assay` column holds the technology that the compile found.
 
 A cell shows the sample's level when the label is a factor, and otherwise the value in the reading's
