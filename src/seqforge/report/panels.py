@@ -2057,7 +2057,8 @@ def _cell_attrs(sample: str, label: str, cell: StudyCell) -> str:
     The passages are named by number; the script reads them from the page's own data.
     """
     value = _cell_text(cell)
-    if cell.term:
+    # A value that opens with its word, such as `nuclear: sorted nuclei`, names it already.
+    if cell.term and not value.startswith(cell.term[0]):
         value += f" ({', '.join(cell.term)})"
     if cell.level is not None:
         value += f" · level {cell.level}"
