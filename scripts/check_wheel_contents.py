@@ -9,7 +9,7 @@ is a specific and silent-ish failure:
   - `workflows/map/*.smk`    -> the emitted Snakefile includes a module that is not there
   - `kb/specs/*/spec.yaml`   -> the KB is empty and nothing resolves
   - `kb/technology_names.yaml` -> the bulk guard raises on every run bulk RNA-seq wins
-  - `kb/support_list.yaml`   -> `kb lint` raises
+  - `kb/support_list.yaml`   -> the species check raises where it should name a mismatch
   - `report/assets/*`        -> `seqforge report` renders an unstyled page
   - `evals/assets/*`         -> `seqforge eval report` renders an unstyled page
   - `assets/sf-tokens.css`   -> the shared token layer both build inputs import is not source of

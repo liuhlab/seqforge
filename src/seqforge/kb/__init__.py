@@ -23,6 +23,7 @@ from .schema import Spec
 from .support import (
     Technology,
     lookup_technology,
+    names_assembly,
     support_list,
     support_list_hash,
     support_problems,
@@ -47,6 +48,7 @@ __all__ = [
     "load_spec",
     "load_tree",
     "lookup_technology",
+    "names_assembly",
     "resolve_chemistry",
     "resolve_chemistry_id",
     "roundtrip_checks",

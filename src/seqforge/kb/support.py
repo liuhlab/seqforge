@@ -159,6 +159,11 @@ def sample_pooled_methods() -> tuple[tuple[str, re.Pattern[str]], ...]:
     )
 
 
+def names_assembly(taxid: int, assembly: str) -> bool:
+    """Whether the support list names ``assembly`` for the species ``taxid``."""
+    return any(row.taxid == taxid and assembly in row.assemblies for row in support_list().species)
+
+
 # --- the lookup -----------------------------------------------------------------------------------
 
 #: Characters that people type for an apostrophe or a prime, and for a hyphen.
