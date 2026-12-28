@@ -208,14 +208,41 @@ def _a_factor_one_row_writes(reading: dict[str, Any]) -> None:
     reading["samples"]["GSM1"]["batch"] = quoted("first", level="a")
 
 
-def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
+def _marked(where: str, **claim: Any) -> Any:
+    """Tags in another library: ``where`` says so with ``claim``, and GSM2 holds only tags."""
+
+    def change(reading: dict[str, Any]) -> None:
+        reading["samples"]["GSM2"]["rna_type"] = {"term": "tags", "quoted": [1], "p": 0.9}
+        row = reading["shared"] if where == "shared" else reading["samples"][where]
+        row["sample_mark"] = {"term": "second_library", "quoted": [1], "p": 0.9, **claim}
+
+    return change
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param(lambda reading: None, id="nine libraries of a pull-down study"),
+        pytest.param(
+            _marked("GSM1", term=["second_library", "genotype"], library="GSM2"),
+            id="two marks, one of them in the tag library that the claim names",
+        ),
+        pytest.param(
+            _marked("GSM1", library=None), id="a tag library that the study has no sample for"
+        ),
+    ],
+)
+def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path, change: Any) -> None:
     """Each of the four backings, a passage of each source, a label of the study's own, a range, a
     row that replaces a shared claim, a gap that names the passages it rests on, a claim that names
     a passage against it, a treatment of two compounds, a dose and a duration with no number, a
     number on the study's own label, and the id for healthy as a disease term. A sample is covered by
     the BioSample record it links. One sample's record can stand against a factor, which is about the
     study, and can be what an inferred claim on another sample rests on."""
-    code, said = _check(tmp_path, READING, "check-reading")
+    reading = copy.deepcopy(READING)
+    change(reading)
+
+    code, said = _check(tmp_path, reading, "check-reading")
 
     assert (code, said["valid"], said["problems"]) == (0, True, [])
 
@@ -423,6 +450,36 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
             "shared.sample_mark.term",
             "one of second_library, cell_barcode, genotype or sample_barcode",
             id="a second mark that is not one of the four words",
+        ),
+        pytest.param(
+            _marked("GSM1"),
+            "samples.GSM1.sample_mark.library",
+            "missing",
+            id="tags in another library that the claim does not name",
+        ),
+        pytest.param(
+            _marked("GSM1", term="genotype", library=None),
+            "samples.GSM1.sample_mark.library",
+            "only a second_library claim",
+            id="a library named beside another mark",
+        ),
+        pytest.param(
+            _marked("GSM1", library="GSM99"),
+            "samples.GSM1.sample_mark.library",
+            "GSM99 is not a sample of this reading",
+            id="a tag library that the study does not have",
+        ),
+        pytest.param(
+            _marked("GSM1", library="GSM3"),
+            "samples.GSM1.sample_mark.library",
+            "the rna_type of GSM3 is not tags",
+            id="a tag library that holds something else",
+        ),
+        pytest.param(
+            _marked("shared", library="GSM2"),
+            "shared.sample_mark.library",
+            "GSM2 itself",
+            id="a shared claim that stands for the tag library too",
         ),
         pytest.param(
             _with({"term": "together", "quoted": [1], "p": 1}, "shared", "parental_copies"),

@@ -5,8 +5,9 @@ with one more backing mark of the reading's own: ``na``, for a label that does n
 under ``shared`` belongs to every sample whose own row does not write that label, and a row's claim
 replaces the shared one whole. A **factor** names a label the study varied on purpose and the
 levels it took; a sample's claim on that label names its level. A claim may also name the
-passages that speak against it, under ``against``, when the sources disagree. A reading that writes
-an ontology id names, once, the dated snapshot of the ontologies its ids came from.
+passages that speak against it, under ``against``, when the sources disagree. A quote from another
+sample's record neither backs a sample's claim nor speaks against it. A reading that writes an
+ontology id names, once, the dated snapshot of the ontologies its ids came from.
 
 :func:`check_reading` is the format check. It takes a file's content as loaded and returns what is
 wrong with it, each problem naming its field; an empty list is a valid file. The check is
@@ -68,6 +69,14 @@ class SampleClaim(ReadingClaim):
     unit: str | None = None
     level: str | None = None
     id: str | None = None
+    #: The sample whose library holds the tags of this one. Written as ``None`` when the study has no
+    #: sample for it, which is not the same as left out: see :func:`_library_problems`.
+    library: str | None = None
+
+    @property
+    def terms(self) -> list[str]:
+        """The claim's term as a list, whether it writes one, several or none."""
+        return [self.term] if isinstance(self.term, str) else self.term or []
 
     @property
     def says(self) -> bool:
@@ -180,10 +189,9 @@ def _label_problems(
             f"{where}.value",
             f"{label} takes no number; a number is for {numbered} or a label of the study's own",
         )
-    terms = [claim.term] if isinstance(claim.term, str) else claim.term or []
     one_of = "one of " if len(rules.words) > 1 else ""
     its_word = f"a {label} term is {one_of}{_either(rules.words)}"
-    if rules.words and any(term not in rules.words for term in terms):
+    if rules.words and any(term not in rules.words for term in claim.terms):
         yield f"{where}.term", its_word
     if isinstance(claim.term, list):
         if not rules.many_terms:
@@ -263,7 +271,7 @@ def _vocabulary_problems(reading: Reading) -> Iterator[tuple[str, str]]:
             where = f"samples.{sample}.{label}.term" if own else f"shared.{label}.term"
             if where in seen:
                 continue
-            for term in claim.term if isinstance(claim.term, list) else [claim.term]:
+            for term in claim.terms:
                 if (why := _term_problem(rules, term, taxid)) is not None:
                     seen.add(where)
                     yield where, why
@@ -316,6 +324,36 @@ def _coverage_problems(
             )
 
 
+def _library_problems(
+    where: str,
+    claim: SampleClaim,
+    samples: Sequence[str],
+    rows: Mapping[str, Mapping[str, SampleClaim]],
+) -> Iterator[tuple[str, str]]:
+    """What is wrong with the library that a claim names as the one that holds its sample's tags.
+
+    ``samples`` are the ones the claim stands for, and ``rows`` every sample's claims by label.
+    """
+    at, written = f"{where}.library", "library" in claim.model_fields_set
+    if "second_library" not in claim.terms:
+        if written:
+            yield at, "only a second_library claim names the library that holds the tags"
+    elif not written:
+        yield (
+            at,
+            "missing: a second_library claim names the library that holds the tags, or null when "
+            "the study has no sample for it",
+        )
+    elif claim.library is None:
+        return
+    elif claim.library not in rows:
+        yield at, f"{claim.library} is not a sample of this reading"
+    elif claim.library in samples:
+        yield at, f"{claim.library} itself: the tags are in another library"
+    elif (held := rows[claim.library].get("rna_type")) is None or "tags" not in held.terms:
+        yield at, f"the rna_type of {claim.library} is not tags"
+
+
 def _between_fields(reading: Reading) -> Iterator[tuple[str, str]]:
     """What no single field shows: a claim's mark, a pointer to nothing, a label a sample lacks."""
     by = reading.models.probabilities
@@ -364,6 +402,7 @@ def _between_fields(reading: Reading) -> Iterator[tuple[str, str]]:
         )
         yield from _against_problems(where, claim, reading.passages)
         yield from _coverage_problems(where, claim, samples, reading)
+        yield from _library_problems(where, claim, samples, rows)
         yield from _label_problems(where, label, claim, reading.factors)
     # An id is only as good as the ontology it was read from, so a file that writes one says which.
     # A term from a label's own words is no id.
