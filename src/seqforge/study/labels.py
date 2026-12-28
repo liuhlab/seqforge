@@ -111,7 +111,8 @@ LABELS: tuple[LabelRow, ...] = (
     ),
     LabelRow(
         "rna_type",
-        "which RNA went into the library",
+        "which RNA went into the library (a record's molecule field, such as total RNA, speaks "
+        "against no answer)",
         topic="Assay",
         always_in_table=True,
         words={

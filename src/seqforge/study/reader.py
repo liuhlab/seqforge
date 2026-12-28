@@ -1626,12 +1626,13 @@ def _pick_own_lines(
     def ask_own(g: str) -> tuple[dict[str, Asking], dict[str, Answer | None]]:
         askings = {}
         for label in lacking[g]:
-            words, claim = label.replace("_", " "), rows[g][label]
+            words, claim, rules = label.replace("_", " "), rows[g][label], label_row(label)
             said = _claimed(label, claim.get("text"), _terms_of(claim))
+            meaning = f"The {words} says {rules.holds}. " if rules.words else ""
             askings[label] = Choice(
                 f"{g}: the line of its record that says its {words}",
-                f"Claim: the {words} of `sample` is {said}. Which line of its own record says so, in "
-                "the same or in other words, or clearly implies it?",
+                f"Claim: the {words} of `sample` is {said}. {meaning}Which line of its own record "
+                "says so, in the same or in other words, or clearly implies it?",
                 (
                     *_line_options(by_id[g]),
                     Option("none", f"no line of its record says anything about its {words}"),

@@ -62,8 +62,7 @@ Points of meaning:
   "unknown", with what is open as its reason. When it never raises the point, the gap is null.
 - rna_type is "other" also for a library that holds only chosen genes, such as V(D)J, for one whose
   reads mark a position on the RNA, such as CLIP or CAGE, and for RNA of extracellular vesicles. Its
-  text names the RNA. The input library of a RIP-seq or m6A experiment is ordinary RNA. The molecule
-  field of a record, such as total RNA, speaks against no word.
+  text names the RNA. The input library of a RIP-seq or m6A experiment is ordinary RNA.
 - sample_mark is only for a library that holds several samples. When the files were split by sample,
   its gap is "na" with that as the reason, and so it is for animals combined into one sample on
   purpose. When a record names a kit for tagging samples and nothing says whether the files were split,
