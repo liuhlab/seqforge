@@ -20,7 +20,7 @@ from importlib.resources import files
 from labllm import ReplyNotJson, reply_json
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from .labels import LABELS
+from .labels import LABELS, label_row
 
 #: The guides by file, each with the library strategies that pick it, written as
 #: :func:`_strategy` folds them.
@@ -39,7 +39,7 @@ step decides that from your lists. Write only what the text supports.
 
 Every sequenced sample gets these labels:
 """
-    + "\n".join(f"- {r.name}: {r.holds}" for r in LABELS if r.written_by == "writer")
+    + "\n".join(f"- {r.name}: {r.explained}" for r in LABELS if r.written_by == "writer")
     + """
 
 Points of meaning:
@@ -52,6 +52,29 @@ Points of meaning:
 - dose and duration give a value and a unit when one number applies. When none does, such as
   "overnight" or "per side", give the text alone.
 - disease is "healthy" for a sample with no disease and no disease model.
+- assay speaks of one library alone. The expression library of a V(D)J experiment goes by its own
+  chemistry, such as "10x 5' v2", also when the kit is called V(D)J, and the input library of a RIP-seq
+  experiment is "RNA-Seq". When each file holds one cell, the text says so, such as "Smart-seq2, one
+  cell per file".
+- rna_type, sample_mark, other_species and parental_copies have a default, which a later step writes:
+  rna_type is whole_cell, and the other three are na. List only the values that the text names beside
+  the default. When the text raises the point and leaves it open for some samples, give the gap
+  "unknown", with what is open as its reason. When it never raises the point, the gap is null.
+- rna_type is "other" also for a library that holds only chosen genes, such as V(D)J, for one whose
+  reads mark a position on the RNA, such as CLIP or CAGE, and for RNA of extracellular vesicles. Its
+  text names the RNA. The input library of a RIP-seq or m6A experiment is ordinary RNA. The molecule
+  field of a record, such as total RNA, speaks against no word.
+- sample_mark is only for a library that holds several samples. When the files were split by sample,
+  its gap is "na" with that as the reason, and so it is for animals combined into one sample on
+  purpose. When a record names a kit for tagging samples and nothing says whether the files were split,
+  its gap is "unknown". When a library has two marks, "word" is a list of both.
+- other_species counts the cells or the RNA of another animal, plant or yeast: from a graft, a
+  co-culture, a mixture or a spike-in. It counts a virus, a bacterium or a parasite only when the study
+  counts its genes too. It leaves out synthetic spike-ins such as ERCC, a cross of two species, and a
+  species that was sorted out before sequencing. "search" is its NCBI Taxonomy id, such as "9606".
+- parental_copies is apart only when the study counts the two parental copies of each gene apart, as
+  for allele-specific expression. For a cross with a wild-derived strain, when nothing shows what the
+  study needs, its gap is "unknown".
 
 Answer with ONE JSON object:
 {
@@ -60,12 +83,14 @@ Answer with ONE JSON object:
     "levels": [{"name": "a short unique name", "text": "the source's own words for this level",
                 "value": number or [low, high] or null, "unit": "one word or null",
                 "search": "a short name to look the text up in an ontology, or null",
-                "quote": Q or null}],
+                "word": "as for a label below", "quote": Q or null}],
     "baseline": "the level name the study compares the others with, or null",
     "ordered": true or false, "quote": Q or null, "against": [Q], "how": "at most 15 words"}],
  "labels": {   // EVERY label above, as a key
    "<label>": {"values": [{"text": "the source's own words", "value": number or [low, high] or null,
                            "unit": "one word or null", "search": "a short name, or null",
+                           "word": "for rna_type, sample_mark and parental_copies: the word that the
+                                    label's line above gives for it; null for any other label",
                            "quote": Q or null, "against": [Q], "how": "at most 15 words"}],
                "gap": null or {"kind": "na" or "unknown", "why": "at most 15 words"}}},
  "extra_labels": { "<snake_case name>": same shape as a label },  // labels of the study's own
@@ -80,7 +105,7 @@ Rules:
 - List every distinct value a label takes among the sequenced samples. A label with one value for
   every sample has one entry. A label with no value has empty values and a gap: "na" when it does
   not apply, such as the cell line of tissue taken from an animal, "unknown" when it applies but
-  nothing read says it.
+  nothing read says it. The four labels with a default take a gap only as said above.
 - "search" is a short name of the value, for an ontology search only: "hippocampus" for "Rat
   hippocampus", "Alzheimer's disease" for "Alzheimer's disease (5XFAD)". Give it for assay,
   tissue, cell_type, cell_line, disease, treatment and development_stage. For a treatment of
@@ -150,9 +175,18 @@ class Value(_Loose):
     value: float | list[float] | None = None
     unit: str | None = None
     search: str | list[str] | None = None
+    #: The label's own words for it, on a label whose claim always has one.
+    word: list[str] = Field(default_factory=list)
     quote: Quote | None = None
     against: list[Quote] = Field(default_factory=list)
     how: str = ""
+
+    @field_validator("word", mode="before")
+    @classmethod
+    def _words(cls, word: object) -> object:
+        """One word, several or none, as a list of words written as the format writes them."""
+        said = [] if word is None else word if isinstance(word, list) else [word]
+        return [w.strip().lower() if isinstance(w, str) else w for w in said]
 
     @field_validator("value")
     @classmethod
@@ -216,8 +250,8 @@ def parse_lists(text: str) -> tuple[Lists | None, str | None]:
 
     The writer answers in text, with no schema, so its JSON is read by liulab-llms's one rule for
     such a reply: the whole text, or the one fenced block it holds. An answer is broken when that
-    rule reads no JSON object, when the object does not have the shape the instructions give, or
-    when it names one level of a factor twice.
+    rule reads no JSON object, when the object does not have the shape the instructions give, when
+    it names one level of a factor twice, or when a value lacks the word that its label asks for.
     """
     try:
         data = reply_json(text)
@@ -235,4 +269,26 @@ def parse_lists(text: str) -> tuple[Lists | None, str | None]:
         names = [str(level.name or level.text) for level in factor.levels]
         if len(set(names)) != len(names):
             return None, f"factor {factor.label} names a level twice"
+        if why := _word_missing(factor.label, factor.levels):
+            return None, why
+    for name, label in lists.labels.items():
+        if why := _word_missing(name, label.values):
+            return None, why
     return lists, None
+
+
+def _word_missing(name: str, values: Iterable[Value]) -> str | None:
+    """Why the values listed for the label ``name`` cannot be used, when one lacks the label's word."""
+    rules = label_row(snake(name))
+    if not rules.needs_term:
+        return None
+    for value in values:
+        # A value that only says that the label does not apply is no broken answer.
+        if not value.word or any(w not in (*rules.words, "na") for w in value.word):
+            said = " and ".join(value.word) or "missing"
+            return (
+                f'{name} {value.text!r}: its "word" is {said}, not one of {", ".join(rules.words)}'
+            )
+        if len(value.word) > 1 and not rules.many_terms:
+            return f'{name} {value.text!r}: its "word" is one word, not {len(value.word)}'
+    return None

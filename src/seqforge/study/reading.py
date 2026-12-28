@@ -181,7 +181,7 @@ def _label_problems(
         )
     terms = [claim.term] if isinstance(claim.term, str) else claim.term or []
     one_of = "one of " if len(rules.words) > 1 else ""
-    its_word = f"a {label} term is {one_of}{_either(rules.words)}"
+    its_word = f"a {label} term is {one_of}{_either(list(rules.words))}"
     if rules.words and any(term not in rules.words for term in terms):
         yield f"{where}.term", its_word
     if isinstance(claim.term, list):

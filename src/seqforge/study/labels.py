@@ -2,8 +2,8 @@
 
 The format check, the writer's instructions, Jev's questions, the term lookup and the report's
 sample tables all read this table, so a label is added, or the vocabulary of its terms changed, in
-one row. A row's ``holds`` and ``na`` are the words the writer and Jev read. A label of the study's
-own, beyond the 22, takes :data:`OWN`.
+one row. A row's ``holds``, ``na`` and ``open`` and the meanings of its ``words`` are what the
+writer and Jev read. A label of the study's own, beyond the 22, takes :data:`OWN`.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ class LabelRow:
     """One label, and what the reading format and the reading job do with it."""
 
     name: str
-    #: What the label holds, as the writer and Jev are told.
+    #: What the label holds, as Jev is told; the writer reads it with its words explained.
     holds: str
     #: The sample table the report shows the label in. Every row names one, so a new label
     #: cannot be left without one.
@@ -47,11 +47,17 @@ class LabelRow:
     vocabulary: str | None = None
     #: The vocabulary for a sample of one species, by NCBI Taxonomy id.
     by_species: Mapping[str, str] = field(default_factory=dict)
-    #: The words of the format's own its term is one of, which is no ontology id.
-    words: tuple[str, ...] = ()
+    #: The words of the format's own its term is one of, which is no ontology id, each with what it
+    #: stands for, or nothing when the word says it.
+    words: Mapping[str, str] = field(default_factory=dict)
     #: Whether a claim that gives it a value always has a term, because code reads the word. The
     #: word is then enough, and the claim may have no text.
     needs_term: bool = False
+    #: What a sample has when no text raises the point: one of ``words``, or ``na``. ``None`` for a
+    #: label where silence is a gap, and Jev says which one.
+    default: str | None = None
+    #: For a label with a default, when a sample's claim is unknown, as Jev is told.
+    open: str | None = None
     #: A text, folded to lower case, whose id code maps on its own.
     ids: Mapping[str, str] = field(default_factory=dict)
     #: A text, folded to lower case, whose term code finds by names of its own, the first
@@ -59,6 +65,14 @@ class LabelRow:
     named_by: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: An example of a sample it does not apply to, as Jev is told.
     na: str | None = None
+
+    @property
+    def explained(self) -> str:
+        """What the label holds, and what each of its words stands for, as the writer is told."""
+        meanings = [f"{word} for {means}" for word, means in self.words.items() if means]
+        if not meanings:
+            return self.holds
+        return f"{self.holds}: {'; '.join(meanings)}; na for {self.na}"
 
     def vocabulary_for(self, taxid: str | None) -> str | None:
         """The vocabulary its terms come from for a sample of species ``taxid``."""
@@ -85,31 +99,46 @@ LABELS: tuple[LabelRow, ...] = (
     ),
     LabelRow(
         "assay",
-        "the kind of sequencing experiment, such as RNA-Seq, ChIP-Seq or ATAC-seq",
+        "the technology of this library alone, as exactly as the sources name it, such as 10x 3' v3, "
+        "QuantSeq or ChIP-Seq; RNA-Seq when they name nothing more exact, or only a kit for ordinary "
+        "RNA-seq, such as TruSeq",
         topic="Assay",
         vocabulary="efo",
     ),
     LabelRow(
         "rna_type",
-        "which RNA went into the library: whole_cell for RNA of whole cells or tissue, nuclear for "
-        "RNA of nuclei, ribosome_bound for mRNA bound to ribosomes, cell_part for mRNA of one part "
-        "of the cell, tags for no RNA of the cells but only sample tags, antibody tags or guides, "
-        "and other for any other RNA, such as small RNA; na for a library of DNA",
+        "which RNA went into the library",
         topic="Assay",
-        words=("whole_cell", "nuclear", "ribosome_bound", "cell_part", "other", "tags"),
+        words={
+            "whole_cell": "RNA of whole cells or tissue",
+            "nuclear": "RNA of nuclei, also when the technology takes only nuclei, as 10x Multiome does",
+            "ribosome_bound": "mRNA bound to ribosomes, as in TRAP-seq, RiboTag and polysome RNA",
+            "cell_part": "mRNA of one part of the cell, such as synaptosomes or axons",
+            "other": "any other RNA, such as small RNA, ribosome footprints, RNA labelled with 4sU, "
+            "or only chosen genes",
+            "tags": "no RNA of the cells, only sample tags, antibody tags or guides",
+        },
         needs_term=True,
+        default="whole_cell",
+        open="the text raises another kind of RNA and leaves open whether this library holds it",
         na="a library of DNA, such as ATAC-seq",
     ),
     LabelRow(
         "sample_mark",
-        "what tells the samples of one library apart: second_library for tags in another library, "
-        "cell_barcode for a part of the cell barcode, genotype for the genotype of each cell, and "
-        "sample_barcode for a barcode of its own in the read; na for a library of one sample",
+        "what tells the samples of one library apart",
         topic="Assay",
         factor=False,
         many_terms=True,
-        words=("second_library", "cell_barcode", "genotype", "sample_barcode"),
+        words={
+            "second_library": "tags in another library, as in cell hashing or a CRISPR screen",
+            "cell_barcode": "a part of the cell barcode, as in SPLiT-seq or on-chip multiplexing",
+            "genotype": "the genotype of each cell",
+            "sample_barcode": "a barcode of its own in the read, as in DRUG-seq or 10x Flex",
+        },
         needs_term=True,
+        default="na",
+        open="the text names a way to mark samples, such as a tagging kit, and leaves open whether "
+        "the files were split by sample",
         na="a library that holds one sample, or whose files were split by sample",
     ),
     LabelRow(
@@ -143,13 +172,15 @@ LABELS: tuple[LabelRow, ...] = (
         factor=False,
         many_terms=True,
         vocabulary="ncbitaxon",
+        default="na",
+        open="the text raises a second species and leaves open whether it is in this library",
         na="a library with one species in it",
     ),
     LabelRow(
         "sex",
         "the sex: female, male, hermaphrodite or mixed",
         topic="Organism",
-        words=("female", "male", "hermaphrodite", "mixed"),
+        words=dict.fromkeys(("female", "male", "hermaphrodite", "mixed"), ""),
     ),
     LabelRow("age", "the age, with a number and a unit", topic="Organism", number=True),
     LabelRow(
@@ -196,12 +227,14 @@ LABELS: tuple[LabelRow, ...] = (
     ),
     LabelRow(
         "parental_copies",
-        "apart when the study counts the two parental copies of each gene apart in this library; "
-        "na for every other library",
+        "whether the study counts the two parental copies of each gene apart in this library",
         topic="Organism",
         factor=False,
-        words=("apart",),
+        words={"apart": "a library whose study does, as for allele-specific expression"},
         needs_term=True,
+        default="na",
+        open="a cross with a wild-derived strain, and the text leaves open whether the study counts "
+        "the two copies apart",
         na="a library whose study uses only total counts",
     ),
     LabelRow(
