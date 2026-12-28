@@ -274,8 +274,8 @@ class DatasetProvenance(BaseModel):
     #: written before it has nothing to gate against, so compose must either refuse a manifest it
     #: should read or skip the gate in silence.
     #:
-    #: Empty on a manifest written before this field existed, which is why every reader goes through
-    #: :meth:`reads_in_run` rather than indexing the dict.
+    #: The format check asks for one count for each data file. A manifest in memory can lack them,
+    #: which is why every reader goes through :meth:`reads_in_run` rather than indexing the dict.
     estimated_reads: dict[Sha256, Annotated[int, Field(ge=0)]] = Field(default_factory=dict)
 
     def reads_in_run(self, file_shas: Iterable[str]) -> int | None:

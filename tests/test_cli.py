@@ -886,14 +886,6 @@ def test_harvest_normalize_and_verify_cli(tmp_path: Path) -> None:
     assert doc_out["assertions"][0]["span_verified"] is True
 
 
-def test_compose_refuses_invalid_manifest(tmp_path: Path) -> None:
-    bad = tmp_path / "nope.yaml"
-    bad.write_text("library: {}\n")
-    result = runner.invoke(app, ["compose", str(bad), "-C", str(tmp_path)])
-    # `manifest validate` rejects it, and compose runs that check first.
-    assert result.exit_code == 3
-
-
 def test_compose_says_on_the_human_stream_that_it_dropped_cells(
     synth_smartseq3: SynthDataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

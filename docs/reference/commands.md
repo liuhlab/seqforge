@@ -61,8 +61,8 @@ it may spend, required) and `--keys` (a file of Series ids, one per line).
 | `seqforge verdicts validate` | Check one [verdict file](../formats/library-verdicts.md) against its format. No command writes that file yet | |
 
 Every command that reads a manifest, `report` included, checks it first as `manifest validate` does.
-It exits 3 on a manifest that changed after `manifest fill` wrote it. `manifest hash` still prints
-both hashes of such a file.
+It exits 3 on a manifest whose `library` or `experiment` changed after `manifest fill` wrote it.
+`manifest hash` still prints both hashes of such a file.
 
 [Compile step by step](../tutorials/step-by-step.md) runs these in order on a real dataset.
 

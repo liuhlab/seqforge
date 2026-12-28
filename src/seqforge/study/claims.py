@@ -31,7 +31,7 @@ SOURCES = {
 
 #: The records that can speak for any sample: a Series', a project's, and one of the Sequence Read
 #: Archive, because no file says which of its samples a sequencing run belongs to.
-_FOR_ANY_SAMPLE = re.compile(r"each_sample|GSE[0-9]+|PRJ[A-Z]+[0-9]+|[SED]R[A-Z][0-9]+")
+_FOR_ANY_SAMPLE = re.compile(r"each_sample|GSE[0-9]+|PRJ[A-Z]{2}[0-9]+|[SED]R[RXPS][0-9]+")
 
 #: Why a backing mark's text cannot be blank, for the marks every file kind allows.
 _BLANK = {
@@ -99,7 +99,7 @@ def _keys_written_twice(
 
 
 def load(text: str) -> tuple[object, list[dict[str, str]]]:
-    """A study file's text as content, and why it cannot be taken as content at all.
+    """A file's text as content, and why it cannot be taken as content at all.
 
     YAML keeps the last of two equal keys and says nothing, which would drop a sample's row or a
     passage unseen. So a key written twice in one mapping is a problem here, named by its field.

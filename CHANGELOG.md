@@ -59,9 +59,9 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   writes `manifest.draft.yaml`, lists the `problems` and exits 3. The file is also shorter: a short
   list or a small group of fields takes one line.
 - Every command that reads a manifest now runs that check first: `compose`, `run`, `processing new`,
-  `processing validate --dataset`, `project metadata` and `report`. Each exits 3 on a manifest that
-  changed after `manifest fill` wrote it, or that has no `format: 1` line, and says how to correct
-  it. Until now they used such a file without a word. `manifest hash` still prints both hashes. The
+  `processing validate --dataset`, `project metadata` and `report`. Each exits 3 on a manifest whose
+  `library` or `experiment` changed after `manifest fill` wrote it, or that has no `format: 1` line,
+  and says how to correct it. Until now they used such a file without a word. `manifest hash` still prints both hashes. The
   hook that runs after an agent edits a manifest answers `block` and names `manifest fill`.
 - When bulk RNA-seq wins a run, seqforge now runs five checks before the run compiles as bulk.
   They look for a library that pools many samples behind a barcode inside a read, such as

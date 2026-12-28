@@ -46,8 +46,8 @@ _HOOK_PROBLEMS = 5
 def hook_post_tool_use() -> None:
     """After any manifest edit, re-run `manifest validate`. The model does not grade its own work.
 
-    A manifest that `manifest fill` wrote holds the hash of its own content, so an edit of a value in
-    it is answered with `block`. Exit 0 always: the decision travels in the JSON.
+    A manifest that `manifest fill` wrote holds the hash of its `library` and `experiment`, so an edit
+    of a value there is answered with `block`. Exit 0 always: the decision travels in the JSON.
     """
     from ..hooks import post_tool_use_targets
 

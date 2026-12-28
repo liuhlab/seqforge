@@ -672,7 +672,7 @@ def manifest_validate(
     """
     with _manifest_refusals():
         check = check_manifest(manifest_path)
-    _emit(_StageOut(check.verdict(), 0 if check.valid else 3))
+    _emit(_StageOut(check.answer(), 0 if check.valid else 3))
 
 
 @manifest_app.command("hash")
@@ -687,7 +687,7 @@ def manifest_hash_cmd(
     with _manifest_refusals():
         check = check_manifest(manifest_path)
         if check.manifest is None:
-            raise ManifestRefused(check.verdict(), 3)
+            raise ManifestRefused(check.answer(), 3)
     manifest = check.manifest
     content = dataset_content_hash(manifest)
     typer.echo(
