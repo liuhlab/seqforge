@@ -176,9 +176,22 @@ what each sample was: its tissue, its treatment, its age. A study's reading hold
 When you name a study folder with `--study`, the compile joins that folder's `reading.yaml` into
 `sample_metadata.tsv`. The two meet on the BioSample accession: the manifest sample's accession,
 and the `biosample_accession` that the reading's row copied from its GEO record. The table gains
-one column per factor and per label that varies across the samples, plus `reading_hash`, which
-names the reading it came from. A label that is the same for every sample tells no samples apart,
-so it gets no column.
+these columns:
+
+- one for each factor, and one for each label that varies across the samples;
+- `rna_type`, `reading_assay`, `target`, `cell_type`, `control_type` and `strain`, each one whenever
+  a sample in the table has a value for it;
+- `reading_hash`, which names the reading that the labels came from.
+
+You need the six labels in the middle to know what the counts mean. So they have a column even when
+every sample shares the value. `na` and `unknown` are not values: a label that is `na` for every
+sample has no column. Any other label that is the same for every sample tells no samples apart, so it
+gets no column either. The reading's `assay` goes into `reading_assay`, because the table's own
+`assay` column holds the technology that the compile found.
+
+A cell shows the sample's level when the label is a factor, and otherwise the value in the reading's
+words. In `rna_type` and `sample_mark`, the label's fixed word comes before the words of the source,
+as in `ribosome_bound: EGFP-L10a pulldown`.
 
 The join never changes the manifest or its hash, and it never stops a compile. Each mismatch is a
 warning:
