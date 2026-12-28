@@ -143,7 +143,7 @@ quantseq™ 3’mrna-seq	support_list	QuantSeq
 lexogen quant-seq library prep	support_list	QuantSeq
 nebnext® single cell/low input rna library	support_list	NEBNext Single Cell/Low Input
 nebnext low input rna library prep kit	support_list	NEBNext Single Cell/Low Input
-smart-3seq	-	-
+smart-3seq	technology_names	Smart-3SEQ
 10x Multiome ATAC-seq	support_list	10x Multiome, ATAC
 Multiome scATAC-seq	support_list	10x Multiome, ATAC
 10x Multiome snATAC-seq	general_names	10x Multiome
@@ -227,3 +227,16 @@ single-nucleus ATAC (10x)	technology_names	single-cell ATAC-seq
 direct RNA-seq	technology_names	long-read RNA-seq
 direct RNA sequencing	technology_names	long-read RNA-seq
 snRNA-seq DroNc-seq	technology_names	DroNc-seq
+Smart-3-seq	technology_names	Smart-3SEQ
+SMART-Seq v4 3' DE Kit	technology_names	SMART-Seq 3' DE
+SMART-Seq mRNA 3′ DE	technology_names	SMART-Seq 3' DE
+Smart-seq-total	technology_names	Smart-seq-total
+scifi-RNA-seq (combinatorial indexing)	technology_names	scifi-RNA-seq
+sci-Plex (combinatorial indexing)	technology_names	sci-Plex
+TCRs, 10x 5' v2	technology_names	V(D)J
+B cell receptors 10x 5'	technology_names	V(D)J
+exosomes RNA-seq	technology_names	extracellular vesicle RNA-seq
+10x VisiumHD	technology_names	10x Visium
+Smart-seq 3 sequencing	support_list	Smart-seq3
+SMART-Seq v4 Ultra Low Input RNA Kit for Sequencing	support_list	SMART-Seq
+metabolic labeling RNA-seq	technology_names	4sU labelling

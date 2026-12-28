@@ -115,7 +115,7 @@ reads alone are not enough, because almost any library without a cell barcode fi
 | The reads fit | The records say | Verdict | Example |
 | --- | --- | --- | --- |
 | one line | the same technology | process | GSE234962. Its reads are 10x 3' v3, the archive files it as RNA-Seq, and the text says 10x |
-| the bulk line | only RNA-Seq | process | most easy studies |
+| the bulk line | only RNA-Seq | process | most bulk RNA-seq studies |
 | the bulk line | a method or a kind of RNA that is not on the list | refuse | GSE128273, NASC-seq |
 | no line | anything | refuse | GSE131351, sci-fate |
 | two lines | nothing that tells the two apart | ask | GSE126954, 10x 3' v2 or 5' v2 |
