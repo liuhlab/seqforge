@@ -5,7 +5,7 @@
 
 Each table stands between ``<!-- table: NAME -->`` and ``<!-- end of table -->``. The script changes
 nothing else on the page, so the text around a table is written by hand. A test in
-``tests/test_support_list.py`` fails when the page and ``src/seqforge/kb/support_list.yaml`` differ.
+``tests/test_kb_support.py`` fails when the page and ``src/seqforge/kb/support_list.yaml`` differ.
 """
 
 from __future__ import annotations

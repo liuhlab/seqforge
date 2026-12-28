@@ -115,7 +115,7 @@ Ovation RNA-seq	support_list	Ovation
 NuGEN Ovation RNA-Seq System V2	support_list	Ovation
 bulk RNA-seq	support_list	Bulk RNA-seq
 bulk RNAseq	support_list	Bulk RNA-seq
-paired-end RNA-seq	support_list	Bulk RNA-seq
+paired-end RNA-seq	general_names	RNA-seq
 RNA-Seq	general_names	RNA-seq
 RNAseq	general_names	RNA-seq
 RNA sequencing	general_names	RNA-seq
@@ -240,3 +240,28 @@ exosomes RNA-seq	technology_names	extracellular vesicle RNA-seq
 Smart-seq 3 sequencing	support_list	Smart-seq3
 SMART-Seq v4 Ultra Low Input RNA Kit for Sequencing	support_list	SMART-Seq
 metabolic labeling RNA-seq	technology_names	4sU labelling
+paired-end single-cell RNA-seq	general_names	single-cell RNA-seq
+SPLiT-seq paired-end RNA-seq	support_list	SPLiT-seq, as published in 2018
+CUT and Tag-seq	technology_names	CUT&Tag
+CUTnRUN	technology_names	CUT&RUN
+SMART-Seq Total RNA Pico Input	support_list	SMART-Seq
+single-cell combinatorial indexing RNA sequencing	technology_names	sci-RNA-seq
+10x ATAC	technology_names	ATAC-seq
+BD Rhapsody ATAC	technology_names	ATAC-seq
+10x ARC ATAC-seq	support_list	10x Multiome, ATAC
+10x 3' v3 Targeted Gene Expression	technology_names	targeted RNA-seq
+BD Rhapsody Human Immune Response panel	technology_names	BD Rhapsody Targeted
+BD Rhapsody T Cell Expression Panel	technology_names	BD Rhapsody Targeted
+BD Rhapsody WTA with an AbSeq panel	support_list	BD Rhapsody whole transcriptome
+N6-methyladenosine RNA-seq	technology_names	m6A sequencing
+4-thiouridine RNA-seq	technology_names	4sU labelling
+ribosome footprints RNA-seq	technology_names	Ribo-seq
+total RNA-seq, circular RNAs	technology_names	circular RNA-seq
+miRNA RNA-seq	technology_names	small RNA-seq
+SMARTer microRNA-Seq Kit	technology_names	small RNA-seq
+10x 3' v3 long reads	technology_names	long-read RNA-seq
+RIP RNA-seq	technology_names	RIP-seq
+SLAM-QuantSeq	technology_names	SLAM-seq
+polysome-seq	support_list	polysome RNA-seq
+lncRNA sequencing	general_names	RNA-seq
+Smart-seq-total RNA-seq	technology_names	Smart-seq-total

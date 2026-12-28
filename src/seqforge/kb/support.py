@@ -10,6 +10,7 @@ chemistry a string claims.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -18,12 +19,12 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import Field, TypeAdapter, ValidationError, model_validator
+from pydantic import AfterValidator, Field, TypeAdapter, ValidationError, model_validator
 
-from .loader import list_spec_ids, load_all_specs, runnable_spec_ids
+from .loader import list_spec_ids, load_all_specs, load_spec, runnable_spec_ids
 from .match import curated_forms, most_specific_nodes
 from .schema import _Forbid
 
@@ -33,6 +34,11 @@ TECHNOLOGY_NAMES = Path(__file__).parent / "technology_names.yaml"
 #: The words of a reading's ``rna_type`` that a line may take. ``na`` is a library of DNA. The two
 #: words left out, for tag libraries and for any other RNA, are never taken.
 RnaType = Literal["whole_cell", "nuclear", "ribosome_bound", "cell_part", "na"]
+
+#: A regular expression that ignores case.
+_AnyCase = Annotated[
+    re.Pattern[str], AfterValidator(lambda p: re.compile(p.pattern, re.IGNORECASE))
+]
 
 
 class Take(_Forbid):
@@ -93,6 +99,13 @@ class SupportList(_Forbid):
     combined_references: list[CombinedReference]
     general_names: list[GeneralName]
 
+    def kits(self) -> Iterator[tuple[SupportLine, str, list[str]]]:
+        """Each kit or method that a line takes by name: the line, the name and all its spellings."""
+        for line in self.lines:
+            for take in line.takes:
+                for name, spellings in take.names.items():
+                    yield line, name, [name, *spellings]
+
 
 class TechnologyRow(_Forbid):
     """One row of ``technology_names.yaml``: something seqforge does not take.
@@ -103,9 +116,9 @@ class TechnologyRow(_Forbid):
 
     name: str
     spellings: list[str] = Field(default_factory=list)
-    pattern: re.Pattern[str] | None = None
-    #: A wording that holds this word is not this row's.
-    unless: str | None = None
+    pattern: _AnyCase | None = None
+    #: A wording that holds one of these is not this row's.
+    unless: list[str] = Field(default_factory=list)
     #: One library of this method holds several samples, told apart by a barcode inside a read.
     sample_pooled: bool = False
 
@@ -114,10 +127,6 @@ class TechnologyRow(_Forbid):
         if self.sample_pooled and self.pattern is None:
             raise ValueError(f"{self.name!r}: a sample-pooled method needs a `pattern`")
         return self
-
-    def regex(self) -> re.Pattern[str] | None:
-        """The row's pattern, compiled to ignore case."""
-        return None if self.pattern is None else re.compile(self.pattern.pattern, re.IGNORECASE)
 
 
 _ROWS = TypeAdapter(list[TechnologyRow])
@@ -153,9 +162,9 @@ def support_list_hash() -> str:
 def sample_pooled_methods() -> tuple[tuple[str, re.Pattern[str]], ...]:
     """Each sample-pooled method's name and the pattern that finds it in free text."""
     return tuple(
-        (row.name, regex)
+        (row.name, row.pattern)
         for row in technology_names()
-        if row.sample_pooled and (regex := row.regex()) is not None
+        if row.sample_pooled and row.pattern is not None
     )
 
 
@@ -198,12 +207,12 @@ def _key(spelling: str) -> str:
 
 
 def _holds(words: Sequence[str], key: str) -> bool:
-    """Whether a run of whole words spells ``key``. "Hashtag" does not hold "tag"."""
+    """Whether a run of whole words spells ``key``, or its plural. "Hashtag" does not hold "tag"."""
     for start in range(len(words)):
         run = ""
         for word in words[start:]:
             run += word
-            if run == key:
+            if run in (key, f"{key}s"):
                 return True
             if not key.startswith(run):
                 break
@@ -248,30 +257,41 @@ def _stopped_by(text: str, words: Sequence[str]) -> str | None:
     """The row of the table of names that ``text`` holds, by the longest spelling it holds."""
     hits: list[tuple[int, str]] = []
     for row in technology_names():
-        if row.unless is not None and _holds(words, _key(row.unless)):
+        if any(_holds(words, _key(word)) for word in row.unless):
             continue
         keys = [key for key in map(_key, (row.name, *row.spellings)) if _holds(words, key)]
-        if (regex := row.regex()) is not None and (match := regex.search(text)) is not None:
+        if row.pattern is not None and (match := row.pattern.search(text)) is not None:
             keys.append(_key(match.group()))
         hits.extend((len(key), row.name) for key in keys)
     return max(hits, key=lambda hit: hit[0])[1] if hits else None
 
 
+def _entries_named(text: str) -> dict[str, str]:
+    """The entries that ``text`` names best, each with the alias that it holds.
+
+    A descriptive alias names nothing here. "Paired-end RNA-seq" is as true of a single-cell library,
+    so it must not give one the bulk line.
+    """
+    return {
+        entry: alias
+        for entry, alias in most_specific_nodes(text).items()
+        if alias not in load_spec(entry).identity.descriptive_aliases
+    }
+
+
 def _listed(words: Sequence[str]) -> Technology | None:
     """The one line that ``words`` name, by a chemistry of it or by a kit or method it takes."""
     text = " ".join(words)
-    nodes = most_specific_nodes(text)
-    if not nodes:
+    named = _entries_named(text)
+    if not named:
         # Some aliases exist only with the prime spelled out, such as "single cell 3-prime v3".
-        spelled_out = most_specific_nodes(text.replace("'", "-prime"))
-        nodes = {node: form for node, form in spelled_out.items() if "prime" in form}
-    lines = [line for line in support_list().lines if not nodes.keys().isdisjoint(line.entries)]
+        spelled_out = _entries_named(text.replace("'", "-prime"))
+        named = {entry: alias for entry, alias in spelled_out.items() if "prime" in alias}
+    lines = [line for line in support_list().lines if not named.keys().isdisjoint(line.entries)]
     kits = [
         (len(key), name, line)
-        for line in support_list().lines
-        for take in line.takes
-        for name, spellings in take.names.items()
-        for key in map(_key, (name, *spellings))
+        for line, name, spellings in support_list().kits()
+        for key in map(_key, spellings)
         if _holds(words, key)
     ]
     kit = max(kits, key=lambda hit: hit[0], default=None)
@@ -318,7 +338,7 @@ def support_problems() -> list[str]:
         rows = _ROWS.validate_python(_data(TECHNOLOGY_NAMES))
     except (ValidationError, yaml.YAMLError) as exc:
         return [f"{TECHNOLOGY_NAMES.name}: {exc}"]
-    return [*_entry_problems(listed), *_assembly_problems(listed), *_home_problems(listed, rows)]
+    return [*_entry_problems(listed), *_species_problems(listed), *_home_problems(listed, rows)]
 
 
 def _entry_problems(listed: SupportList) -> Iterator[str]:
@@ -340,17 +360,26 @@ def _entry_problems(listed: SupportList) -> Iterator[str]:
             yield f"the entry {entry!r} is on {times} lines, and it belongs on one"
 
 
-def _assembly_problems(listed: SupportList) -> Iterator[str]:
+def _species_problems(listed: SupportList) -> Iterator[str]:
+    """A taxid or an assembly that is not the species'. The species check accepts each pair of them."""
     # Imported here, because `resolve` and most commands read the KB and never this check.
     from genome.assembly.metadata import assembly_metadata
 
-    # The species check accepts each pair that this file names, so a pair must be right.
+    from ..io import taxonomy
+
     for row in listed.species:
         for assembly in row.assemblies:
-            species = assembly_metadata(assembly).species
-            if species != row.name:
-                says = f"lists for {species}" if species else "does not list with a species"
-                yield f"{row.name} names the assembly {assembly!r}, which liulab-genome {says}"
+            pinned = assembly_metadata(assembly)
+            if pinned.species != row.name:
+                of = f"lists for {pinned.species}" if pinned.species else "does not list"
+                yield f"{row.name} names the assembly {assembly!r}, which liulab-genome {of}"
+            elif row.taxid != pinned.ncbi_taxid:
+                # The assembly can be a strain's, and then the name has to lead to the taxid.
+                named = pinned.ncbi_taxid
+                with contextlib.suppress(taxonomy.TaxonomyUnavailable):
+                    named = taxonomy.resolve(row.name, offline=True)
+                if row.taxid != named:
+                    yield f"{row.name} has the taxid {row.taxid}, and {named} is right"
 
 
 def _home_problems(listed: SupportList, rows: Sequence[TechnologyRow]) -> Iterator[str]:
@@ -358,10 +387,8 @@ def _home_problems(listed: SupportList, rows: Sequence[TechnologyRow]) -> Iterat
     homes = [
         *((f"the entry {t!r}", curated_forms(t, spec)) for t, spec in load_all_specs().items()),
         *(
-            (f"{name!r}, which {line.technology!r} takes", [name, *spellings])
-            for line in listed.lines
-            for take in line.takes
-            for name, spellings in take.names.items()
+            (f"{name!r}, which {line.technology!r} takes", spellings)
+            for line, name, spellings in listed.kits()
         ),
         *((f"the general name {g.name!r}", [g.name, *g.spellings]) for g in listed.general_names),
         *((f"the row {row.name!r}", [row.name, *row.spellings]) for row in rows),
@@ -373,8 +400,9 @@ def _home_problems(listed: SupportList, rows: Sequence[TechnologyRow]) -> Iterat
             if other != number:
                 yield f"the spelling {spelling!r} has two homes: {homes[other][0]} and {home}"
             for row in rows:
-                regex = row.regex()
-                if regex and home != f"the row {row.name!r}" and regex.search(_normal(spelling)):
+                if row.pattern is None or home == f"the row {row.name!r}":
+                    continue
+                if row.pattern.search(_normal(spelling)):
                     yield f"the spelling {spelling!r} of {home} matches the pattern of {row.name!r}"
 
 
@@ -417,6 +445,16 @@ def support_tables() -> dict[str, str]:
         "species": _table(
             ("Species", "Reference genomes"),
             ((f"*{row.name}*", ", ".join(row.assemblies)) for row in listed.species),
+        ),
+        "combined references": _table(
+            ("Species in one library", "The entry that can use their reference"),
+            (
+                (
+                    " with ".join(f"*{name}*" for name in reference.species),
+                    ", ".join(f"`{entry}`" for entry in reference.entries),
+                )
+                for reference in listed.combined_references
+            ),
         ),
     }
 

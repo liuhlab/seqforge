@@ -65,7 +65,7 @@ lines:
     names:
       TRAP-seq: [TRAP, translating ribosome affinity purification]
       RiboTag: [RiboTag-seq]
-      polysome RNA-seq: [polysome profiling]
+      polysome RNA-seq: [polysome-seq, polysome profiling]
     metadata: what was enriched, how, and from which cells
   - rna_type: cell_part
     kind: mRNA from one part of the cell, such as cytoplasm, synaptosomes or axons
@@ -107,4 +107,4 @@ general_names:
   spellings: [scRNA-seq, single-cell RNA sequencing, CITE-seq, Perturb-seq, CROP-seq]
   entries: [10x-3p-gex-v3, 10x-5p-gex-v2, 10x-multiome-gex, bd-rhapsody-wta, splitseq, smartseq3]
 - name: RNA-seq
-  spellings: [RNA sequencing, mRNA-seq, mRNA sequencing, transcriptome sequencing, mRNA, total RNA, ssRNA-seq, lncRNA-seq]
+  spellings: [RNA sequencing, mRNA, total RNA, lncRNA, ssRNA-seq, transcriptome sequencing]

@@ -70,7 +70,8 @@ def test_every_spelling_finds_its_own_home() -> None:
     """Each spelling has one home, so asking for it leads back there and nowhere else.
 
     `kb lint` finds two homes that write the same spelling. This also finds a spelling that another
-    place takes first, as a row "single cell" would take the alias "single cell 3-prime v3".
+    place takes first, as a row "single cell" would take the alias "single cell 3-prime v3". An
+    entry's descriptive aliases are left out: they are as true of other technologies.
     """
     listed = kb.support_list()
     line_of = {entry: line.technology for line in listed.lines for entry in line.entries}
@@ -78,7 +79,7 @@ def test_every_spelling_finds_its_own_home() -> None:
         *(
             (
                 line_of[tech_id],
-                [tech_id, *spec.identity.aliases, *spec.identity.descriptive_aliases],
+                [tech_id, *spec.identity.aliases],
             )
             for tech_id, spec in kb.load_all_specs().items()
         ),
@@ -139,6 +140,18 @@ def test_every_spelling_finds_its_own_home() -> None:
             lambda data: data["species"][0]["assemblies"].append("mm39"),
             "'mm39', which liulab-genome lists for Mus musculus",
             id="the-assembly-of-another-species",
+        ),
+        pytest.param(
+            "SUPPORT_LIST",
+            lambda data: data["species"][1].update(taxid=10116),
+            "Mus musculus has the taxid 10116, and 10090 is right",
+            id="the-taxid-of-another-species",
+        ),
+        pytest.param(
+            "SUPPORT_LIST",
+            lambda data: data["species"][3].update(taxid=10090),
+            "Saccharomyces cerevisiae has the taxid 10090, and 4932 is right",
+            id="a-wrong-taxid-where-the-assembly-is-of-a-strain",
         ),
         pytest.param(
             "SUPPORT_LIST",

@@ -103,8 +103,16 @@ with an address and a checksum. By the rule, seqforge refuses a library of any o
 refusal names the species. To add one, pin its genome in that package first, then add a row to the
 support list. The macaque genome has no mitochondrion, so macaque counts hold no mitochondrial genes.
 
-Two species in one library need a pinned reference built from both genomes. Today the only one is
-*C. elegans* with *E. coli* HT115, and only the Smart-seq3 pipeline can use it.
+Two species in one library need a pinned reference built from both genomes. These species have one,
+and only the pipeline of the entry beside them can use it. The *E. coli* in it is strain HT115.
+
+<!-- table: combined references -->
+
+| Species in one library | The entry that can use their reference |
+| --- | --- |
+| *Caenorhabditis elegans* with *Escherichia coli* | `smartseq3` |
+
+<!-- end of table -->
 
 ### Match a library to a line
 
