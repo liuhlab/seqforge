@@ -51,6 +51,7 @@ nav:
   - How it works:
       - Understanding a study: how-it-works/study.md
       - From FASTQ files to a pipeline: how-it-works/compiler.md
+      - When seqforge refuses a library: how-it-works/refusal.md
       - Why you can trust the output: how-it-works/trust.md
   - Use it:
       - Read your own studies: guides/read-studies.md
