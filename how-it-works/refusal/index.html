@@ -1578,8 +1578,7 @@ for the library.</p>
 <li><strong>Only what the support list names is processed.</strong> The support list has a line for each technology,
   with the kinds of RNA that the line takes, and a table of species. A line can have a condition of
   its own. For example, SPLiT-seq passes only with one sample per library. The
-  <a href="../../kb/">knowledge base page</a> lists the technologies. It does not list the kinds of RNA,
-  the species or the conditions.</li>
+  <a href="../../kb/#what-seqforge-processes">knowledge base page</a> shows the whole list.</li>
 <li><strong>Each library is judged on its own.</strong> A study with one library to refuse still gets its ordinary
   libraries processed.</li>
 <li><strong>A missed refusal is the worst error.</strong> Its numbers look normal, and nobody looks again.</li>
@@ -1881,13 +1880,14 @@ carry no other. The second number says how many libraries one addition would let
 also gives the number of studies, because one study can hold hundreds of libraries. GSE128273 has 784
 samples.</p>
 <h3 id="how-a-technology-gets-its-name">How a technology gets its name<a class="headerlink" href="#how-a-technology-gets-its-name" title="Permanent link">&para;</a></h3>
-<p>One table gives each technology and each kind of RNA a standard name, and lists the other ways to
-write it. Code looks the name up there. When the table lacks a name, the verdict keeps the wording of
-the record until a person adds it.</p>
-<p>A row of the table can stop a library, and it never lets one through. A record can write a name that
-is not on the support list together with one that is. The name that is not on the list then wins, so
-<code>10x 5' V(D)J</code> is V(D)J and not 10x 5' gene expression. seqforge refuses a technology that is not on
-the support list, whether or not the table has its name.</p>
+<p>The support list names each technology that seqforge takes. The table of names holds technologies and
+kinds of RNA that it does not take. Both give the standard name and the other ways to write it, and
+code looks the name up there. When neither has a name, the verdict keeps the wording of the record
+until a person adds it.</p>
+<p>A row of the table of names can stop a library, and it never lets one through. A record can write a
+name that is not on the support list together with one that is. The name that is not on the list then
+wins, so <code>10x 5' V(D)J</code> is V(D)J and not 10x 5' gene expression. seqforge refuses a technology that
+is not on the support list, whether or not the table of names has it.</p>
 <p>When the reads fit no line and no record names a technology, the name is <code>unknown</code>. A species goes by
 its scientific name.</p>
 <h2 id="when-seqforge-asks">When seqforge asks<a class="headerlink" href="#when-seqforge-asks" title="Permanent link">&para;</a></h2>

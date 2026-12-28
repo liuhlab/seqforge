@@ -793,6 +793,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#put-the-entry-on-the-support-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Put the entry on the support list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-the-self-test" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1449,6 +1460,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#put-the-entry-on-the-support-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Put the entry on the support list
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-the-self-test" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1642,25 +1664,41 @@ it would claim them on the cheap checks alone. An overlap you did not declare fa
 Declare each one on both entries. A plain paired-end entry, <code>bulk-rnaseq</code>, accepts almost any pair of
 reads, so a new barcoded entry usually needs a <code>processing_divergent</code> edge to it, told apart by
 <code>onlist</code>.</p>
+<h2 id="put-the-entry-on-the-support-list">Put the entry on the support list<a class="headerlink" href="#put-the-entry-on-the-support-list" title="Permanent link">&para;</a></h2>
+<p><code>src/seqforge/kb/support_list.yaml</code> says which technologies seqforge processes, and with which kinds
+of RNA. An entry with a pipeline has to be on exactly one line. Add its id to the line of its
+technology, or write a new line:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">technology</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">My new method</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">entries</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">my-new-method</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">takes</span><span class="p">:</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">rna_type</span><span class="p">:</span><span class="w"> </span><span class="nv">whole_cell</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># RNA of whole cells or tissue</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">rna_type</span><span class="p">:</span><span class="w"> </span><span class="nv">nuclear</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># RNA of nuclei</span>
+</code></pre></div>
+<p>If <code>src/seqforge/kb/technology_names.yaml</code> has a row for the method, delete that row. The file names
+what seqforge does not take, and a row in it stops the method. Then write the tables of the
+<a href="../../kb/">knowledge base page</a> again:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span><span class="nb">test</span><span class="w"> </span>python<span class="w"> </span>scripts/write_support_page.py
+</code></pre></div>
 <h2 id="run-the-self-test">Run the self-test<a class="headerlink" href="#run-the-self-test" title="Permanent link">&para;</a></h2>
 <p>These run on your machine and need nothing else.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>seqforge<span class="w"> </span>kb<span class="w"> </span>lint<span class="w">                       </span><span class="c1"># every spec against the schema</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>pixi<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>seqforge<span class="w"> </span>kb<span class="w"> </span>roundtrip<span class="w"> </span>&lt;technology-id&gt;<span class="w">  </span><span class="c1"># declared == recovered</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>pixi<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>seqforge<span class="w"> </span>kb<span class="w"> </span>show<span class="w"> </span>&lt;technology-id&gt;<span class="w">       </span><span class="c1"># read it back as seqforge loaded it</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>seqforge<span class="w"> </span>kb<span class="w"> </span>lint<span class="w">                       </span><span class="c1"># every spec, and the support list</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>pixi<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>seqforge<span class="w"> </span>kb<span class="w"> </span>roundtrip<span class="w"> </span>&lt;technology-id&gt;<span class="w">  </span><span class="c1"># declared == recovered</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>pixi<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>seqforge<span class="w"> </span>kb<span class="w"> </span>show<span class="w"> </span>&lt;technology-id&gt;<span class="w">       </span><span class="c1"># read it back as seqforge loaded it</span>
 </code></pre></div>
 <ul>
 <li><code>kb lint</code> checks every entry against the schema. It fails at the line where a typo or an unknown
-  word sits, and on any counting setting in <code>backend.params</code>. It exits 3 if any entry is invalid.</li>
+  word sits, and on any counting setting in <code>backend.params</code>. It also checks the support list, and
+  names an entry with a pipeline that is on no line. It exits 3 if anything is invalid.</li>
 <li><code>kb roundtrip</code> writes synthetic reads from your <code>reads</code> section, runs them through the same code
   that reads real files, and compares what comes back with what you declared. It exits 3 on any
   difference. A linker sequence one base longer than its window shifts every later element, and
   this is where that shows.</li>
 </ul>
 <p>Then run the tests that compare entries in pairs:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span><span class="nb">test</span><span class="w"> </span>pytest<span class="w"> </span>tests/test_kb.py<span class="w"> </span>-k<span class="w"> </span><span class="s2">&quot;confusable or biconditional&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span><span class="nb">test</span><span class="w"> </span>pytest<span class="w"> </span>tests/test_kb.py<span class="w"> </span>-k<span class="w"> </span><span class="s2">&quot;confusable or biconditional&quot;</span>
 </code></pre></div>
 <p>They report each pair of entries whose reads overlap with no declared relationship. They pick up a
-new entry because its folder exists, so there is nothing to register.</p>
+new entry because its folder exists.</p>
 <h2 id="before-you-open-a-pull-request">Before you open a pull request<a class="headerlink" href="#before-you-open-a-pull-request" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Check the entry against real reads from one public dataset. A wrong strand or a wrong barcode list
@@ -1669,7 +1707,7 @@ new entry because its folder exists, so there is nothing to register.</p>
    neighbours, what goes wrong, and a link to its scg_lib_structs page if it has one.</li>
 <li>
 <p>Run the repository's gate once:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>check
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>check
 </code></pre></div>
 </li>
 </ol>

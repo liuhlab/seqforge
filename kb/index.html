@@ -1027,15 +1027,76 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#supported-assays" class="md-nav__link">
+  <a href="#what-seqforge-processes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Supported assays
+        What seqforge processes
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Supported assays">
+    <nav class="md-nav" aria-label="What seqforge processes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-technologies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The technologies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rna-that-the-bulk-line-takes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The RNA that the bulk line takes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-species" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The species
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#match-a-library-to-a-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Match a library to a line
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-seqforge-tells-the-entries-apart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How seqforge tells the entries apart
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How seqforge tells the entries apart">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1357,15 +1418,76 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#supported-assays" class="md-nav__link">
+  <a href="#what-seqforge-processes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Supported assays
+        What seqforge processes
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Supported assays">
+    <nav class="md-nav" aria-label="What seqforge processes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-technologies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The technologies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rna-that-the-bulk-line-takes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The RNA that the bulk line takes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-species" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The species
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#match-a-library-to-a-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Match a library to a line
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-seqforge-tells-the-entries-apart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How seqforge tells the entries apart
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How seqforge tells the entries apart">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1469,11 +1591,298 @@
 technology: the layout of each read, where the barcodes sit, and which barcode lists they come from.
 seqforge scores your files against every entry and picks the one the bytes match. That entry
 decides how your data is aligned.</p>
-<p>You do not choose an entry. The bytes do. This page answers "is my assay supported?", and helps you
-read seqforge's answer when it tells you what your data is. A supported assay is not always enough:
-<a href="../how-it-works/refusal/">When seqforge refuses a library</a> says which libraries not to process,
-such as one that pools several samples.</p>
-<h2 id="supported-assays">Supported assays<a class="headerlink" href="#supported-assays" title="Permanent link">&para;</a></h2>
+<p>You do not choose an entry. The bytes do. This page answers "is my library supported?", and helps you
+read seqforge's answer when it tells you what your data is.</p>
+<h2 id="what-seqforge-processes">What seqforge processes<a class="headerlink" href="#what-seqforge-processes" title="Permanent link">&para;</a></h2>
+<p>seqforge processes a library when three things hold:</p>
+<ul>
+<li>its reads and its records fit the same line of the list below</li>
+<li>its species is in <a href="#the-species">the species table</a></li>
+<li><a href="../how-it-works/refusal/">the refusal rule</a> gives no ground to refuse it, such as several samples
+  in one library</li>
+</ul>
+<p><strong>seqforge gives no verdicts yet.</strong> This list is the rule that a verdict follows. A run today can
+still compile a library that the list leaves out, with no warning. So check your library against the
+list before you trust its counts.</p>
+<h3 id="the-technologies">The technologies<a class="headerlink" href="#the-technologies" title="Permanent link">&para;</a></h3>
+<p>Each line names a technology, the RNA it takes, and a condition of its own if it has one. seqforge
+does not process RNA that the line does not name. A method that nobody thought of therefore stops,
+instead of passing as ordinary bulk RNA-seq.</p>
+<!-- table: technologies -->
+
+<table>
+<thead>
+<tr>
+<th>Technology</th>
+<th>RNA it takes</th>
+<th>Its own condition</th>
+<th>Knowledge base entries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10x Chromium 3' gene expression</td>
+<td>cells or nuclei</td>
+<td></td>
+<td><code>10x-3p-gex-v2</code>, <code>10x-3p-gex-v3</code>, <code>10x-3p-gex-v3.1</code>, <code>10x-gemx-3p-v4</code></td>
+</tr>
+<tr>
+<td>10x Chromium 5' gene expression</td>
+<td>cells or nuclei</td>
+<td></td>
+<td><code>10x-5p-gex-v2</code>, <code>10x-5p-gex-v3</code></td>
+</tr>
+<tr>
+<td>10x Multiome, gene expression</td>
+<td>nuclei</td>
+<td></td>
+<td><code>10x-multiome-gex</code></td>
+</tr>
+<tr>
+<td>10x Multiome, ATAC</td>
+<td>none, it takes open chromatin</td>
+<td></td>
+<td><code>10x-multiome-atac</code></td>
+</tr>
+<tr>
+<td>BD Rhapsody whole transcriptome</td>
+<td>cells or nuclei</td>
+<td></td>
+<td><code>bd-rhapsody-wta</code>, <code>bd-rhapsody-wta-enhanced-v1</code>, <code>bd-rhapsody-wta-enhanced-v2</code></td>
+</tr>
+<tr>
+<td>SPLiT-seq, as published in 2018</td>
+<td>cells or nuclei</td>
+<td>one sample per library</td>
+<td><code>splitseq</code></td>
+</tr>
+<tr>
+<td>Smart-seq3</td>
+<td>cells or nuclei</td>
+<td></td>
+<td><code>smartseq3</code></td>
+</tr>
+<tr>
+<td>Bulk RNA-seq</td>
+<td>the 6 kinds in the next table</td>
+<td></td>
+<td><code>bulk-rnaseq</code></td>
+</tr>
+</tbody>
+</table>
+<!-- end of table -->
+
+<p>The entry names show the versions that a line covers. <code>10x-5p-gex-v2</code> also covers 5' v1.
+<a href="#how-seqforge-tells-the-entries-apart">How seqforge tells the entries apart</a> has the read layout of
+each entry.</p>
+<p>The Multiome ATAC line is the only one that gives no counts per gene. Its pipeline writes a fragments
+file.</p>
+<h3 id="the-rna-that-the-bulk-line-takes">The RNA that the bulk line takes<a class="headerlink" href="#the-rna-that-the-bulk-line-takes" title="Permanent link">&para;</a></h3>
+<p>A library whose records name no kind of RNA counts as ordinary.</p>
+<!-- table: kinds of RNA -->
+
+<table>
+<thead>
+<tr>
+<th>Kind of RNA</th>
+<th>Kits and methods it covers by name</th>
+<th>What the metadata adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ordinary libraries, made with poly(A) selection or rRNA depletion</td>
+<td></td>
+<td>nothing</td>
+</tr>
+<tr>
+<td>Low-input kits that copy the full length</td>
+<td>SMARTer, SMART-Seq, Smart-seq2, Ovation, NEBNext Single Cell/Low Input</td>
+<td>"one cell per file", when that is so</td>
+</tr>
+<tr>
+<td>3' end kits</td>
+<td>QuantSeq, TagSeq</td>
+<td>only the 3' end was read</td>
+</tr>
+<tr>
+<td>RNA of nuclei</td>
+<td></td>
+<td>introns are not counted</td>
+</tr>
+<tr>
+<td>Ribosome-bound mRNA, as in TRAP-seq, RiboTag and polysome RNA</td>
+<td>TRAP-seq, RiboTag, polysome RNA-seq</td>
+<td>what was enriched, how, and from which cells</td>
+</tr>
+<tr>
+<td>mRNA from one part of the cell, such as cytoplasm, synaptosomes or axons</td>
+<td></td>
+<td>which part</td>
+</tr>
+</tbody>
+</table>
+<!-- end of table -->
+
+<p>With a 3' end kit such as QuantSeq, each transcript gives
+<a href="https://www.lexogen.com/quantseq-3mRNA%20sequencing/">one fragment</a>. So nobody should correct these
+counts for gene length.</p>
+<p>The bulk line does not take:</p>
+<ul>
+<li>small RNA, ribosome footprints, m6A, circular RNA or long reads</li>
+<li>RNA labelled with 4sU, which marks new RNA</li>
+<li>pooled plate methods such as QuantSeq-Pool and DRUG-seq, because one library holds several samples</li>
+<li>kits that capture chosen genes with probes or primers, and RNA from extracellular vesicles. Nobody
+  has checked these two yet.</li>
+</ul>
+<h3 id="the-species">The species<a class="headerlink" href="#the-species" title="Permanent link">&para;</a></h3>
+<!-- table: species -->
+
+<table>
+<thead>
+<tr>
+<th>Species</th>
+<th>Reference genomes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>Homo sapiens</em></td>
+<td>hg38, hg19</td>
+</tr>
+<tr>
+<td><em>Mus musculus</em></td>
+<td>mm39, mm10</td>
+</tr>
+<tr>
+<td><em>Caenorhabditis elegans</em></td>
+<td>ce11</td>
+</tr>
+<tr>
+<td><em>Saccharomyces cerevisiae</em></td>
+<td>sacCer3</td>
+</tr>
+<tr>
+<td><em>Drosophila melanogaster</em></td>
+<td>BDGP6</td>
+</tr>
+<tr>
+<td><em>Rattus norvegicus</em></td>
+<td>GRCr8</td>
+</tr>
+<tr>
+<td><em>Danio rerio</em></td>
+<td>GRCz13ab</td>
+</tr>
+<tr>
+<td><em>Arabidopsis thaliana</em></td>
+<td>TAIR10</td>
+</tr>
+<tr>
+<td><em>Macaca mulatta</em></td>
+<td>T2TMMU8</td>
+</tr>
+<tr>
+<td><em>Callithrix jacchus</em></td>
+<td>calJac240</td>
+</tr>
+<tr>
+<td><em>Pan troglodytes</em></td>
+<td>mPanTro3</td>
+</tr>
+</tbody>
+</table>
+<!-- end of table -->
+
+<p><code>liulab-genome</code>, the lab's genome package, pins the genome and the gene annotation of each species
+with an address and a checksum. By the rule, seqforge refuses a library of any other species, and the
+refusal names the species. To add one, pin its genome in that package first, then add a row to the
+support list. The macaque genome has no mitochondrion, so macaque counts hold no mitochondrial genes.</p>
+<p>Two species in one library need a pinned reference built from both genomes. These species have one,
+and only the pipeline of the entry beside them can use it. The <em>E. coli</em> in it is strain HT115.</p>
+<!-- table: combined references -->
+
+<table>
+<thead>
+<tr>
+<th>Species in one library</th>
+<th>The entry that can use their reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>Caenorhabditis elegans</em> with <em>Escherichia coli</em></td>
+<td><code>smartseq3</code></td>
+</tr>
+</tbody>
+</table>
+<!-- end of table -->
+
+<h3 id="match-a-library-to-a-line">Match a library to a line<a class="headerlink" href="#match-a-library-to-a-line" title="Permanent link">&para;</a></h3>
+<p>The reads have to fit the read layout of a line, and the records have to agree with that line. The
+records are the archive's records, the paper, the study's reading, and what a person states. The
+reads alone are not enough, because almost any library without a cell barcode fits the bulk line.</p>
+<table>
+<thead>
+<tr>
+<th>The reads fit</th>
+<th>The records say</th>
+<th>Verdict</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>one line</td>
+<td>the same technology</td>
+<td>process</td>
+<td>GSE234962. Its reads are 10x 3' v3, the archive files it as RNA-Seq, and the text says 10x</td>
+</tr>
+<tr>
+<td>the bulk line</td>
+<td>only RNA-Seq</td>
+<td>process</td>
+<td>most bulk RNA-seq studies</td>
+</tr>
+<tr>
+<td>the bulk line</td>
+<td>a method or a kind of RNA that is not on the list</td>
+<td>refuse</td>
+<td>GSE128273, NASC-seq</td>
+</tr>
+<tr>
+<td>no line</td>
+<td>anything</td>
+<td>refuse</td>
+<td>GSE131351, sci-fate</td>
+</tr>
+<tr>
+<td>two lines</td>
+<td>nothing that tells the two apart</td>
+<td>ask</td>
+<td>GSE126954, 10x 3' v2 or 5' v2</td>
+</tr>
+<tr>
+<td>one line</td>
+<td>the archive's category names a method that is not on the list, and the text names one that is</td>
+<td>ask</td>
+<td>GSE222638, filed as RIP-Seq, and the text says RiboTag</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>RNA-Seq names no line.</strong> The archive files most 10x libraries under that word, so it agrees with
+  every line that takes RNA.</li>
+<li><strong>A general name fits several lines.</strong> When the records say only "10x Genomics" or "scRNA-seq", the
+  reads pick one of the lines that the name fits.</li>
+<li><strong>The reads fit one line and the records name another.</strong> seqforge asks. It refuses in one case: the
+  records name a technology with cell barcodes, and the archive has no barcode read. For
+  <code>SRR20172077</code> in GSE208154, the barcodes are only in the depositor's BAM file.</li>
+<li><strong>The two differ only in a version on the same line.</strong> The reads decide, and seqforge asks nobody.</li>
+<li><strong>No record says what the library is.</strong> seqforge asks. An archive category of OTHER, or an empty
+  one, says nothing.</li>
+</ul>
+<h2 id="how-seqforge-tells-the-entries-apart">How seqforge tells the entries apart<a class="headerlink" href="#how-seqforge-tells-the-entries-apart" title="Permanent link">&para;</a></h2>
 <p>These are the technologies seqforge can compile today, from <code>seqforge kb list</code>. A barcode read is
 the read that carries the cell barcode and the UMI (unique molecular identifier, a random tag on
 each molecule). A barcode list is the published set of barcodes a chemistry can contain.</p>
