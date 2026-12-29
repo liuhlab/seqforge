@@ -407,17 +407,19 @@ def _binary_gates(
     return gated
 
 
-def _unmarked_binary_gates(tree: ast.Module) -> list[str]:
-    """Which tests in ``tree`` gate on an unowned binary without the ``external`` marker reaching them.
+def _unmarked_binary_gates(
+    gates: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef, list[str]]],
+) -> list[str]:
+    """Which of ``gates`` the ``external`` marker does not reach.
 
     The exact predicate ``test_every_gate_on_an_external_binary_carries_the_marker`` applies to every
     module in the test tree. Shared so its discriminator exercises the real guard, not a
-    re-implementation of it. Takes the parsed module rather than its text so the test can walk the
-    tree once and ask it two questions.
+    re-implementation of it. Takes what ``_binary_gates`` found rather than the module, so the test
+    walks each module once and asks the result two questions.
     """
     return [
         f"{fn.lineno} {fn.name} (gates on {', '.join(binaries)})"
-        for fn, binaries in _binary_gates(tree)
+        for fn, binaries in gates
         if not _is_external(fn)
     ]
 
@@ -447,15 +449,16 @@ def test_every_gate_on_an_external_binary_carries_the_marker() -> None:
     """
     tests = Path(__file__).resolve().parent
     repo = tests.parent
-    trees = {
-        py: ast.parse(py.read_text(encoding="utf-8")) for py in sorted(tests.rglob("test_*.py"))
+    gates = {
+        py: _binary_gates(ast.parse(py.read_text(encoding="utf-8")))
+        for py in sorted(tests.rglob("test_*.py"))
     }
-    assert trees, "no test module was found -- this guard would pass over a tree it cannot see"
+    assert gates, "no test module was found -- this guard would pass over a tree it cannot see"
 
     offenders = [
         f"{py.relative_to(repo).as_posix()}:{found}"
-        for py, tree in trees.items()
-        for found in _unmarked_binary_gates(tree)
+        for py, found_gates in gates.items()
+        for found in _unmarked_binary_gates(found_gates)
     ]
     assert not offenders, (
         "a test gates on a binary seqforge does not own and the `external` marker does not reach it:\n"
@@ -471,7 +474,7 @@ def test_every_gate_on_an_external_binary_carries_the_marker() -> None:
     # rather than a walk that found nothing to check. Asserted as a non-empty set of binaries rather
     # than a count or a list of test names: either of those is a number to keep in step with the
     # suite, and this is only trying to prove the walk has a subject.
-    watched = {b for tree in trees.values() for _, bins in _binary_gates(tree) for b in bins}
+    watched = {b for found_gates in gates.values() for _, bins in found_gates for b in bins}
     assert watched, (
         "no test in this tree gates on an unowned binary -- either the gates moved to a spelling this "
         "walk cannot see, or the walk broke; both leave the guard passing while it checks nothing"
@@ -501,7 +504,7 @@ def test_every_gate_on_an_external_binary_carries_the_marker() -> None:
     # also what keeps this file's own scan honest: to the parser a `which` inside a string literal is
     # a constant and never a call, so the walk above reads this file and sees none of them.
     def fires(source: str) -> bool:
-        return bool(_unmarked_binary_gates(ast.parse(source)))
+        return bool(_unmarked_binary_gates(_binary_gates(ast.parse(source))))
 
     assert fires('def test_a(tmp_path):\n    star = shutil.which("STAR")\n')  # inside the body
     assert fires(
