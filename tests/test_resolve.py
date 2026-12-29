@@ -2835,13 +2835,15 @@ def _chem_assertion(
     value: str,
     *,
     quote: str | None = None,
+    sentence: str | None = None,
     field: str = "library.chemistry",
     span_verified: bool = True,
     entailment_ok: bool = True,
 ) -> m.Assertion:
     """An assertion carrying ``value`` on ``field``, verified unless a flag is turned off.
 
-    The quote is the value itself unless ``quote`` gives the sentence that the value was read from.
+    The quote is the value itself unless ``quote`` gives another. ``sentence`` is the one that the
+    quote stands in, and an older claims file has none.
     """
     quote = value if quote is None else quote
     return m.Assertion(
@@ -2849,6 +2851,7 @@ def _chem_assertion(
         field=field,
         value=value,
         span=m.SourceSpan(doc_sha256="0" * 64, quote=quote, char_start=0, char_end=len(quote)),
+        sentence=sentence,
         span_verified=span_verified,
         entailment_ok=entailment_ok,
         llm_confidence=0.9,
@@ -2926,6 +2929,19 @@ def test_an_unverified_claim_steers_nothing(span_verified: bool, entailment_ok: 
     got = chemistry_hypothesis([_chem_assertion("10x-3p-gex-v3"), bad])
     assert got is not None
     assert got.value == "10x-3p-gex-v3"
+
+
+def test_a_context_that_a_model_wrote_stops_nothing() -> None:
+    """Only text that code found in the document can say that a library is another one.
+
+    An older claims file can hold a ``span.context`` that a model wrote and nothing checked. It still
+    loads, and an invented V(D)J in it stopped a supported library.
+    """
+    claim = _chem_assertion("10x-5p-gex-v2", quote="Chromium Next GEM Single Cell 5' Kit v2")
+    claim.span.context = "The same kit made the V(D)J libraries."
+    got = chemistry_hypothesis([claim])
+    assert got is not None
+    assert got.off_list == ()
 
 
 def _experiment_record(library_source: str | None) -> ArchiveRecord:
@@ -3058,12 +3074,13 @@ def test_a_single_cell_record_declines_the_hint_rather_than_blocking(tmp_path: P
 
 
 @pytest.mark.parametrize(
-    ("entry", "value", "quote", "named"),
+    ("entry", "value", "quote", "sentence", "named"),
     [
         pytest.param(
             "smartseq3",
             "Smart-seq3xpress",
             "Smart-seq3xpress",
+            None,
             "Smart-seq3xpress",
             id="the-claim-would-break-a-tie",
         ),
@@ -3071,6 +3088,7 @@ def test_a_single_cell_record_declines_the_hint_rather_than_blocking(tmp_path: P
             "smartseq3",
             "smartseq3",
             "Libraries were prepared with Smart-seq3xpress.",
+            None,
             "Smart-seq3xpress",
             id="only-the-quote-holds-the-name",
         ),
@@ -3078,6 +3096,7 @@ def test_a_single_cell_record_declines_the_hint_rather_than_blocking(tmp_path: P
             "bd-rhapsody-wta",
             "BD Rhapsody Targeted",
             "the BD Rhapsody Targeted mRNA kit",
+            None,
             "BD Rhapsody Targeted",
             id="the-reads-would-pass-on-their-own",
         ),
@@ -3085,23 +3104,32 @@ def test_a_single_cell_record_declines_the_hint_rather_than_blocking(tmp_path: P
             "10x-5p-gex-v2",
             "10x-5p-gex-v2",
             "Chromium Next GEM Single Cell 5' Kit v2 V(D)J",
+            None,
             "V(D)J",
             id="one-wording-holds-a-supported-name-too",
+        ),
+        pytest.param(
+            "10x-5p-gex-v2",
+            "10x-5p-gex-v2",
+            "Chromium Next GEM Single Cell 5' Kit v2",
+            "The Chromium Next GEM Single Cell 5' Kit v2 made the expression and V(D)J libraries.",
+            "V(D)J",
+            id="the-quote-is-cut-short-of-the-name",
         ),
     ],
 )
 def test_a_technology_off_the_support_list_asks_a_person_and_never_passes_as_its_namesake(
-    tmp_path: Path, entry: str, value: str, quote: str, named: str
+    tmp_path: Path, entry: str, value: str, quote: str, sentence: str | None, named: str
 ) -> None:
     """The table of names can stop a library and never lets one through, whatever the reads say.
 
     The KB reads "Smart-seq3xpress" as Smart-seq3 and "10x 5' V(D)J" as 10x 5', and harvest answers with
-    the entry's id, so often only the quote holds the refused name. Such a claim broke the tie that
-    the reads leave, and the library compiled with no warning. The reads of a BD Rhapsody Targeted
-    panel are those of the whole-transcriptome kit, so there the text is the only sign. The text can
-    also be about another library, so the resolver asks a person, and an operator's assertion of an
-    entry answers: the same reads then pass. `resolve score` takes any text as the assertion, and the
-    refused name itself is no answer.
+    the entry's id, so often only the quote holds the refused name, or only the sentence around it.
+    Such a claim broke the tie that the reads leave, and the library compiled with no warning. The
+    reads of a BD Rhapsody Targeted panel are those of the whole-transcriptome kit, so there the text
+    is the only sign. The text can also be about another library, so the resolver asks a person, and
+    an operator's assertion of an entry answers: the same reads then pass. `resolve score` takes any
+    text as the assertion, and the refused name itself is no answer.
     """
     spec = kb.load_spec(entry)
     paths = []
@@ -3112,7 +3140,8 @@ def test_a_technology_off_the_support_list_asks_a_person_and_never_passes_as_its
         write_fastq_gz(paths[-1], seqs)
     registry = registry_for(spec)
 
-    claimed = chemistry_hypothesis([_chem_assertion(value, quote=quote)])
+    claim = _chem_assertion(value, quote=quote, sentence=sentence)
+    claimed = chemistry_hypothesis([claim])
     asked = resolve_dataset(paths, registry=registry, hypothesis=claimed, use_cache=False)
     assert asked.exit_code() == 4
     [question] = [q for q in asked.result.questions if q.id == "q-technology-not-on-list"]

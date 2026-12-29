@@ -50,8 +50,9 @@ catches what span verification provably cannot: a real quote attached to a wrong
 _Avoid_: relevance, similarity, semantic match
 
 **Assertion**:
-A claim from prose that survived verification — field, value, **Span**, and the two code-owned flags
-`span_verified` and `entailment_ok`. It proposes; it is never an authority.
+A claim from prose that survived verification — field, value, **Span**, the sentence around its
+**Quote**, and the two code-owned flags `span_verified` and `entailment_ok`. It proposes; it is never
+an authority.
 _Avoid_: fact, extraction, annotation, LLM output
 
 **AssertionDraft**:

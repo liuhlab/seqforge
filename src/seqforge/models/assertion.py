@@ -62,6 +62,9 @@ class Assertion(BaseModel):
     field: str
     value: str
     span: SourceSpan
+    #: The sentence of the document that the quote stands in, cut by ``verify``. An older claims file
+    #: has none. Not ``span.context``, which a model wrote and nothing checked.
+    sentence: str | None = None
     span_verified: bool = False
     entailment_ok: bool = False
     llm_confidence: Confidence

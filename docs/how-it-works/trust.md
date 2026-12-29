@@ -60,7 +60,7 @@ seqforge does not ask in two cases:
   counts every way at once instead of asking.
 
 It asks only where the answers exclude each other: two technologies that tie and would process the
-reads differently, or a claim that names a technology seqforge does not process.
+reads differently, or a claim whose sentence names a technology seqforge does not process.
 
 ## The bytes win over prose
 
