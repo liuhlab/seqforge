@@ -250,7 +250,7 @@ the model is. In the short example, the `dose` entry of `GSM3056966` is one clai
 
 | Field | Holds |
 | --- | --- |
-| `text` | The value, in the source's own words. |
+| `text` | The value, in the source's own words. On [`assay`](#assay), a name that the source cuts short is made whole. |
 | `term` | An ontology id for the value, such as `UBERON:0002107`. Written only when the match is clear. On some labels it is one of this page's own words instead, and on three labels it can be a list. See [Which labels take a term or a value](#which-labels-take-a-term-or-a-value). |
 | `value` | For an age, a dose, a duration or a label of the study's own: the number, or a range written `[low, high]`. YAML reads `1.7e12` as text, so write `1.7e+12`. |
 | `unit` | The unit of `value`, as a short text such as `month`, `day`, `hour` or `ug/ml`. |
@@ -462,8 +462,8 @@ sources raise the point at all:
   `nuclear` for a technology that takes only nuclei, such as 10x Multiome. `sample_mark`,
   `other_species` and `parental_copies` say `na`.
 - **The sources raise it and leave it open.** The label says `unknown`, and the rule asks a person.
-  For example, the records name a tagging kit, and they do not say whether the files were split by
-  sample.
+  For example, the records name a tagging kit, no other library holds the tags, and nothing says
+  whether the files were split by sample.
 - **The sources contradict each other.** The claim lists the passages that say otherwise under
   `against`, as [any claim does](#when-the-sources-disagree), and the rule asks a person.
 
@@ -488,13 +488,15 @@ such as `10x 3' v4`, and its `rna_type` says that it holds tags.
 
 | Word | What the library holds | What the rule says |
 | --- | --- | --- |
-| `whole_cell` | RNA of whole cells or tissue | The [support list](../kb/index.md#what-seqforge-processes) says which technologies may have it |
-| `nuclear` | RNA of nuclei | The same |
+| `whole_cell` | All the RNA, or all the polyA RNA, of whole cells or tissue | The [support list](../kb/index.md#what-seqforge-processes) says which technologies may have it |
+| `nuclear` | All the RNA, or all the polyA RNA, of isolated nuclei | The same |
 | `ribosome_bound` | mRNA bound to ribosomes, as in TRAP-seq, RiboTag and polysome RNA | The same |
 | `cell_part` | mRNA of one part of the cell, such as synaptosomes or axons | The same |
 | `other` | Any other RNA | Refuse, `technology_not_on_list` |
 | `tags` | No RNA of the cells, only sample tags, antibody tags or guides | Refuse, `tags_only` |
 
+- **The title often says which library of an experiment this one is.** Libraries of gene expression,
+  tags and V(D)J that were made from the same cells share the text of their protocols.
 - **With `other`, the text names the RNA.** Examples are small RNA, ribosome footprints and RNA that
   was labeled with 4sU. A library also says `other` when it holds only chosen genes, as in V(D)J,
   when its reads mark a position on the RNA, as in CLIP or CAGE, and when it was made from
@@ -504,7 +506,8 @@ such as `10x 3' v4`, and its `rna_type` says that it holds tags.
 - **The input library of a RIP-seq or m6A experiment is ordinary RNA.** It says `whole_cell`, and
   its `control_type` marks it as an input.
 - **GEO's molecule field never goes under `against` here.** It often says total RNA for RNA of
-  nuclei and for RNA bound to ribosomes.
+  nuclei and for RNA bound to ribosomes. A tag library often has it too, so total RNA or polyA RNA
+  in that field is no quote for a word either.
 
 ### `sample_mark`
 
@@ -518,8 +521,9 @@ A **mark** is what tells the samples of one library apart.
 | `sample_barcode` | In a barcode of its own in the read, as in DRUG-seq or 10x Flex | Refuse, `technology_not_on_list` |
 
 - **`na`** means that the library holds one sample, or that the depositor split the files by sample.
-  The note says which. Several animals that were combined into one sample on purpose are one sample.
-  A tag library says `na` too, because it is the second library itself.
+  The note says which. Several animals that were combined into one sample on purpose are one sample,
+  and cells with different guides are several. A tag library says `na` too, because it is the second
+  library itself.
 - **The index that split a sequencing run into files is no mark**, also when a record calls it a
   barcode.
 - **A library can have two marks**, written as a list such as `[second_library, genotype]`. In

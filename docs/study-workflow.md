@@ -206,8 +206,9 @@ Two models and code share the work.
 1. **A writing model lists the options.** DeepSeek Flash (`deepseek/deepseek-flash`), with
    thinking on, reads the records and the papers. It lists the **factors**, the labels that the
    study varied on purpose, with their levels and baseline. It lists every value that each label
-   takes, each with a quote, and names one library of each kind that a technology made. It does not
-   say which sample has which value. An answer that cannot be used is asked for once more.
+   takes, each with a quote, and names one library of each kind that a technology made. Apart from
+   those examples, it does not say which sample has which value. An answer that cannot be used is
+   asked for once more.
 2. **Jev answers every closed question.** It says whether each factor was varied on purpose,
    which level is the baseline, and whether the levels are in order. Then, for each sample, it
    picks the sample's level on each factor and its value on each label, from the writer's lists.
@@ -215,8 +216,10 @@ Two models and code share the work.
    `rna_type`, `sample_mark`, `other_species` and `parental_copies`. Jev is asked about these four for
    every sample, even when the writer lists nothing for them. Each fixed word is an answer, so Jev
    can still find a point that the writer missed. A listed value of such a label says which record it
-   is quoted from, and answers with the same word share their probability. For `other_species`, Jev
-   judges each species that the GEO record or the writer names beside the sample's own.
+   is quoted from, and answers with the same word share their probability. The question on `rna_type`
+   repeats the title of the sample, because the libraries made from the same cells share the text of
+   their protocols. For `other_species`, Jev judges each species that the GEO record or the writer
+   names beside the sample's own.
 3. **Some questions are asked twice.** Whether a factor was varied is asked plain and negated.
    Its baseline, and each sample's level, are asked with the options in order and then reversed.
    Each sample's label values are asked once.
@@ -229,8 +232,10 @@ Two models and code share the work.
    sample's own record that says the value, and code quotes that line. When the record backs the
    fixed word and not the listed text, such as another kind of tag, the claim keeps the word alone.
    When no line says it, the claim becomes `unknown`, and its note names the value that was dropped.
-   Only a default stands, as `inferred`, because it rests on the record's silence. When a second
-   library holds the tags of a pooled one, Jev also picks which library that is.
+   Only a default stands, as `inferred`, because it rests on the record's silence. In a study with
+   tag libraries, Jev also picks the one that holds the tags of each other library, even when the
+   record of that library names no tags. A pick that is not likelier than not makes its `sample_mark`
+   `unknown`.
 6. **Code writes the reading.** It drops a factor level that no sample is at, copies each sample's
    BioSample accession, and runs the format check.
 

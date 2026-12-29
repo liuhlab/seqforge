@@ -1,10 +1,10 @@
-"""Check the 50 job readings in format 3 against the values that the spec promised.
+"""Check the 50 job readings in format 3 against values that were read off the GEO records.
 
     python scripts/research/reading_format_3/expected.py AFTER [STUDY ...]
 
-Every row was read off the GEO records before the pass ran. Rows of :data:`MISSED` are not in the
-spec: a trial run got them wrong. The script prints each row, with the samples that differ, and exits
-1 when one does. With studies named, it checks only their rows.
+Every row was read off the records before the pass ran. The spec promised most of them, and the rest
+are what a trial run got wrong. The script prints each row, with the samples that differ, and exits 1
+when one does. With studies named, it checks only their rows.
 """
 
 from __future__ import annotations
@@ -120,9 +120,7 @@ ROWS: list[tuple[str, Iterable[str] | None, tuple[str, ...], Callable[[Claims], 
         ("assay",),
         lambda row: lookup_technology(row["assay"].get("text", "")).name.startswith("10x"),
     ),
-]
-#: Rows as in :data:`ROWS`, for what the spec's rows did not see a trial run get wrong.
-MISSED: list[tuple[str, Iterable[str] | None, tuple[str, ...], Callable[[Claims], bool]]] = [
+    ("GSE335500", None, ("assay",), named("SMARTer")),
     *(
         (
             "GSE329430",
@@ -141,6 +139,19 @@ MISSED: list[tuple[str, Iterable[str] | None, tuple[str, ...], Callable[[Claims]
         ["GSM9703841", "GSM9703844", "GSM9703845", "GSM9703849", "GSM9703850"],
         ("rna_type", "sample_mark"),
         _all_of(says("rna_type", "tags"), gap("sample_mark", "na")),
+    ),
+    *(
+        (
+            "GSE329430",
+            libraries,
+            ("rna_type", "assay"),
+            _all_of(says("rna_type", "tags", words), named("10x Chromium 3' gene expression")),
+        )
+        for libraries, words in (
+            (["GSM9703840", "GSM9703841"], r"^(?!.*(HTO|hashtag|ADT|antibody))"),
+            (["GSM9703844", "GSM9703845"], r"^(?!.*(CMO|CellPlex))"),
+            (["GSM9703849", "GSM9703850"], r"^(?!.*(CMO|CellPlex|HTO|hashtag))"),
+        )
     ),
     (
         "GSE329430",
@@ -165,7 +176,7 @@ PAIRS = [["GSM5059685", "GSM5059692"], ["GSM5059689", "GSM5059693"]]
 def main(after: Path, studies: list[str]) -> int:
     """Print each row that was asked about, and count the ones that differ."""
     wrong = 0
-    for study, samples, labels, check in (*ROWS, *MISSED):
+    for study, samples, labels, check in ROWS:
         if studies and study not in studies:
             continue
         file = load(after, study)

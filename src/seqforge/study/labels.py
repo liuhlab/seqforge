@@ -105,28 +105,35 @@ LABELS: tuple[LabelRow, ...] = (
     LabelRow(
         "assay",
         "the technology of this library alone, as exactly as the sources name it, such as 10x 3' v3, "
-        "QuantSeq or ChIP-Seq; RNA-Seq when they name nothing more exact, or only a kit for ordinary "
-        "RNA-seq, such as TruSeq",
+        "QuantSeq or ChIP-Seq, or its kit for small amounts of RNA, such as SMARTer or Ovation; "
+        "RNA-Seq when they name nothing more exact, or only a kit for ordinary RNA-seq, such as TruSeq",
         topic="Assay",
         always_in_table=True,
         vocabulary="efo",
     ),
     LabelRow(
         "rna_type",
-        "which RNA went into the library (a record's molecule field, such as total RNA or polyA RNA, "
-        "speaks against no answer)",
+        "which RNA went into this one library (the libraries of one experiment, such as gene "
+        "expression, sample tags (HTO, CMO), antibody tags (ADT) and V(D)J, share the text of their "
+        "protocols, and the title says which of them this one is; the molecule field, such as total "
+        "RNA or polyA RNA, speaks against no answer)",
         topic="Assay",
         always_in_table=True,
         words={
-            "whole_cell": "RNA of whole cells or tissue, such as the polyA RNA of ordinary RNA-seq "
-            "and single-cell RNA-seq",
-            "nuclear": "RNA of nuclei, as in single-nucleus RNA-seq, also when the technology takes only "
+            "whole_cell": "all the RNA, or all the polyA RNA, of whole cells or tissue, as in ordinary "
+            "RNA-seq, in single-cell RNA-seq and in the input library of a pull-down, with no RNA "
+            "labelled, pulled down or picked out",
+            "nuclear": "all the RNA, or all the polyA RNA, of isolated nuclei, as in single-nucleus RNA-seq, "
+            "also when the record calls it single-cell RNA-seq, or when the technology takes only "
             "nuclei, as 10x Multiome does",
-            "ribosome_bound": "mRNA bound to ribosomes, as in TRAP-seq, RiboTag and polysome RNA",
+            "ribosome_bound": "mRNA bound to ribosomes, as in TRAP-seq, RiboTag and polysome RNA, and "
+            "not ribosome footprints",
             "cell_part": "mRNA of one part of the cell, such as synaptosomes or axons",
-            "other": "any other RNA, such as small RNA, ribosome footprints, RNA labelled with 4sU, "
-            "or only chosen genes",
-            "tags": "no RNA of the cells, only sample tags, antibody tags or guides",
+            "other": "any other RNA, such as small RNA, ribosome footprints (Ribo-seq), RNA labelled "
+            "with 4sU, RNA still on the chromatin, RNA of extracellular vesicles, or only chosen genes, "
+            "such as the receptors of T and B cells (TCR, BCR, V(D)J)",
+            "tags": "no RNA of the cells, only tags: a library of sample tags (hashtag, HTO, CMO), of "
+            "antibody tags (ADT, CITE-seq, CSP) or of guides (sgRNA, GDO)",
         },
         needs_term=True,
         default="whole_cell",
@@ -135,16 +142,18 @@ LABELS: tuple[LabelRow, ...] = (
     ),
     LabelRow(
         "sample_mark",
-        "whether this library holds several samples, and what tells them apart",
+        "whether this library holds several samples, and what tells them apart (animals combined on "
+        "purpose are one sample, and cells with different guides are several)",
         topic="Assay",
         factor=False,
         many_terms=True,
         words={
-            "second_library": "tags sequenced as a library of their own, as in cell hashing or a CRISPR "
-            "screen",
-            "cell_barcode": "a part of the cell barcode, as in SPLiT-seq or on-chip multiplexing",
-            "genotype": "natural genetic variants in the reads of each cell, as with demuxlet or "
-            "souporcell, and not a knockout or a transgene",
+            "second_library": "tags sequenced as a library of their own, as in cell hashing (CMO, HTO), "
+            "or guides, as in a CRISPR screen",
+            "cell_barcode": "a part of the cell barcode, as in SPLiT-seq or on-chip multiplexing (OCM)",
+            "genotype": "the reads of each cell's own genes, as when demuxlet or souporcell sorts cells "
+            "by their genetic variants, and not that the samples only differ in genotype, such as a "
+            "knockout",
             "sample_barcode": "a barcode of its own in the read, as in DRUG-seq or 10x Flex, and not the "
             "index that split a sequencing run into files",
         },
@@ -251,7 +260,10 @@ LABELS: tuple[LabelRow, ...] = (
         "whether the study counts the two parental copies of each gene apart in this library",
         topic="Organism",
         factor=False,
-        words={"apart": "a library whose study does, as for allele-specific expression"},
+        words={
+            "apart": "a library of a cross whose study does, as for allele-specific expression, and not "
+            "a library of one parent strain"
+        },
         needs_term=True,
         default="na",
         open="a cross with a wild-derived strain, and the text leaves open whether the study counts "

@@ -133,10 +133,18 @@ SAMPLES = {
             **_sample("one mouse, sorted", "brain", "RNA-Seq"),
             "Sample_data_processing": "reads of nuclei, introns counted too",
         },
-        "GSM104": _sample("one mouse, cells", "brain", "RNA-Seq"),
+        "GSM104": {
+            **_sample("one mouse, cells", "brain", "RNA-Seq"),
+            "Sample_molecule_ch1": "polyA RNA",
+        },
         "GSM105": _sample("two mice, multiplexing kit", "brain", "RNA-Seq"),
         "GSM106": _sample("pooled cells, second day", "brain", "RNA-Seq"),
         "GSM107": _sample("antibody tags, lane 1", "brain", "RNA-Seq"),
+        "GSM108": _sample("antibody tags, second day", "brain", "RNA-Seq"),
+        "GSM109": _sample("guides, lane 1", "brain", "RNA-Seq"),
+        "GSM110": _sample("cells stained with hashtag oligos", "brain", "RNA-Seq"),
+        "GSM114": _sample("unsorted cells, lane 1", "brain", "RNA-Seq"),
+        "GSM115": _sample("cells, third day", "brain", "RNA-Seq"),
     },
     "GSE110": {
         "GSM111": _sample("brain 1", "whole brain", "RNA-Seq", "diet: fed"),
@@ -154,6 +162,8 @@ SAMPLES = {
         "GSM132": _sample("nuclei, lane 2", "brain", "RNA-Seq"),
         # A record with no title: the library can be named, and its title not quoted.
         "GSM133": {**_sample("", "hashtags of lane 1", "RNA-Seq"), "Sample_title": []},
+        "GSM134": _sample("small RNA, lane 3", "brain", "RNA-Seq"),
+        "GSM135": _sample("ribosome footprints, lane 4", "brain", "RNA-Seq"),
     },
 }
 #: The one paper: an abstract, and a full text whose white space differs from the writer's quote.
@@ -356,7 +366,7 @@ LISTS: dict[str, dict[str, Any]] = {
             "assay": _values(
                 {
                     "text": "ChIP-Seq",
-                    "samples": ["GSM21", "GSM22", "GSM999"],
+                    "samples": ["GSM21", "GSM21", "GSM22", "GSM999"],
                     "quote": _q("each_sample", "Sample_library_strategy", "ChIP-Seq"),
                 }
             ),
@@ -452,8 +462,15 @@ LISTS: dict[str, dict[str, Any]] = {
                 {
                     "text": "hashtag oligos",
                     "word": "tags",
+                    "samples": None,
                     "quote": _q("GSM102", "Sample_title", "hashtags, lane 1"),
-                }
+                },
+                {
+                    "text": "antibody tags",
+                    "word": "tags",
+                    "samples": None,
+                    "quote": _q("GSM107", "Sample_title", "antibody tags, lane 1"),
+                },
             ),
             "sample_mark": {
                 "values": [
@@ -530,7 +547,13 @@ LISTS: dict[str, dict[str, Any]] = {
                         "text": "",
                         "word": "nuclear",
                         "quote": _q("GSM132", "Sample_title", "nuclei, lane 2"),
-                    }
+                    },
+                    {
+                        "name": "small RNA",
+                        "text": "small RNA",
+                        "word": "other",
+                        "quote": _q("GSM134", "Sample_title", "small RNA, lane 3"),
+                    },
                 ],
             }
         ],
@@ -581,42 +604,64 @@ TRUTH = {
     "GSM111": frozenset({"fed", "whole brain"}),
     "GSM112": frozenset({"fasted", "whole brain"}),
     "GSM113": frozenset({"refed", "whole brain"}),
-    **{f"GSM{n}": frozenset() for n in (*range(101, 108), *range(121, 125), *range(131, 134))},
+    **{
+        f"GSM{n}": frozenset()
+        for n in (*range(101, 111), 114, 115, *range(121, 125), *range(131, 136))
+    },
 }
 #: What Jev picks where no text of TRUTH answers, by the sample and how the question starts: the
 #: first option that holds these words.
 PICKS = {
     ("GSM101", "The sample mark"): "hashtags",
-    ("GSM101", "Which of these libraries"): "GSM102",
+    ("GSM101", "Several samples can share"): "GSM102",
     ("GSM101", "Which line of the record"): "Sample_title: pooled cells, lane 1",
     ("GSM102", "The rna type"): "hashtag oligos",
     ("GSM102", "The sample mark"): "hashtags",
-    ("GSM103", "The rna type"): "RNA of nuclei",
+    ("GSM103", "The rna type"): "isolated nuclei",
     ("GSM103", "Claim: the rna type"): "Sample_data_processing: reads of nuclei",
     ("GSM104", "The rna type"): "mRNA bound to ribosomes",
+    ("GSM104", "Claim: the rna type"): "Sample_molecule_ch1: polyA RNA",
     ("GSM104", "Is another species in"): "yes",
     ("GSM105", "The sample mark"): "nothing says whether the files were split",
     ("GSM106", "The sample mark"): "hashtags",
-    ("GSM106", "Which of these libraries"): "GSM102",
-    ("GSM107", "The rna type"): "hashtag oligos",
-    ("GSM107", "Claim: the rna type of `sample` is: hashtag oligos"): "is something else",
-    ("GSM107", "Claim: the rna type of `sample` is: no RNA"): "antibody tags, lane 1",
+    ("GSM106", "Several samples can share"): "GSM102",
+    ("GSM108", "Claim: the rna type"): "antibody tags, second day",
+    ("GSM109", "The rna type"): "hashtag oligos",
+    ("GSM109", "Claim: the rna type of `sample` is: hashtag oligos"): "is something else",
+    ("GSM109", "Claim: the rna type of `sample` is: no RNA"): "guides, lane 1",
+    ("GSM110", "The rna type"): "hashtag oligos",
+    ("GSM110", "Claim: the rna type of `sample` is: hashtag oligos"): "cells stained with",
+    ("GSM110", "Claim: the rna type of `sample` is: no RNA"): "is something else",
     ("GSM112", "Claim: the tissue"): "all of the brain",
     ("GSM113", "Claim: the tissue"): "something else",
+    ("GSM114", "Several samples can share"): "GSM102",
+    ("GSM114", "Which line of the record"): "Sample_title: unsorted cells, lane 1",
     ("GSM121", "Is Homo sapiens in"): "yes",
     ("GSM123", "Is Homo sapiens in"): "yes",
     ("GSM124", "The sample mark"): "a library of their own",
     ("GSM124", "Claim: the sample mark"): "hashed cells",
-    ("GSM131", "The rna type"): "RNA of whole cells",
+    ("GSM131", "The rna type"): "whole cells or tissue",
     ("GSM131", "The sample mark"): "hashed lanes",
-    ("GSM131", "Which of these libraries"): "GSM133",
+    ("GSM131", "Several samples can share"): "GSM133",
     ("GSM131", "Which line of the record"): "Sample_title: brain with",
     ("GSM131", "Is Homo sapiens in"): "yes",
     ("GSM131", "Is Rattus norvegicus in"): "yes",
-    ("GSM132", "The rna type"): "RNA of nuclei",
-    ("GSM132", "The sample mark"): "held several samples",
-    ("GSM133", "The rna type"): "only sample tags",
+    ("GSM132", "The rna type"): "isolated nuclei",
+    ("GSM133", "The rna type"): "only tags",
     ("GSM133", "Claim: the rna type"): "hashtags of lane 1",
+    ("GSM134", "The rna type"): "small RNA, lane 3",
+    ("GSM135", "The rna type"): "small RNA, lane 3",
+    ("GSM135", "Claim: the rna type of `sample` is: small RNA"): "is something else",
+    ("GSM135", "Claim: the rna type of `sample` is: any other"): "ribosome footprints, lane 4",
+}
+#: Where Jev spreads its probability, by the sample and how the question starts: the share of each
+#: option, the one that Jev picks first.
+SHARES = {
+    ("GSM106", "The rna type"): {"w_whole_cell": 0.3, "v0": 0.1, "w_tags": 0.2},
+    ("GSM107", "The rna type"): {"w_whole_cell": 0.4, "v1": 0.35, "w_tags": 0.25},
+    ("GSM108", "The rna type"): {"w_tags": 0.5, "v1": 0.3, "v0": 0.1},
+    ("GSM115", "Several samples can share"): {"GSM102": 0.5, "none": 0.4},
+    ("GSM132", "The sample mark"): {"na_too": 0.8, "na": 0.15},
 }
 #: Jev's p(yes) that the study varied a factor on purpose, asked plain and then negated, by the
 #: factor's label; any other factor gets 0.9 and 0.1. Jev says yes to both askings about the GSE50
@@ -671,8 +716,6 @@ def _choose(asked: str, options: dict[str, str], sample: str | None) -> tuple[st
         first = next(iter(options))
         return first, 0.95 if options[first].startswith(("UBERON", "WBbt")) else 0.6
     assert sample is not None
-    # What a label means comes before the claim that a line of the record has to say.
-    asked = asked[max(asked.find("Claim: "), 0) :]
     if sample in NO_LEVEL and re.match(r"Which \w+ does `sample` have\?", asked):
         return "a level not offered", 0.9
     if sample in NO_TISSUE and asked.startswith("What is the tissue of `sample`"):
@@ -683,9 +726,10 @@ def _choose(asked: str, options: dict[str, str], sample: str | None) -> tuple[st
         ):
             return k, 0.9
     for (of, start), words in PICKS.items():
-        if of == sample and asked.startswith(start):
-            return next(k for k, text in options.items() if words in text), 0.8
-    if asked.startswith("Claim: "):
+        held = [k for k, text in options.items() if words in text]
+        if of == sample and asked.startswith(start) and held:
+            return held[0], 0.8
+    if "none" in options:
         return "none", 0.7
     return "w_whole_cell" if "w_whole_cell" in options else "na", 0.85
 
@@ -695,13 +739,22 @@ def _jev(form: dict[str, Any]) -> dict[str, Any]:
     sample = named.group(1) if named else None
     out: dict[str, Any] = {}
     for name, question in form["questions"].items():
+        # What a label means comes before the claim that a line of the record has to say.
+        asked = question["instructions"][max(question["instructions"].find("Claim: "), 0) :]
         if question["type"] == "noul":
-            if (p := _p_yes(question["instructions"])) is not None:
+            if (p := _p_yes(asked)) is not None:
                 out[name] = {"noul": p}
-        elif picked := _choose(question["instructions"], question["criteria"], sample):
-            # The two reasons why a library has no sample mark share Jev's certainty.
-            others = {"na": 0.15} if picked[0] == "na_too" else {}
-            out[name] = {"choice": picked[0], "probabilities": {picked[0]: picked[1], **others}}
+        elif shares := next(
+            (
+                of
+                for (who, start), of in SHARES.items()
+                if who == sample and asked.startswith(start)
+            ),
+            None,
+        ):
+            out[name] = {"choice": next(iter(shares)), "probabilities": shares}
+        elif picked := _choose(asked, question["criteria"], sample):
+            out[name] = {"choice": picked[0], "probabilities": {picked[0]: picked[1]}}
     return out
 
 
@@ -1064,7 +1117,7 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
                 "unknown": "ribosome_bound dropped: no line of this sample's record says it",
                 "p": 0.7,
             },
-            id="an overlooked word that no line backs is a question",
+            id="an overlooked word that only the molecule field could back is a question",
         ),
         pytest.param(
             "GSM105",
@@ -1098,6 +1151,23 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
             id="with no line that ties the two, the mark is inferred",
         ),
         pytest.param(
+            "GSM114",
+            "sample_mark",
+            {
+                "term": "second_library",
+                "library": "GSM102",
+                "quoted": [("GSM114", "unsorted cells, lane 1"), _HASHTAGS],
+                "p": 0.8,
+            },
+            id="a library whose own record names no tags, and whose tag library Jev finds",
+        ),
+        pytest.param(
+            "GSM115",
+            "sample_mark",
+            {"unknown": "GSM102 may hold tags that tell its samples apart", "p": 0.5},
+            id="a tag library that Jev is not sure of is a question",
+        ),
+        pytest.param(
             "GSM124",
             "sample_mark",
             {
@@ -1117,8 +1187,45 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
         pytest.param(
             "GSM107",
             "rna_type",
-            {"term": "tags", "quoted": [("GSM107", "antibody tags, lane 1")], "p": 0.8},
+            {
+                "text": "antibody tags",
+                "term": "tags",
+                "quoted": [("GSM107", "antibody tags, lane 1")],
+                "p": 0.6,
+            },
+            id="options that give one answer win together, although Jev picks another",
+        ),
+        pytest.param(
+            "GSM106",
+            "rna_type",
+            {"term": "whole_cell", "inferred": "nothing read says otherwise", "p": 0.3},
+            id="a tie goes to the option that Jev picks",
+        ),
+        pytest.param(
+            "GSM108",
+            "rna_type",
+            {
+                "text": "antibody tags",
+                "term": "tags",
+                "quoted": [("GSM108", "antibody tags, second day")],
+                "p": 0.9,
+            },
+            id="a word that Jev picks alone keeps the likeliest listed text that the record backs",
+        ),
+        pytest.param(
+            "GSM109",
+            "rna_type",
+            {"term": "tags", "quoted": [("GSM109", "guides, lane 1")], "p": 0.8},
             id="a word that holds for a library whose record does not say the listed text",
+        ),
+        pytest.param(
+            "GSM110",
+            "rna_type",
+            {
+                "unknown": "hashtag oligos dropped: this sample's record says something else",
+                "p": 0.8,
+            },
+            id="a record that has the listed text and not the word",
         ),
         pytest.param(
             "GSM121",
@@ -1223,6 +1330,12 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
             {"term": "tags", "quoted": [("GSM133", "hashtags of lane 1")], "p": 0.8},
             id="a word that is no level of the varied label",
         ),
+        pytest.param(
+            "GSM135",
+            "rna_type",
+            {"unknown": "small RNA dropped: this sample's record says something else", "p": 0.8},
+            id="a record that has a level's word and not its text",
+        ),
     ],
 )
 def test_the_labels_that_decide_a_refusal_are_asked_of_every_sample(
@@ -1237,32 +1350,15 @@ def test_the_labels_that_decide_a_refusal_are_asked_of_every_sample(
     assert _backed(_reading(set_dir, study), sample, label) == claim
 
 
-def test_options_that_give_one_answer_win_or_lose_together() -> None:
-    """Two options can both say that a library holds only tags, one of them in the words of another
-    library. The refusal rule reads the answer, so the answer with the most probability wins, and
-    not the likeliest option."""
-    choice = closed.Choice(
-        "the kind of RNA",
-        "Which is it?",
-        (
-            closed.Option("v0", "only tags, such as hashtags", same_as="w_tags"),
-            closed.Option("w_tags", "only tags"),
-            closed.Option("w_whole_cell", "RNA of whole cells"),
-        ),
-    )
-    shares = {"v0": 0.35, "w_tags": 0.25, "w_whole_cell": 0.4}
-
-    answer = choice.read({"choice": "w_whole_cell", "probabilities": shares})
-
-    assert answer is not None
-    assert (answer.option.key if answer.option else None, round(answer.p, 6)) == ("v0", 0.6)
-
-
 @pytest.mark.parametrize(
     ("sample", "question", "said"),
     [
         ("GSM103", "lab_rna_type", '"hashtag oligos", from GSM102, "hashtags, lane 1"'),
-        ("GSM103", "lab_rna_type", "only sample tags, antibody tags or guides"),
+        (
+            "GSM103",
+            "lab_rna_type",
+            "of antibody tags (ADT, CITE-seq, CSP) or of guides (sgRNA, GDO)",
+        ),
         ("GSM13", "lab_assay", "assay is RNA-Seq, from a field that every sample carries"),
         ("GSM24", "lab_assay", 'as in GSM21, "input liver rep1" and GSM22, "H3K4me3 liver rep1"'),
     ],
@@ -1284,6 +1380,32 @@ def test_jev_is_told_whose_record_a_listed_word_or_technology_is_from(
 
     assert any(text.endswith(said) for text in asked["questions"][question]["criteria"].values())
     assert "rna_type: " not in asked["description"]
+
+
+@pytest.mark.parametrize(
+    ("sample", "question", "title"),
+    [
+        ("GSM102", "lab_rna_type", "hashtags, lane 1"),
+        ("GSM134", "lvl0", "small RNA, lane 3"),
+        ("GSM109", "rna_type", "guides, lane 1"),
+    ],
+)
+def test_the_kind_of_rna_is_asked_with_the_title_of_the_sample(
+    read: tuple[Path, dict[str, Any], FakeGateway], sample: str, question: str, title: str
+) -> None:
+    """The libraries of one experiment share the text of their protocols, and often only the title
+    says that one holds tags or receptors. With the title in the record alone, Jev took most of them
+    for libraries of the cells' RNA, which would be counted as gene expression."""
+    _, _, fake = read
+    asked = [
+        form["questions"][question]["instructions"]
+        for form in _sent(fake)
+        if form.get("description", "").startswith(f"`sample` is {sample}.")
+        and question in form["questions"]
+    ]
+
+    assert asked
+    assert all(f'The title of `sample` is "{title}".' in text for text in asked)
 
 
 def test_a_claim_that_quotes_another_sample_gets_the_line_of_its_own_record_that_says_it(

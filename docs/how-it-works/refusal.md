@@ -216,7 +216,7 @@ A fact that no record states is not always missing:
 
 - The technology and the species must always be known.
 - Any other fact is missing only when the records raise it and leave it open. For example, they name
-  a tagging kit but do not say whether the files were split.
+  a tagging kit, no other library holds the tags, and nothing says whether the files were split.
 - A special step that the records never mention counts as not done, unless the reads show otherwise.
 - A missing label that the rule does not use, such as sex or age, is recorded as unknown and raises no
   question.

@@ -27,13 +27,13 @@ from seqforge.study.labels import label_row
 
 #: The words that raise a label's point in a record. They find a sample to look at, and no more.
 WORDS = {
-    "rna_type": r"nuclei|nuclear|nucleus|ribosom|polysom|\bTRAP\b|small RNA|mi(?:cro)?RNA|piRNA"
-    r"|vesicle|exosom|synaptosom|axon|nascent|4sU|\bCLIP|\bCAGE\b|V\(D\)J|hashtag|\bHTO|\bADT|guide"
-    r"|CRISPR",
-    "sample_mark": r"hashtag|hashing|\bHTO|\bCMO|multiplex|pooled|\bOCM\b|\bFlex\b|demultiplex"
-    r"|guide|CRISPR",
+    "rna_type": r"nuclei|nuclear|nucleus|ribosome|ribosomal prof|polysom|\bTRAP\b|small RNA"
+    r"|mi(?:cro)?RNA|piRNA|vesicle|exosom|synaptosom|axon|nascent|4sU|\b(?-i:CLIP|CAGE)\b|V\(D\)J"
+    r"|hashtag|\bHTO|\bADT|guide RNA|\bs?gRNA|CRISPR",
+    "sample_mark": r"hashtag|hashing|\bHTO|\bCMO|multiplex|pooled|\bOCM\b|\bFlex\b|guide RNA"
+    r"|\bs?gRNA|CRISPR",
     "other_species": r"xenograft|graft|chimer|spike-?in|co-?cultur",
-    "parental_copies": r"hybrid|\bF1\b|allel|\bCAST\b|SPRET",
+    "parental_copies": r"hybrid(?!i[sz])|\bF1\b|\ballel|\bCAST\b|SPRET",
 }
 
 

@@ -143,6 +143,12 @@ ANSWER_SCHEMA: dict[str, Any] = {
 _NA = "na"
 #: Jev's answer when a label does not apply for the second reason that its row gives.
 _NA_TOO = "na_too"
+#: Keeps the place of a sample's title in a question that is written once for the whole study.
+_ITS_TITLE = "{its title}"
+#: The most characters of a title that a question quotes.
+_TITLE_CAP = 200
+#: The molecules that a record gives for any kind of library, one of tags included.
+_ANY_KIND = ("total RNA", "polyA RNA")
 #: Where each library's material came from, asked once of every study.
 _DONOR = Choice(
     "donor",
@@ -324,8 +330,8 @@ def _number(value: float | list[float] | None) -> Any:
 def _glossary(lists: _Lists, kept: list[_Factor]) -> str:
     """The listed values, each with its quote, as Jev reads them beside a sample's record.
 
-    A value of a label with words of its own is not here: it speaks of some libraries only, and the
-    question says which record it is from.
+    A value of a label whose claim always has a word is not here: it speaks of some libraries only,
+    and the question says which record it is from.
     """
     out = ["Values listed for this study, each with the words that say it:"]
     for factor in kept:
@@ -342,12 +348,8 @@ def _glossary(lists: _Lists, kept: list[_Factor]) -> str:
             ]
             out.append(f"{label}: " + " | ".join(texts))
         if label_row(label).default and listed.gap and listed.gap.why:
-            left = (
-                "for some samples: left open"
-                if listed.gap.kind == "unknown"
-                else "where no value is listed: does not apply"
-            )
-            out.append(f"{label}, {left}, {listed.gap.why}")
+            left = "left open" if listed.gap.kind == "unknown" else "does not apply"
+            out.append(f"{label}, for some samples: {left}, {listed.gap.why}")
     return "\n".join(out)
 
 
@@ -504,20 +506,23 @@ def _sample_questions(
         words = label.replace("_", " ")
         example = label_row(label).na
         meaning = label_row(label).holds
-        origin, alike = [""] * len(listed.values), ""
-        if label == _ASSAY:
-            origin = [_made_with(v, titles) for v in listed.values]
-            alike = (
-                " One listed with another sample is that of `sample` too when their titles name the "
-                "same kind of library."
-            )
+        alike = (
+            " One listed with another sample is that of `sample` too when their titles name the same "
+            "kind of library."
+            if label == _ASSAY
+            else ""
+        )
         values[f"lab_{label}"] = Choice(
             f"value of {label}",
             f"What is the {words} of `sample` ({meaning})?{alike}",
             (
                 *(
-                    Option(f"v{j}", f"{words} is {v.text}{where}", value=v)
-                    for j, (v, where) in enumerate(zip(listed.values, origin, strict=True))
+                    Option(
+                        f"v{j}",
+                        f"{words} is {v.text}{_made_with(v, titles) if label == _ASSAY else ''}",
+                        value=v,
+                    )
+                    for j, v in enumerate(listed.values)
                 ),
                 Option("unknown", f"`sample`'s text and the listed words do not say its {words}"),
                 Option(
@@ -531,7 +536,7 @@ def _sample_questions(
 
 def _made_with(value: Value, titles: Mapping[str, str]) -> str:
     """The libraries a listed technology made, as an option ends, or where it is quoted from."""
-    made = [f'{g}, "{titles[g][:200]}"' for g in value.samples if g in titles]
+    made = [f'{g}, "{titles[g][:200]}"' for g in dict.fromkeys(value.samples) if g in titles]
     return f", as in {' and '.join(made[:MOST_EXAMPLES])}" if made else _said_in(value, titles)
 
 
@@ -557,18 +562,14 @@ def _word_choice(
 
     It offers each listed value by what its word stands for, with the words that say it and where
     they are from, so that what one library's record says is not taken for another's. It also offers
-    each word on its own, so a point that the writer overlooked can still be found, unless a value
-    whose words speak for the whole study has it. The options of one word give the same answer. For a
-    factor, ``levels`` names each listed value's level. One of them is the default's, each gives its
-    own answer, and a word is offered on its own, with no name, only when no level has it.
+    each word on its own, so a point that the writer overlooked can still be found. The kind of RNA
+    is asked with the sample's title, for which :data:`_ITS_TITLE` keeps the place. The options of
+    one word give the same answer. One picked on its own takes the likeliest listed text, which the
+    sample's own record then has to back; the default rests on silence and needs none. For a factor,
+    ``levels`` names each listed value's level. One of them is the default's, each gives its own
+    answer, and a word is offered on its own, with no name, only when no level has it.
     """
-    said = {
-        word
-        for value in listed
-        if levels or (value.quote is not None and value.quote.source not in titles)
-        for word in value.word
-        if levels or word != rules.default
-    }
+    said = {word for value in listed for word in value.word} if levels else set()
     silent = rules.words.get(rules.default or "", f"that it does not apply: {rules.na}")
     not_here = [Option(_NA, f"it does not apply to `sample`: {rules.na}")]
     if rules.na_too:
@@ -576,8 +577,9 @@ def _word_choice(
         not_here.append(Option(_NA_TOO, too, same_as=_NA))
     return Choice(
         f"value of {rules.name}",
-        f"The {rules.name.replace('_', ' ')} of `sample` says {rules.holds}. Which of these is it? "
-        "Quoted words that are not from its own record count only when they hold for `sample` too. "
+        f"The {rules.name.replace('_', ' ')} of `sample` says {rules.holds}. "
+        f"{_by_title(rules.name, _ITS_TITLE)}Which of these is it? Quoted words that are not from its "
+        "own record count only when they hold for `sample` too. "
         f"When nothing raises the point for `sample`, the answer is: {silent}.",
         (
             *(
@@ -593,7 +595,12 @@ def _word_choice(
                 )
             ),
             *(
-                Option(f"w_{word}", stands_for, value=Value(word=[word]))
+                Option(
+                    f"w_{word}",
+                    stands_for,
+                    value=Value(word=[word]),
+                    plain=word != rules.default,
+                )
                 for word, stands_for in rules.words.items()
                 if word not in said
             ),
@@ -603,10 +610,15 @@ def _word_choice(
     )
 
 
+def _by_title(label: str, title: str) -> str:
+    """The title of `sample`, for a question on the one label that a title often decides alone."""
+    return f'The title of `sample` is "{title}". ' if label == _RNA_TYPE else ""
+
+
 def _word_said(label: str, value: Value, titles: Mapping[str, str]) -> str:
     """What the words of a listed value stand for, then its text and where it is from."""
     meaning = _claimed(label, None, value.word)
-    if not meaning or value.text in ("", meaning):
+    if not meaning or value.text in ("", " and ".join(value.word)):
         return meaning or value.text
     return f'{meaning}: "{value.text}"{_said_in(value, titles)}'
 
@@ -700,9 +712,10 @@ def _species_questions(own: str | None, beside: list[_Species]) -> dict[str, Cho
                 ),
                 Option(
                     _NA,
-                    "no: nothing says so; or its cells were sorted out before sequencing; or it is a "
-                    "parent of a cross, only gave a gene that the sample carries, or is a virus, a "
-                    "bacterium, a parasite or food whose genes the study does not count",
+                    "no: nothing says so; or it is food, such as the bacteria that worms eat, or a "
+                    "virus, a bacterium or a parasite, and the study does not count its genes; or its "
+                    "cells were sorted out before sequencing; or it is a parent of a cross, or only "
+                    "gave a gene that the sample carries",
                 ),
             ),
         )
@@ -1168,7 +1181,9 @@ def _claim_labels(
         text = (src.sample_text(sources, by_id[gsm]) + "\n\n" + glossary)[:_SAMPLE_CAP] + notes_text
         # Only a sample's levels are compared between its askings, so only they are asked again.
         asked = levels if second else questions | of_species[gsm]
-        askings = {n: q.second if second else q.first for n, q in asked.items()}
+        title = titles[gsm][:_TITLE_CAP]
+        own = {n: replace(q, text=q.text.replace(_ITS_TITLE, title)) for n, q in asked.items()}
+        askings = {n: q.second if second else q.first for n, q in own.items()}
         return ask(u, JEV_ROLE, text, askings)
 
     jobs = [(g, second) for g in samples for second in (False, True)]
@@ -1720,40 +1735,24 @@ def _pick_own_lines(
 
     ``lacking`` names each sample's claims that no passage of its own backs. A picked line becomes
     the claim's quote, and the value and its ``p`` stay. A fixed word that is no level is asked about
-    apart from its text, because the text can be another library's: a word that the record backs
-    without it stands alone. When the record says nothing of the value, or something else, the claim
-    is ``unknown``: its note names the value that was dropped, and its ``p`` is the probability of
-    that answer. A default that the record says nothing of stands, because silence is what it rests
-    on. Returns whether each claim still says a value.
+    apart from its text, because the text can be another library's. The word decides, and the text
+    stays when the record has a line for it too. When the record says nothing of the value, or
+    something else, the claim is ``unknown``: its note names the value that was dropped, and its
+    ``p`` is the probability of that answer. A default that the record says nothing of stands,
+    because silence is what it rests on. Returns whether each claim still says a value.
     """
     by_id = {s["id"]: s for s in sources["samples"]}
 
     def ask_own(g: str) -> tuple[dict[str, Asking], dict[str, Answer | None]]:
         askings = {}
         for label in lacking[g]:
-            words, claim, rules = label.replace("_", " "), rows[g][label], label_row(label)
-            text, terms = claim.get("text"), _terms_of(claim)
-            meaning = f"The {words} of a library says {rules.holds}. " if rules.words else ""
-            saids = {label: text, f"{label}_word": _claimed(label, None, terms)}
-            if "level" in claim:
-                saids = {label: _claimed(label, text, terms)}
-            for name, said in saids.items():
-                if not said:
-                    continue
-                askings[name] = Choice(
-                    f"{g}: the line of its record that says its {words}",
-                    f"{meaning}Claim: the {words} of `sample` is: {said}. Which line of its own "
-                    "record says so, in the same or in other words, or clearly implies it?",
-                    (
-                        *_line_options(by_id[g]),
-                        Option("none", f"no line of its record says anything about its {words}"),
-                        Option(
-                            "differs",
-                            "no line says or implies it, and one says that its "
-                            f"{words} is something else",
-                        ),
-                    ),
-                ).first
+            text, terms = rows[g][label].get("text"), _terms_of(rows[g][label])
+            word = _claimed(label, None, terms)
+            if "level" in rows[g][label] or not (text and word):
+                askings[label] = _own_line(by_id[g], label, _claimed(label, text, terms)).first
+            else:
+                askings[label] = _own_line(by_id[g], label, word).first
+                askings[f"{label}_text"] = _own_line(by_id[g], label, text).first
         return askings, ask(u, JEV_ROLE, src.own_record_text(by_id[g]), askings)
 
     stand = []
@@ -1762,17 +1761,47 @@ def _pick_own_lines(
         unanswered += _left(askings, answers)
         for label in lacking[g]:
             claim, answer = rows[g][label], answers.get(label)
-            pick = _listed(answer)
-            if pick is None and f"{label}_word" in answers:
-                answer = answers[f"{label}_word"]
-                if pick := _listed(answer):
-                    claim.pop("text", None)
-            if pick:
-                claim["quoted"] = [_line_number(sources, passages, g, pick[0].value)]
+            if line := _listed(answer):
+                lines = [line]
+                if f"{label}_text" in answers:
+                    if of_text := _listed(answers[f"{label}_text"]):
+                        lines = [of_text, line]
+                    else:
+                        del claim["text"]
+                numbers = [_line_number(sources, passages, g, option.value) for option, _ in lines]
+                claim["quoted"] = list(dict.fromkeys(numbers))
             else:
                 rows[g][label] = _dropped(label, claim, answer)
             stand.append("unknown" not in rows[g][label])
     return stand
+
+
+def _own_line(sample: Mapping[str, Any], label: str, said: str) -> Choice:
+    """The choice of the line of a sample's own record that says that its ``label`` is ``said``.
+
+    A label with words of its own comes with what it means. The kind of RNA comes with the title too,
+    which can say it alone, and without the molecule field where every kind of library has it.
+    """
+    words, rules, lines = label.replace("_", " "), label_row(label), _line_options(sample)
+    meaning = f"The {words} of a library says {rules.holds}. " if rules.words else ""
+    implied = "clearly implies it"
+    if label == _RNA_TYPE:
+        meaning += _by_title(label, " ".join(sample["fields"]["Sample_title"])[:_TITLE_CAP])
+        implied += ", as a title that names the kind of library does"
+        lines = [line for line in lines if line.value[1] not in _ANY_KIND]
+    return Choice(
+        f"{sample['id']}: the line of its record that says its {words}",
+        f"{meaning}Claim: the {words} of `sample` is: {said}. Which line of its own record says so, in "
+        f"the same or in other words, or {implied}?",
+        (
+            *lines,
+            Option("none", f"no line of its record says anything about its {words}"),
+            Option(
+                "differs",
+                f"no line says or implies it, and one says that its {words} is something else",
+            ),
+        ),
+    )
 
 
 def _line_options(sample: Mapping[str, Any]) -> list[Option]:
@@ -1825,6 +1854,10 @@ def _name_tag_libraries(
     a line, the claim quotes it and the other library's title. With none, the claim is inferred
     and ``see`` lists that title. ``library`` is ``None`` when the study has no library for it.
     Returns the samples whose claim names none.
+
+    A record often leaves out that its samples have tags in another library. So Jev is asked about
+    every library with no mark too. A tag library that is likelier than not gives it the mark, and
+    one that Jev picks with less leaves the mark ``unknown``.
     """
     by_id = {s["id"]: s for s in sources["samples"]}
     tags = [g for g, row in rows.items() if _TAGS in _terms_of(row.get(_RNA_TYPE, {}))]
@@ -1834,7 +1867,9 @@ def _name_tag_libraries(
             "p": rows[g][_RNA_TYPE]["p"],
         }
     pooled = [g for g in pooled if g not in tags]
-    if pooled:
+    unmarked = [g for g, row in rows.items() if not _terms_of(row.get(_SAMPLE_MARK, {}))]
+    asked_about = pooled + [g for g in unmarked if tags and g not in tags]
+    if asked_about:
         _refuse_crowded(u, {"tag libraries": len(tags)})
     titles = {t: "".join(by_id[t]["fields"]["Sample_title"][:1]) for t in tags}
     others = "\n".join(
@@ -1847,10 +1882,18 @@ def _name_tag_libraries(
         askings = {
             "library": Choice(
                 f"{g}: the library that holds its tags",
-                "Which of these libraries holds the tags that tell the samples of `sample` apart?",
+                "Several samples can share one single-cell library, told apart by sample tags "
+                "(hashtags, HTO, CMO) or guides that are sequenced as a library of their own. Which of "
+                "these libraries holds such tags of the cells in `sample`, such as one whose title "
+                "names the same samples, lane or replicate? Antibody tags (ADT) that measure proteins "
+                "tell no samples apart, and a bulk library has no tags.",
                 (
                     *(Option(t, f"{t}: {title or t}", value=t) for t, title in titles.items()),
-                    Option("none", "none of them"),
+                    Option(
+                        "none",
+                        "none of them: `sample` is a bulk library, or holds one sample, or its samples "
+                        "are told apart in another way",
+                    ),
                 ),
             ).first,
             "line": Choice(
@@ -1863,10 +1906,20 @@ def _name_tag_libraries(
         text = f"{src.own_record_text(by_id[g])}\n\nThe study's tag libraries:\n{others}"
         return askings, ask(u, JEV_ROLE, text, askings)
 
-    asked = u.each(ask_library, pooled, at_once=AT_ONCE) if tags else [({}, {}) for _ in pooled]
+    asked = (
+        u.each(ask_library, asked_about, at_once=AT_ONCE) if tags else [({}, {}) for _ in pooled]
+    )
     unnamed = []
-    for g, (askings, answers) in zip(pooled, asked, strict=True):
+    for g, (askings, answers) in zip(asked_about, asked, strict=True):
         unanswered += _left(askings, answers)
+        if g not in pooled:
+            if (found := _listed(answers["library"])) is None:
+                continue
+            rows[g][_SAMPLE_MARK] = {"term": _SECOND_LIBRARY, "p": found[1]}
+            if found[1] <= 0.5:
+                may = f"{found[0].value} may hold tags that tell its samples apart"
+                rows[g][_SAMPLE_MARK] = {"unknown": may, "p": _r(found[1])}
+                continue
         claim = rows[g][_SAMPLE_MARK]
         said = {k: claim.pop(k) for k in ("text", "term") if k in claim}
         if tags and answers["library"] is None:

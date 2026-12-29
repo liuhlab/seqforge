@@ -2,8 +2,9 @@
 
 The writer reads a study's records and papers and lists, for every label, the distinct values the
 sequenced samples take, each with a quote, and the labels the study varied on purpose, each with
-its levels. It never says which sample has which value: Jev, a model that answers closed questions
-with probabilities, picks that from these lists. :data:`INSTRUCTIONS` is what the writer is told,
+its levels. Apart from example libraries of a technology, it never says which sample has which value:
+Jev, a model that answers closed questions with probabilities, picks that from these lists.
+:data:`INSTRUCTIONS` is what the writer is told,
 plus the text of each assay guide that applies; :func:`parse_lists` reads its answer, or says why
 the answer cannot be used.
 
@@ -44,8 +45,9 @@ def _and(names: Iterable[str]) -> str:
 
 INSTRUCTIONS = (
     """You read the GEO records of one study, and its paper, and write the open lists that a later
-step uses to describe every sequenced sample. You do not say which sample has which value: a later
-step decides that from your lists. Write only what the text supports.
+step uses to describe every sequenced sample. You do not say which sample has which value, apart
+from an example library of each technology: a later step decides that from your lists. Write only
+what the text supports.
 
 Every sequenced sample gets these labels:
 """
@@ -72,17 +74,17 @@ Points of meaning:
 """
     + f"- {_and(row.name for row in _DEFAULTED)} have a default, which a later step writes:\n"
     + f"  {_and(f'{row.name} is {row.default}' for row in _DEFAULTED)}.\n"
-    + """  List only the values that the text names beside the default. When the text raises the point and leaves it open for some samples, give the gap
-  "unknown", with what is open as its reason. When it never raises the point, the gap is null.
-- rna_type is "other" also for a library that holds only chosen genes, such as V(D)J, for one whose
-  reads mark a position on the RNA, such as CLIP or CAGE, and for RNA of extracellular vesicles. Its
-  text names the RNA. The input library of a RIP-seq or m6A experiment is ordinary RNA.
+    + """  List only the values that the text names beside the default. When the text raises the point and
+  leaves it open for some samples, give the gap "unknown", with what is open as its reason. When it
+  never raises the point, the gap is null.
+- rna_type is "other" also for a library whose reads mark a position on the RNA, such as CLIP or
+  CAGE. Its text names the RNA. The input library of a RIP-seq or m6A experiment is ordinary RNA.
 - sample_mark is only for a library that holds several samples. Its quote says that they were pooled,
   and not only what a tag is called. The index that split a sequencing run into files is no mark, also
   when a record calls it a barcode. When the files were split by sample, the gap is "na" with that as
-  the reason, and so it is for animals combined into one sample on purpose. When a record names a kit
-  for tagging samples and nothing says whether the files were split, the gap is "unknown". When a
-  library has two marks, "word" is a list of both.
+  the reason. When a record names a kit for tagging samples, no other library holds the tags, and
+  nothing says whether the files were split, the gap is "unknown". When a library has two marks,
+  "word" is a list of both.
 - other_species counts the cells or the RNA of another animal, plant or yeast: from a graft, a
   co-culture, a mixture or a spike-in, also when the study left its reads out after sequencing. It
   counts a virus, a bacterium or a parasite only when the study counts its genes too. It leaves out
