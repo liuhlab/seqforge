@@ -279,16 +279,6 @@ class ComposeResult(BaseModel):
         return self.kb_version != self.manifest_kb_version
 
 
-class RunResult(BaseModel):
-    """The output of the headless ``run`` entrypoint."""
-
-    dataset_id: str
-    stages: dict[str, str]
-    exit: int
-    artifacts: dict[str, Uri]
-    provenance_id: str
-
-
 class RecordSetSummary(BaseModel):
     """What a record set turned out to SAY, once it was established that it parses.
 

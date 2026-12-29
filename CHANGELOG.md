@@ -154,6 +154,8 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Removed
 
+- `seqforge schema export RunResult` is gone. It described an output that `seqforge run` never
+  printed: the schema put the exit code in `exit`, and `run` prints it as `exit_code`.
 - Sample attributes are gone from the compiler. `harvest` no longer asks for tissue, cell type,
   strain, genotype, treatment, disease, sex, developmental stage or age, so sample and run records
   are no longer sent to a model; the metadata resolver no longer chooses among attributes or warns

@@ -37,6 +37,13 @@ module, interface, depth, seam, adapter, leverage, locality — are fixed, and "
 [glossary](https://github.com/liuhlab/liulab-llms/blob/main/GLOSSARY.md) defines the engine's words.
 Nothing here redefines them.
 
+## The verdict file's words
+
+`verdicts/` holds the verdict file's format and its check. **Verdict**, **Refusal** and **Reason** are
+in the shared kernel below. The file's other words come from two contexts: **Passage** from
+[Study](./src/seqforge/study/GLOSSARY.md), and **Technology** and **Support list** from
+[Knowledge base](./src/seqforge/kb/GLOSSARY.md).
+
 ## Relationships
 
 - **Probe → Resolve**: probe reads bytes under a budget and reports what it saw, naming no roles;
