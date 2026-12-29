@@ -9,4 +9,6 @@ be a template. This is the formula's only precise statement; everywhere else car
 gloss `H(dataset ⊕ processing ⊕ kb ⊕ workflow)`.
 
 **Status.** Supersedes `provenance_id(manifest_hash, kb_version, workflow_version)`. Amended — the
-third component narrowed from a repository-wide version to the deciding spec's content hash.
+third component narrowed from a repository-wide version to the deciding spec's content hash. Amended
+by ADR-0061 — a fifth component, the files that a verdict leaves out, present only when there are
+any. No code folds it yet.

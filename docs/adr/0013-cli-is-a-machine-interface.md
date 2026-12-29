@@ -9,3 +9,5 @@ cell is `-inf` in memory only and ships as a tagged `{"status": "forbidden"}`, n
 would conflate a gate's refusal with a cell nobody computed and with `ABSTAIN`.
 
 **Status.** Absorbs ADR-0014 — no ±inf crosses the JSON seam; a forbidden cell is a tagged status.
+Narrowed by ADR-0061 — the code answers for a whole dataset, so in one that also has libraries to
+process, a library's refusal is data in the JSON. No code does this yet.
