@@ -4,9 +4,8 @@ The writer reads a study's records and papers and lists, for every label, the di
 sequenced samples take, each with a quote, and the labels the study varied on purpose, each with
 its levels. Apart from example libraries of a technology, it never says which sample has which value:
 Jev, a model that answers closed questions with probabilities, picks that from these lists.
-:data:`INSTRUCTIONS` is what the writer is told,
-plus the text of each assay guide that applies; :func:`parse_lists` reads its answer, or says why
-the answer cannot be used.
+:data:`INSTRUCTIONS` is what the writer is told, plus the text of each assay guide that applies;
+:func:`parse_lists` reads its answer, or says why the answer cannot be used.
 
 An **assay guide** is a short text file in ``guides/`` beside this module, added for a study whose
 records name one of its library strategies: :func:`guides_for` picks them.
