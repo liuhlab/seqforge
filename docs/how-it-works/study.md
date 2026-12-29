@@ -128,7 +128,7 @@ sample's other labels are asked once.
 | --- | --- | --- |
 | Settled | Jev's two answers agree on every record. | The two askings agree on every factor, baseline and level. |
 | Unsettled | The two answers disagree on at least one record. | The two askings disagree on at least one of those questions, or one went unanswered. |
-| Refused | The linked group holds more than 50 Series, Jev gives no answer about a record, or the file fails its format check. | The writer's answer cannot be used after one retry, the study has no sequenced sample, the writer lists more than 25 values for one label, a pooled library has more than 25 tag libraries to choose from, or the file fails its format check. |
+| Refused | The linked group holds more than 50 Series, Jev gives no answer about a record, or the file fails its format check. | The writer's answer cannot be used after one retry, the study has no sequenced sample, the writer lists more than 25 values for one label, a library has more than 25 tag libraries to choose from, or the file fails its format check. |
 
 A refused study gets no file. A settled or unsettled study gets a file that passes its format
 check. The ending is kept in the job's record of the run, not in the file, and the report does not

@@ -33,7 +33,7 @@ WORDS = {
     "sample_mark": r"hashtag|hashing|\bHTO|\bCMO|multiplex|pooled|\bOCM\b|\bFlex\b|guide RNA"
     r"|\bs?gRNA|CRISPR",
     "other_species": r"xenograft|graft|chimer|spike-?in|co-?cultur",
-    "parental_copies": r"hybrid(?!i[sz])|\bF1\b|\ballel|\bCAST\b|SPRET",
+    "parental_copies": r"hybrid(?!i[sz])|\bF1\b|(?<!par)allel|\bCAST\b|SPRET",
 }
 
 

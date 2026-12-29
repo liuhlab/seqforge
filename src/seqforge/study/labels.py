@@ -130,9 +130,10 @@ LABELS: tuple[LabelRow, ...] = (
             "ribosome_bound": "mRNA bound to ribosomes, as in TRAP-seq, RiboTag and polysome RNA, and "
             "not ribosome footprints",
             "cell_part": "mRNA of one part of the cell, such as synaptosomes or axons",
-            "other": "any other RNA, such as small RNA, ribosome footprints (Ribo-seq), RNA labelled "
-            "with 4sU, RNA still on the chromatin, RNA of extracellular vesicles, or only chosen genes, "
-            "such as the receptors of T and B cells (TCR, BCR, V(D)J)",
+            "other": "any other RNA, such as small RNA, ribosome footprints (Ribo-seq), RNA whose reads "
+            "mark a position on it (CLIP, CAGE), RNA labelled with 4sU, RNA still on the chromatin, RNA "
+            "of extracellular vesicles, or only chosen genes, such as the receptors of T and B cells "
+            "(TCR, BCR, V(D)J)",
             "tags": "no RNA of the cells, only tags: a library of sample tags (hashtag, HTO, CMO), of "
             "antibody tags (ADT, CITE-seq, CSP) or of guides (sgRNA, GDO)",
         },

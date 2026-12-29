@@ -63,6 +63,7 @@ from .closed import (
     ASKINGS_SCHEMA,
     JEV,
     YES,
+    YES_ABOVE,
     Answer,
     Asking,
     Askings,
@@ -536,7 +537,7 @@ def _sample_questions(
 
 def _made_with(value: Value, titles: Mapping[str, str]) -> str:
     """The libraries a listed technology made, as an option ends, or where it is quoted from."""
-    made = [f'{g}, "{titles[g][:200]}"' for g in dict.fromkeys(value.samples) if g in titles]
+    made = [f'{g}, "{titles[g][:_TITLE_CAP]}"' for g in dict.fromkeys(value.samples) if g in titles]
     return f", as in {' and '.join(made[:MOST_EXAMPLES])}" if made else _said_in(value, titles)
 
 
@@ -546,7 +547,7 @@ def _said_in(value: Value, titles: Mapping[str, str]) -> str:
         return ""
     source = value.quote.source
     if source in titles:
-        return f', from {source}, "{titles[source][:200]}"'
+        return f', from {source}, "{titles[source][:_TITLE_CAP]}"'
     if source == src.EACH_SAMPLE:
         return ", from a field that every sample carries"
     return ", from the paper" if source.startswith("pmid:") else ", from the study's description"
@@ -564,8 +565,9 @@ def _word_choice(
     they are from, so that what one library's record says is not taken for another's. It also offers
     each word on its own, so a point that the writer overlooked can still be found. The kind of RNA
     is asked with the sample's title, for which :data:`_ITS_TITLE` keeps the place. The options of
-    one word give the same answer. One picked on its own takes the likeliest listed text, which the
-    sample's own record then has to back; the default rests on silence and needs none. For a factor,
+    one word give the same answer. One picked on its own takes the likeliest listed text. When that is
+    quoted from another sample's record, the sample's own has to back it. The default rests on
+    silence and needs none. For a factor,
     ``levels`` names each listed value's level. One of them is the default's, each gives its own
     answer, and a word is offered on its own, with no name, only when no level has it.
     """
@@ -1716,8 +1718,9 @@ def _quote_own_records(
                 pooled[g] = lacks
             elif lacks:
                 lacking.setdefault(g, []).append(label)
+    tagged = [g for g, row in rows.items() if _TAGS in _terms_of(row.get(_RNA_TYPE, {}))]
     stand = _pick_own_lines(u, sources, rows, passages, lacking, unanswered)
-    unnamed = _name_tag_libraries(u, sources, rows, passages, list(pooled), unanswered)
+    unnamed = _name_tag_libraries(u, sources, rows, passages, tagged, list(pooled), unanswered)
     marks = {g: [_SAMPLE_MARK] for g in unnamed if pooled[g]}
     stand += _pick_own_lines(u, sources, rows, passages, marks, unanswered)
     return {"claims_with_no_own_quote": len(stand), "claims_dropped": stand.count(False)}
@@ -1843,12 +1846,15 @@ def _name_tag_libraries(
     sources: Mapping[str, Any],
     rows: Mapping[str, dict[str, Any]],
     passages: _Passages,
+    tagged: list[str],
     pooled: list[str],
     unanswered: list[str],
 ) -> list[str]:
     """Name the tag library in each claim on a mark in a second library, in place.
 
     A tag library is one whose ``rna_type`` is ``tags``, and it marks no samples of its own.
+    ``tagged`` lists every library that Jev called one, also when its own record did not back it.
+    Such a library is offered too, and a pick of it leaves the mark ``unknown``.
     Jev picks the one that holds the tags of each library in ``pooled``, and the line of the
     pooled library's own record that ties the two, such as a title that names the same lane. With
     a line, the claim quotes it and the other library's title. With none, the claim is inferred
@@ -1856,11 +1862,11 @@ def _name_tag_libraries(
     Returns the samples whose claim names none.
 
     A record often leaves out that its samples have tags in another library. So Jev is asked about
-    every library with no mark too. A tag library that is likelier than not gives it the mark, and
-    one that Jev picks with less leaves the mark ``unknown``.
+    every library with no mark too. A tag library that is likelier than not gives it the mark. When
+    Jev is not that sure, of one tag library or that there is none, the mark is ``unknown``.
     """
     by_id = {s["id"]: s for s in sources["samples"]}
-    tags = [g for g, row in rows.items() if _TAGS in _terms_of(row.get(_RNA_TYPE, {}))]
+    tags = [g for g in tagged if _TAGS in _terms_of(rows[g][_RNA_TYPE])]
     for g in tags:
         rows[g][_SAMPLE_MARK] = {
             "na": "a tag library, whose tags mark the samples of another library",
@@ -1868,17 +1874,22 @@ def _name_tag_libraries(
         }
     pooled = [g for g in pooled if g not in tags]
     unmarked = [g for g, row in rows.items() if not _terms_of(row.get(_SAMPLE_MARK, {}))]
-    asked_about = pooled + [g for g in unmarked if tags and g not in tags]
+    asked_about = pooled + [g for g in unmarked if tagged and g not in tagged]
     if asked_about:
-        _refuse_crowded(u, {"tag libraries": len(tags)})
-    titles = {t: "".join(by_id[t]["fields"]["Sample_title"][:1]) for t in tags}
+        _refuse_crowded(u, {"tag libraries": len(tagged)})
+    titles = {t: "".join(by_id[t]["fields"]["Sample_title"][:1]) for t in tagged}
     others = "\n".join(
         f"{t}, {name}: {value[: src.LINE_CAP]}"
-        for t in tags
+        for t in tagged
         for name, value in src.sample_lines(by_id[t])
     )
 
     def ask_library(g: str) -> tuple[dict[str, Asking], dict[str, Answer | None]]:
+        offered = [
+            Option(t, f"{t}: {title or t}", value=t) for t, title in titles.items() if t != g
+        ]
+        if not offered:
+            return {}, {}
         askings = {
             "library": Choice(
                 f"{g}: the library that holds its tags",
@@ -1888,11 +1899,11 @@ def _name_tag_libraries(
                 "names the same samples, lane or replicate? Antibody tags (ADT) that measure proteins "
                 "tell no samples apart, and a bulk library has no tags.",
                 (
-                    *(Option(t, f"{t}: {title or t}", value=t) for t, title in titles.items()),
+                    *offered,
                     Option(
                         "none",
-                        "none of them: `sample` is a bulk library, or holds one sample, or its samples "
-                        "are told apart in another way",
+                        "none of them: `sample` is a bulk library, or holds one sample, or its files "
+                        "were split by sample, or its samples are told apart in another way",
                     ),
                 ),
             ).first,
@@ -1906,25 +1917,28 @@ def _name_tag_libraries(
         text = f"{src.own_record_text(by_id[g])}\n\nThe study's tag libraries:\n{others}"
         return askings, ask(u, JEV_ROLE, text, askings)
 
-    asked = (
-        u.each(ask_library, asked_about, at_once=AT_ONCE) if tags else [({}, {}) for _ in pooled]
-    )
+    asked = u.each(ask_library, asked_about, at_once=AT_ONCE)
     unnamed = []
     for g, (askings, answers) in zip(asked_about, asked, strict=True):
         unanswered += _left(askings, answers)
+        answer = answers.get("library")
+        pick = _listed(answer)
+        unsure = pick is not None and pick[0].value not in tags
         if g not in pooled:
-            if (found := _listed(answers["library"])) is None:
+            if answer is None or (pick is None and answer.p > YES_ABOVE):
                 continue
-            rows[g][_SAMPLE_MARK] = {"term": _SECOND_LIBRARY, "p": found[1]}
-            if found[1] <= 0.5:
-                may = f"{found[0].value} may hold tags that tell its samples apart"
-                rows[g][_SAMPLE_MARK] = {"unknown": may, "p": _r(found[1])}
-                continue
+            rows[g][_SAMPLE_MARK] = {"term": _SECOND_LIBRARY, "p": answer.p}
+            unsure = unsure or answer.p <= YES_ABOVE
+        if unsure and answer is not None:
+            which, p = (pick[0].value, answer.p) if pick else ("a tag library", 1 - answer.p)
+            may = f"{which} may hold tags that tell its samples apart"
+            rows[g][_SAMPLE_MARK] = {"unknown": may, "p": _r(p)}
+            continue
         claim = rows[g][_SAMPLE_MARK]
         said = {k: claim.pop(k) for k in ("text", "term") if k in claim}
-        if tags and answers["library"] is None:
+        if askings and answer is None:
             rows[g][_SAMPLE_MARK] = _gap(_SAMPLE_MARK, None)
-        elif not (pick := _listed(answers.get("library"))):
+        elif pick is None:
             rows[g][_SAMPLE_MARK] = {**said, "library": None, **claim}
             unnamed.append(g)
         else:

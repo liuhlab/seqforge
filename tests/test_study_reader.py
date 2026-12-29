@@ -145,6 +145,8 @@ SAMPLES = {
         "GSM110": _sample("cells stained with hashtag oligos", "brain", "RNA-Seq"),
         "GSM114": _sample("unsorted cells, lane 1", "brain", "RNA-Seq"),
         "GSM115": _sample("cells, third day", "brain", "RNA-Seq"),
+        "GSM116": _sample("cells, fourth day", "brain", "RNA-Seq"),
+        "GSM117": _sample("cells, fifth day", "brain", "RNA-Seq"),
     },
     "GSE110": {
         "GSM111": _sample("brain 1", "whole brain", "RNA-Seq", "diet: fed"),
@@ -606,7 +608,7 @@ TRUTH = {
     "GSM113": frozenset({"refed", "whole brain"}),
     **{
         f"GSM{n}": frozenset()
-        for n in (*range(101, 111), 114, 115, *range(121, 125), *range(131, 136))
+        for n in (*range(101, 111), *range(114, 118), *range(121, 125), *range(131, 136))
     },
 }
 #: What Jev picks where no text of TRUTH answers, by the sample and how the question starts: the
@@ -636,6 +638,7 @@ PICKS = {
     ("GSM113", "Claim: the tissue"): "something else",
     ("GSM114", "Several samples can share"): "GSM102",
     ("GSM114", "Which line of the record"): "Sample_title: unsorted cells, lane 1",
+    ("GSM117", "Several samples can share"): "GSM110",
     ("GSM121", "Is Homo sapiens in"): "yes",
     ("GSM123", "Is Homo sapiens in"): "yes",
     ("GSM124", "The sample mark"): "a library of their own",
@@ -661,6 +664,7 @@ SHARES = {
     ("GSM107", "The rna type"): {"w_whole_cell": 0.4, "v1": 0.35, "w_tags": 0.25},
     ("GSM108", "The rna type"): {"w_tags": 0.5, "v1": 0.3, "v0": 0.1},
     ("GSM115", "Several samples can share"): {"GSM102": 0.5, "none": 0.4},
+    ("GSM116", "Several samples can share"): {"none": 0.34, "GSM102": 0.33, "GSM107": 0.33},
     ("GSM132", "The sample mark"): {"na_too": 0.8, "na": 0.15},
 }
 #: Jev's p(yes) that the study varied a factor on purpose, asked plain and then negated, by the
@@ -1166,6 +1170,18 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
             "sample_mark",
             {"unknown": "GSM102 may hold tags that tell its samples apart", "p": 0.5},
             id="a tag library that Jev is not sure of is a question",
+        ),
+        pytest.param(
+            "GSM116",
+            "sample_mark",
+            {"unknown": "a tag library may hold tags that tell its samples apart", "p": 0.66},
+            id="several tag libraries that together are likelier than none are a question",
+        ),
+        pytest.param(
+            "GSM117",
+            "sample_mark",
+            {"unknown": "GSM110 may hold tags that tell its samples apart", "p": 0.8},
+            id="a library whose own claim of tags was dropped may still hold them",
         ),
         pytest.param(
             "GSM124",

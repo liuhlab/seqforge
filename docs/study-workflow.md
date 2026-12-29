@@ -233,9 +233,9 @@ Two models and code share the work.
    fixed word and not the listed text, such as another kind of tag, the claim keeps the word alone.
    When no line says it, the claim becomes `unknown`, and its note names the value that was dropped.
    Only a default stands, as `inferred`, because it rests on the record's silence. In a study with
-   tag libraries, Jev also picks the one that holds the tags of each other library, even when the
-   record of that library names no tags. A pick that is not likelier than not makes its `sample_mark`
-   `unknown`.
+   tag libraries, Jev also picks the one that holds the tags of every other library, even when the
+   record of that library names no tags. The `sample_mark` is `unknown` when no answer has a
+   probability above 0.5, or when the picked library's own record does not say that it holds tags.
 6. **Code writes the reading.** It drops a factor level that no sample is at, copies each sample's
    BioSample accession, and runs the format check.
 

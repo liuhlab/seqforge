@@ -66,12 +66,13 @@ Points of meaning:
 - assay speaks of one library alone. The expression library of a V(D)J experiment goes by its own
   chemistry, such as "10x 5' v2", also when the kit is called V(D)J, and the input library of a
   RIP-seq experiment is "RNA-Seq". An assay of a special kind of RNA, such as TRAP-seq, Ribo-seq or
-  small RNA-seq, goes by its own name, also when the record names the kit that made the library.
-  When each file holds one cell, the text says so, such as "Smart-seq2, one cell per file". The text
-  names the technology also when a protocol gives only its version, so it is "10x 3' v3.1 with dual
-  indexes" and not "v3.1 with dual indexes". Its quote is the words that name it, and "samples" is
-  one library of each kind made with it, such as an expression library and its tag library. A
-  library of tags has the technology of its run, so CMO, HTO and ADT are no assay.
+  small RNA-seq, goes by its own name, also when the record names the kit that made the library. A
+  single-cell or single-nucleus library goes by its platform or kit, such as "10x 3' v3". When each
+  file holds one cell, the text says so, such as "Smart-seq2, one cell per file". The text names the
+  technology also when a protocol gives only its version, so it is "10x 3' v3.1 with dual indexes"
+  and not "v3.1 with dual indexes". Its quote is the words that name it, and "samples" is one
+  library of each kind made with it, such as an expression library and its tag library. A library of
+  tags has the technology of its run, so CMO, HTO and ADT are no assay.
 """
     + f"- {_and(row.name for row in _DEFAULTED)} have a default, which a later step writes:\n"
     + f"  {_and(f'{row.name} is {row.default}' for row in _DEFAULTED)}.\n"
