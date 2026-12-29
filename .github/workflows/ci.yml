@@ -74,8 +74,13 @@ jobs:
       # and the corpus one file, so no test falls between them. The task table owns which selection
       # is which. `--durations=10` because a lane's wall is set by one indivisible item, and printing
       # it makes that floor visible in every log; it is a measurement, not a gate.
+      #
+      # The unit lane's temporary files go to memory: SQLite waits for the disk at every step of
+      # writing a test's ontology store, and a stall of the runner's disk can outlast the per-test limit.
       - run: pixi run test -- --durations=10
         if: ${{ !cancelled() }}
+        env:
+          TMPDIR: /dev/shm
       # The hermetic corpus: every case in `evals/cases/` through the real compiler, no LLM and no
       # network. The networked tier is not this; it lives in `benchmark.yml` and runs on release.
       - run: pixi run test-corpus -- --durations=10

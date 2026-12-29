@@ -11,10 +11,13 @@
 # The depth is uniform on purpose. A cell that was BOTH thin and shallow would abstain on its depth
 # before its chemistry was ever consulted, and the dissent this case exists to pin would never be
 # reached.
+#
+# 1100 READS clear the entry's `min_input_reads` floor and stay inside the probe budget, so the depth
+# is an exact count. More reads would only make the case slower.
 generate:
   kind: spec
   spec: smartseq3
-  n: 1500
+  n: 1100
   seed: 0
   onlists: none
   deposit:
