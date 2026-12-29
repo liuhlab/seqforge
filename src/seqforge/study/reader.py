@@ -652,8 +652,8 @@ class _Species:
 
     @property
     def key(self) -> str:
-        """What the writer's value for it is called among the claims whose quotes are checked."""
-        return f"value:{_OTHER_SPECIES}:v{self.listed}"
+        """What the claim that the writer's value names it is called among those checked."""
+        return f"value:{_OTHER_SPECIES}:v{self.listed}:{self.name}"
 
     def words(self, there: set[str]) -> str:
         """The source's words for it, or its name when they also name a species not ``there``."""
@@ -770,12 +770,16 @@ class _Backing:
             mark["against"] = self.against
         return mark
 
-    def add(self, other: _Backing) -> None:
-        """Take in another backing, for a claim that says two things."""
-        self.quoted = list(dict.fromkeys([*self.quoted, *other.quoted]))
-        self.see = [n for n in dict.fromkeys([*self.see, *other.see]) if n not in self.quoted]
-        self.against = list(dict.fromkeys([*self.against, *other.against]))
-        self.how = self.how or other.how
+    @classmethod
+    def of_all(cls, parts: Sequence[_Backing]) -> _Backing:
+        """The backing of a claim that says several things: quoted only when each of them is."""
+        quoted = list(dict.fromkeys(n for part in parts for n in part.quoted))
+        against = list(dict.fromkeys(n for part in parts for n in part.against))
+        bare = [part for part in parts if not part.quoted]
+        if not bare:
+            return cls(quoted=quoted, against=against)
+        see = list(dict.fromkeys([*quoted, *(n for part in parts for n in part.see)]))
+        return cls(see=see, against=against, how=bare[0].how)
 
 
 @dataclass(frozen=True)
@@ -1542,8 +1546,9 @@ def _other_species(
 
     ``answers`` are Jev's on each species ``beside`` names, or on another species when it names
     none. A species from the sample's own record is quoted from there, and one that the writer
-    lists is backed as any listed value is. Several species make one claim, as sure as the least
-    sure of them. The claim names every species that is there, so one left open leaves it unknown.
+    lists is backed as any listed value is. Several species make one claim. It names every species
+    that is there, so one left open leaves it unknown, and it is as sure as the least sure answer,
+    also when that answer keeps a species out.
     """
     there: list[tuple[_Species, float]] = []
     left: list[tuple[_Species, Answer | None]] = []
@@ -1575,7 +1580,7 @@ def _other_species(
     if len(named) == len(there):
         claim["term"] = _one_or_list([term.id for term in named])
         terms.snapshots.update({term.id: term.snapshot for term in named})
-    together = _Backing()
+    backings = []
     for species, _ in there:
         own = _Backing(how="the record's taxonomy id")
         if species.listed is not None:
@@ -1584,8 +1589,9 @@ def _other_species(
             {"source": g, "field": "Sample_organism_ch1", "text": species.said}, sources
         ):
             own = _Backing(quoted=[passages.number(found.passage)])
-        together.add(own)
-    return {**claim, **together.marks(), "p": _r(min(p for _, p in there))}
+        backings.append(own)
+    p = min(a.p for a in answers if a is not None)
+    return {**claim, **_Backing.of_all(backings).marks(), "p": _r(p)}
 
 
 def _gap(label: str, said: Answer | None, listed: Gap | None = None) -> dict[str, Any]:
