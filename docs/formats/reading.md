@@ -475,8 +475,9 @@ no words of a source to keep, so the word can stand alone.
 `assay` names the technology as exactly as the sources do, such as `10x 3' v3`, `QuantSeq` or
 `NASC-seq`. It says `RNA-Seq` when the sources name nothing more exact, or only a kit for ordinary
 RNA-seq, such as TruSeq. A kit for small amounts of RNA is more exact, and so is one that reads only
-the 3' end of each transcript, so its name goes here. When each file holds one cell, the text says
-so. The name is whole, also when a protocol gives only its version: `v3.1 with dual indexes` becomes
+the 3' end of each transcript, so its name goes here. An assay of a special kind of RNA, such as
+TRAP-seq or Ribo-seq, keeps its own name, also when the record names a kit. When each file holds one
+cell, the text says so. The name is whole, also when a protocol gives only its version: `v3.1 with dual indexes` becomes
 `10x 3' v3.1 with dual indexes`.
 
 It speaks of this library alone. The expression library of a V(D)J experiment, which also reads the

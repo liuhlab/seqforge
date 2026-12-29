@@ -105,8 +105,9 @@ LABELS: tuple[LabelRow, ...] = (
     LabelRow(
         "assay",
         "the technology of this library alone, as exactly as the sources name it, such as 10x 3' v3, "
-        "QuantSeq or ChIP-Seq, or its kit for small amounts of RNA, such as SMARTer or Ovation; "
-        "RNA-Seq when they name nothing more exact, or only a kit for ordinary RNA-seq, such as TruSeq",
+        "QuantSeq, TRAP-seq, Ribo-seq or ChIP-Seq; for ordinary RNA-seq, its kit when that is one for "
+        "small amounts of RNA, such as SMARTer or Ovation, and else RNA-Seq, also when they name "
+        "another kit, such as TruSeq",
         topic="Assay",
         always_in_table=True,
         vocabulary="efo",
