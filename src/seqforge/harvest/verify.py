@@ -2,8 +2,8 @@
 
 The LLM emits only ``{field, value, quote}``; it never emits offsets, because models cannot count
 characters and a wrong offset would reject a truthful claim. Code searches the normalized text,
-computes the offsets, and sets **both** verification flags. An Assertion only reaches ``manifest fill``
-if all three hold:
+computes the offsets, keeps the sentence that the quote stands in, and sets **both** verification
+flags. An Assertion only reaches ``manifest fill`` if all three hold:
 
 - ``field`` is in the allowlist — the claim names a manifest path the model may set at all. This is
   the *only* check that is not about the document, and it is the one the other two cannot stand in
@@ -245,9 +245,11 @@ def verify_drafts(
                 span=SourceSpan(
                     doc_sha256=draft.span.doc_sha256,
                     quote=draft.span.quote,
-                    context=draft.span.context,
                     char_start=start,  # computed by code, never by the model
                     char_end=end,
+                    # ...and so is the sentence around it. The prompt asks for the shortest quote, and
+                    # what a quote leaves out can say that the library is another one.
+                    context=_sentence_at(doc.text, start, end),
                     # ...and the page the offset falls on, same discipline: code reads it off the
                     # document's page index, the model's value (if any) is discarded. None unless it
                     # is a PDF, where "p.4" is a real, checkable location.
@@ -260,6 +262,20 @@ def verify_drafts(
             )
         )
     return VerifyReport(assertions=assertions, rejected=rejected)
+
+
+#: Between two sentences: after a full stop and before a capital letter, or at a paragraph break. In
+#: doubt the sentence runs on, as at "cat. no. 1000263" and "et al. 2019", because a longer one can
+#: only ask a person more often.
+_SENTENCE_BREAK = re.compile(r"(?<=\.)\s+(?=[A-Z])|\n+")
+
+
+def _sentence_at(text: str, start: int, end: int) -> str:
+    """The sentence of ``text`` that holds ``text[start:end]``, or all those that it reaches into."""
+    breaks = [m.span() for m in _SENTENCE_BREAK.finditer(text)]
+    first = max((after for _, after in breaks if after <= start), default=0)
+    last = min((before for before, _ in breaks if before >= end), default=len(text))
+    return text[first:last]
 
 
 def _typed_column_at(doc: NormalizedDoc, start: int, end: int) -> DeclaredSpan | None:

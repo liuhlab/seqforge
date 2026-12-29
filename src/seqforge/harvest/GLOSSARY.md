@@ -26,9 +26,9 @@ _Avoid_: prompt, command, directive, config; a `reference` document is the other
 reach the recipe
 
 **Span**:
-Where in a **Document** a claim came from — `{doc_sha256, quote, char_start, char_end}`. The model
-supplies the **Quote** only and code computes the offsets, so a fabricated span fails closed rather
-than false-rejecting.
+Where in a **Document** a claim came from — `{doc_sha256, quote, context, char_start, char_end}`. The
+model supplies the **Quote** only; code computes the offsets and cuts `context`, the sentence around
+the quote, so a fabricated span fails closed rather than false-rejecting.
 _Avoid_: window (a **Window** is a base range inside a read), citation, location, offset
 
 **Variant span**:
@@ -55,7 +55,7 @@ A claim from prose that survived verification — field, value, **Span**, and th
 _Avoid_: fact, extraction, annotation, LLM output
 
 **AssertionDraft**:
-The model's only structured-output surface: `{field, value, span:{doc_sha256, quote, context?},
+The model's only structured-output surface: `{field, value, span:{doc_sha256, quote},
 llm_confidence}`. It carries no offsets and no `subject` by design — both would be authority with
 nothing to check.
 _Avoid_: proposal, raw assertion, candidate (a candidate is a scored technology)

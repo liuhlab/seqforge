@@ -25,6 +25,9 @@ class SourceSpan(BaseModel):
 
     doc_sha256: str
     quote: str
+    #: The sentence of the document that the quote stands in. Code-owned like the offsets: ``verify``
+    #: writes it, and what the model sends is discarded. This is a comment because the prompt holds
+    #: the docstring, so a word there changes what every model is asked.
     context: str | None = None
     char_start: int | None = None
     char_end: int | None = None
