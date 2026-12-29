@@ -481,7 +481,8 @@ so. The name is whole, also when a protocol gives only its version: `v3.1 with d
 
 It speaks of this library alone. The expression library of a V(D)J experiment, which also reads the
 T cell or B cell receptors, says `10x 5' v2`, even when the kit itself is called V(D)J. The input
-library of a RIP-seq experiment says `RNA-Seq`.
+library of a RIP-seq experiment says `RNA-Seq`. A tag library goes by the technology of its run,
+such as `10x 3' v4`, and its `rna_type` says that it holds tags.
 
 ### `rna_type`
 
@@ -513,7 +514,7 @@ A **mark** is what tells the samples of one library apart.
 | --- | --- | --- |
 | `second_library` | In another library, as in cell hashing or a CRISPR screen | Refuse, `mark_in_second_library` |
 | `cell_barcode` | In a part of the cell barcode, as in on-chip multiplexing or SPLiT-seq | Refuse, `mark_in_cell_barcode` |
-| `genotype` | In the genotype of each cell | Refuse, `mark_in_genotype` |
+| `genotype` | In natural genetic variants, which a tool such as souporcell reads in each cell | Refuse, `mark_in_genotype` |
 | `sample_barcode` | In a barcode of its own in the read, as in DRUG-seq or 10x Flex | Refuse, `technology_not_on_list` |
 
 - **`na`** means that the library holds one sample, or that the depositor split the files by sample.

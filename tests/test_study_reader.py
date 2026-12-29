@@ -136,6 +136,7 @@ SAMPLES = {
         "GSM104": _sample("one mouse, cells", "brain", "RNA-Seq"),
         "GSM105": _sample("two mice, multiplexing kit", "brain", "RNA-Seq"),
         "GSM106": _sample("pooled cells, second day", "brain", "RNA-Seq"),
+        "GSM107": _sample("antibody tags, lane 1", "brain", "RNA-Seq"),
     },
     "GSE110": {
         "GSM111": _sample("brain 1", "whole brain", "RNA-Seq", "diet: fed"),
@@ -355,6 +356,7 @@ LISTS: dict[str, dict[str, Any]] = {
             "assay": _values(
                 {
                     "text": "ChIP-Seq",
+                    "samples": ["GSM21", "GSM22", "GSM999"],
                     "quote": _q("each_sample", "Sample_library_strategy", "ChIP-Seq"),
                 }
             ),
@@ -579,7 +581,7 @@ TRUTH = {
     "GSM111": frozenset({"fed", "whole brain"}),
     "GSM112": frozenset({"fasted", "whole brain"}),
     "GSM113": frozenset({"refed", "whole brain"}),
-    **{f"GSM{n}": frozenset() for n in (*range(101, 107), *range(121, 125), *range(131, 134))},
+    **{f"GSM{n}": frozenset() for n in (*range(101, 108), *range(121, 125), *range(131, 134))},
 }
 #: What Jev picks where no text of TRUTH answers, by the sample and how the question starts: the
 #: first option that holds these words.
@@ -596,6 +598,9 @@ PICKS = {
     ("GSM105", "The sample mark"): "nothing says whether the files were split",
     ("GSM106", "The sample mark"): "hashtags",
     ("GSM106", "Which of these libraries"): "GSM102",
+    ("GSM107", "The rna type"): "hashtag oligos",
+    ("GSM107", "Claim: the rna type of `sample` is: hashtag oligos"): "is something else",
+    ("GSM107", "Claim: the rna type of `sample` is: no RNA"): "antibody tags, lane 1",
     ("GSM112", "Claim: the tissue"): "all of the brain",
     ("GSM113", "Claim: the tissue"): "something else",
     ("GSM121", "Is Homo sapiens in"): "yes",
@@ -666,12 +671,16 @@ def _choose(asked: str, options: dict[str, str], sample: str | None) -> tuple[st
         first = next(iter(options))
         return first, 0.95 if options[first].startswith(("UBERON", "WBbt")) else 0.6
     assert sample is not None
+    # What a label means comes before the claim that a line of the record has to say.
+    asked = asked[max(asked.find("Claim: "), 0) :]
     if sample in NO_LEVEL and re.match(r"Which \w+ does `sample` have\?", asked):
         return "a level not offered", 0.9
     if sample in NO_TISSUE and asked.startswith("What is the tissue of `sample`"):
         return None
     for k, text in options.items():
-        if any(re.search(rf"(=| is) {re.escape(v)}(, from .*)?$", text) for v in TRUTH[sample]):
+        if any(
+            re.search(rf"(=| is) {re.escape(v)}(, (from|as in) .*)?$", text) for v in TRUTH[sample]
+        ):
             return k, 0.9
     for (of, start), words in PICKS.items():
         if of == sample and asked.startswith(start):
@@ -1106,6 +1115,12 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
             id="the tag library marks no samples of its own",
         ),
         pytest.param(
+            "GSM107",
+            "rna_type",
+            {"term": "tags", "quoted": [("GSM107", "antibody tags, lane 1")], "p": 0.8},
+            id="a word that holds for a library whose record does not say the listed text",
+        ),
+        pytest.param(
             "GSM121",
             "other_species",
             {
@@ -1222,11 +1237,34 @@ def test_the_labels_that_decide_a_refusal_are_asked_of_every_sample(
     assert _backed(_reading(set_dir, study), sample, label) == claim
 
 
+def test_options_that_give_one_answer_win_or_lose_together() -> None:
+    """Two options can both say that a library holds only tags, one of them in the words of another
+    library. The refusal rule reads the answer, so the answer with the most probability wins, and
+    not the likeliest option."""
+    choice = closed.Choice(
+        "the kind of RNA",
+        "Which is it?",
+        (
+            closed.Option("v0", "only tags, such as hashtags", same_as="w_tags"),
+            closed.Option("w_tags", "only tags"),
+            closed.Option("w_whole_cell", "RNA of whole cells"),
+        ),
+    )
+    shares = {"v0": 0.35, "w_tags": 0.25, "w_whole_cell": 0.4}
+
+    answer = choice.read({"choice": "w_whole_cell", "probabilities": shares})
+
+    assert answer is not None
+    assert (answer.option.key if answer.option else None, round(answer.p, 6)) == ("v0", 0.6)
+
+
 @pytest.mark.parametrize(
     ("sample", "question", "said"),
     [
         ("GSM103", "lab_rna_type", '"hashtag oligos", from GSM102, "hashtags, lane 1"'),
+        ("GSM103", "lab_rna_type", "only sample tags, antibody tags or guides"),
         ("GSM13", "lab_assay", "assay is RNA-Seq, from a field that every sample carries"),
+        ("GSM24", "lab_assay", 'as in GSM21, "input liver rep1" and GSM22, "H3K4me3 liver rep1"'),
     ],
 )
 def test_jev_is_told_whose_record_a_listed_word_or_technology_is_from(
@@ -1234,7 +1272,8 @@ def test_jev_is_told_whose_record_a_listed_word_or_technology_is_from(
 ) -> None:
     """The writer lists values for the whole study, and one often speaks of a few libraries only.
     Told that a study's RNA is hashtag oligos, Jev picked that for its RNA libraries too. So a listed
-    word comes with the record it is from, and it is not listed again as a value of the study."""
+    word comes with the record it is from, it is also offered alone, for a library with other tags,
+    and it is not listed again as a value of the study."""
     _, _, fake = read
     asked = next(
         form
@@ -1243,7 +1282,7 @@ def test_jev_is_told_whose_record_a_listed_word_or_technology_is_from(
         and question in form["questions"]
     )
 
-    assert any(said in text for text in asked["questions"][question]["criteria"].values())
+    assert any(text.endswith(said) for text in asked["questions"][question]["criteria"].values())
     assert "rna_type: " not in asked["description"]
 
 

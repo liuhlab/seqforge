@@ -118,8 +118,10 @@ LABELS: tuple[LabelRow, ...] = (
         topic="Assay",
         always_in_table=True,
         words={
-            "whole_cell": "RNA of whole cells or tissue, total or polyA",
-            "nuclear": "RNA of nuclei, also when the technology takes only nuclei, as 10x Multiome does",
+            "whole_cell": "RNA of whole cells or tissue, such as the polyA RNA of ordinary RNA-seq "
+            "and single-cell RNA-seq",
+            "nuclear": "RNA of nuclei, as in single-nucleus RNA-seq, also when the technology takes only "
+            "nuclei, as 10x Multiome does",
             "ribosome_bound": "mRNA bound to ribosomes, as in TRAP-seq, RiboTag and polysome RNA",
             "cell_part": "mRNA of one part of the cell, such as synaptosomes or axons",
             "other": "any other RNA, such as small RNA, ribosome footprints, RNA labelled with 4sU, "
@@ -141,7 +143,8 @@ LABELS: tuple[LabelRow, ...] = (
             "second_library": "tags sequenced as a library of their own, as in cell hashing or a CRISPR "
             "screen",
             "cell_barcode": "a part of the cell barcode, as in SPLiT-seq or on-chip multiplexing",
-            "genotype": "the genotype of each cell",
+            "genotype": "natural genetic variants in the reads of each cell, as with demuxlet or "
+            "souporcell, and not a knockout or a transgene",
             "sample_barcode": "a barcode of its own in the read, as in DRUG-seq or 10x Flex, and not the "
             "index that split a sequencing run into files",
         },

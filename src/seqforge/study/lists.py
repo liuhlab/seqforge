@@ -66,9 +66,9 @@ Points of meaning:
   chemistry, such as "10x 5' v2", also when the kit is called V(D)J, and the input library of a RIP-seq
   experiment is "RNA-Seq". When each file holds one cell, the text says so, such as "Smart-seq2, one
   cell per file". The text names the technology also when a protocol gives only its version, so it is
-  "10x 3' v3.1 with dual indexes" and not "v3.1 with dual indexes". When a protocol lists the kits of
-  several libraries, quote for each kit the title or description of a library made with it, such as
-  "bulk RNAseq".
+  "10x 3' v3.1 with dual indexes" and not "v3.1 with dual indexes". Its quote is the words that name
+  it, and "samples" is one library of each kind made with it, such as an expression library and its
+  tag library. A library of tags has the technology of its run, so CMO, HTO and ADT are no assay.
 """
     + f"- {_and(row.name for row in _DEFAULTED)} have a default, which a later step writes:\n"
     + f"  {_and(f'{row.name} is {row.default}' for row in _DEFAULTED)}.\n"
@@ -110,6 +110,7 @@ Answer with ONE JSON object:
     + _and(row.name for row in LABELS if row.needs_term)
     + """: the word that the
                                     label's line above gives for it; null for any other label",
+                           "samples": ["GSM..."] for assay, one of each kind; null for any other label,
                            "quote": Q or null, "against": [Q], "how": "at most 15 words"}],
                "gap": null or {"kind": "na" or "unknown", "why": "at most 15 words"}}},
  "extra_labels": { "<snake_case name>": same shape as a label },  // labels of the study's own
@@ -197,6 +198,8 @@ class Value(_Loose):
     search: str | list[str] | None = None
     #: The label's own words for it, on a label whose claim always has one.
     word: list[str] = Field(default_factory=list)
+    #: For a technology, one library of each kind made with it.
+    samples: list[str] = Field(default_factory=list)
     quote: Quote | None = None
     against: list[Quote] = Field(default_factory=list)
     how: str = ""
@@ -207,6 +210,12 @@ class Value(_Loose):
         """One word, several or none, as a list of words written as the format writes them."""
         said = [] if word is None else word if isinstance(word, list) else [word]
         return [w.strip().lower() if isinstance(w, str) else w for w in said]
+
+    @field_validator("samples", mode="before")
+    @classmethod
+    def _several(cls, samples: object) -> object:
+        """One sample, several or none, as a list."""
+        return [] if samples is None else samples if isinstance(samples, list) else [samples]
 
     @field_validator("value")
     @classmethod

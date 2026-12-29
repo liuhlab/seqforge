@@ -157,7 +157,8 @@ class Choice:
     def read(self, reply: Any) -> Answer | None:
         """Jev's pick from its reply to one asking, or ``None`` for no answer.
 
-        Options that give the same answer share their probability.
+        Options that give the same answer share their probability. So the pick is the answer that has
+        the most of it, by its likeliest option.
         """
         if not isinstance(reply, Mapping):
             return None
@@ -167,9 +168,16 @@ class Choice:
             return None
         if not _probability(probabilities.get(pick.key)):
             return None
-        said = pick.same_as or pick.key
-        alike = [probabilities.get(o.key) for o in self.options if said in (o.key, o.same_as)]
-        return Answer(pick, min(float(sum(p for p in alike if _probability(p))), 1.0))
+        shares: dict[str, dict[str, float]] = {}
+        for option in self.options:
+            if _probability(p := probabilities.get(option.key)):
+                shares.setdefault(option.same_as or option.key, {})[option.key] = float(p)
+        # Jev's own pick comes first, so it wins a tie.
+        said = max((pick.same_as or pick.key, *shares), key=lambda s: sum(shares[s].values()))
+        if pick.key not in shares[said]:
+            likeliest = max(shares[said], key=shares[said].__getitem__)
+            pick = next(o for o in self.options if o.key == likeliest)
+        return Answer(pick, min(sum(shares[said].values()), 1.0))
 
 
 #: A closed question.

@@ -109,6 +109,8 @@ TERM_AT = 0.8
 MOST_VALUES = 25
 #: The Jev requests one study sends at once.
 AT_ONCE = 4
+#: The most libraries named as examples of one listed technology.
+MOST_EXAMPLES = 4
 #: The most candidates one ontology search returns.
 MOST_CANDIDATES = 10
 #: What ``source`` in a reading's ``ontology_snapshot`` starts with, before the snapshots' names.
@@ -471,7 +473,7 @@ def _sample_questions(
     A label with words of its own and a default is asked about whether or not the writer lists a
     value of it. :func:`_species_questions` asks about the species beside a sample's own. The
     libraries of one study can differ in technology while their records share one protocol, so a
-    listed technology says which record it is from, with that sample's title in ``titles``.
+    listed technology comes with libraries that have it, each with its title from ``titles``.
     """
     levels: dict[str, Choice] = {}
     for i, f in enumerate(kept):
@@ -502,10 +504,16 @@ def _sample_questions(
         words = label.replace("_", " ")
         example = label_row(label).na
         meaning = label_row(label).holds
-        origin = [_said_in(v, titles) if label == _ASSAY else "" for v in listed.values]
+        origin, alike = [""] * len(listed.values), ""
+        if label == _ASSAY:
+            origin = [_made_with(v, titles) for v in listed.values]
+            alike = (
+                " One listed with another sample is that of `sample` too when their titles name the "
+                "same kind of library."
+            )
         values[f"lab_{label}"] = Choice(
             f"value of {label}",
-            f"What is the {words} of `sample` ({meaning})?",
+            f"What is the {words} of `sample` ({meaning})?{alike}",
             (
                 *(
                     Option(f"v{j}", f"{words} is {v.text}{where}", value=v)
@@ -519,6 +527,12 @@ def _sample_questions(
             ),
         )
     return levels, values
+
+
+def _made_with(value: Value, titles: Mapping[str, str]) -> str:
+    """The libraries a listed technology made, as an option ends, or where it is quoted from."""
+    made = [f'{g}, "{titles[g][:200]}"' for g in value.samples if g in titles]
+    return f", as in {' and '.join(made[:MOST_EXAMPLES])}" if made else _said_in(value, titles)
 
 
 def _said_in(value: Value, titles: Mapping[str, str]) -> str:
@@ -543,14 +557,18 @@ def _word_choice(
 
     It offers each listed value by what its word stands for, with the words that say it and where
     they are from, so that what one library's record says is not taken for another's. It also offers
-    each word that no value has, so a point that the writer overlooked can still be found. The
-    default is always offered on its own, for a sample that a listed value of the same word does not
-    fit. For a factor, ``levels`` names each listed value's level, one of them is the default's, and a
-    word that is no level has no name.
+    each word on its own, so a point that the writer overlooked can still be found, unless a value
+    whose words speak for the whole study has it. The options of one word give the same answer. For a
+    factor, ``levels`` names each listed value's level. One of them is the default's, each gives its
+    own answer, and a word is offered on its own, with no name, only when no level has it.
     """
-    said = {word for value in listed for word in value.word}
-    if levels is None:
-        said.discard(rules.default or "")
+    said = {
+        word
+        for value in listed
+        if levels or (value.quote is not None and value.quote.source not in titles)
+        for word in value.word
+        if levels or word != rules.default
+    }
     silent = rules.words.get(rules.default or "", f"that it does not apply: {rules.na}")
     not_here = [Option(_NA, f"it does not apply to `sample`: {rules.na}")]
     if rules.na_too:
@@ -563,7 +581,13 @@ def _word_choice(
         f"When nothing raises the point for `sample`, the answer is: {silent}.",
         (
             *(
-                Option(f"v{j}", _word_said(rules.name, value, titles), name=name, value=value)
+                Option(
+                    f"v{j}",
+                    _word_said(rules.name, value, titles),
+                    name=name,
+                    value=value,
+                    same_as="" if levels or len(value.word) > 1 else f"w_{value.word[0]}",
+                )
                 for j, (value, name) in enumerate(
                     zip(listed, levels or [""] * len(listed), strict=True)
                 )
@@ -1695,10 +1719,12 @@ def _pick_own_lines(
     """Quote the line of a sample's own record that Jev says backs each claim, in place.
 
     ``lacking`` names each sample's claims that no passage of its own backs. A picked line becomes
-    the claim's quote, and the value and its ``p`` stay. When the record says nothing of the
-    value, or something else, the claim is ``unknown``: its note names the value that was dropped,
-    and its ``p`` is the probability of that answer. A default that the record says nothing of
-    stands, because silence is what it rests on. Returns whether each claim still says a value.
+    the claim's quote, and the value and its ``p`` stay. A fixed word that is no level is asked about
+    apart from its text, because the text can be another library's: a word that the record backs
+    without it stands alone. When the record says nothing of the value, or something else, the claim
+    is ``unknown``: its note names the value that was dropped, and its ``p`` is the probability of
+    that answer. A default that the record says nothing of stands, because silence is what it rests
+    on. Returns whether each claim still says a value.
     """
     by_id = {s["id"]: s for s in sources["samples"]}
 
@@ -1706,27 +1732,42 @@ def _pick_own_lines(
         askings = {}
         for label in lacking[g]:
             words, claim, rules = label.replace("_", " "), rows[g][label], label_row(label)
-            said = _claimed(label, claim.get("text"), _terms_of(claim))
-            meaning = f"The {words} says {rules.holds}. " if rules.words else ""
-            askings[label] = Choice(
-                f"{g}: the line of its record that says its {words}",
-                f"Claim: the {words} of `sample` is {said}. {meaning}Which line of its own record "
-                "says so, in the same or in other words, or clearly implies it?",
-                (
-                    *_line_options(by_id[g]),
-                    Option("none", f"no line of its record says anything about its {words}"),
-                    Option("differs", f"its record says something else about its {words}"),
-                ),
-            ).first
+            text, terms = claim.get("text"), _terms_of(claim)
+            meaning = f"The {words} of a library says {rules.holds}. " if rules.words else ""
+            saids = {label: text, f"{label}_word": _claimed(label, None, terms)}
+            if "level" in claim:
+                saids = {label: _claimed(label, text, terms)}
+            for name, said in saids.items():
+                if not said:
+                    continue
+                askings[name] = Choice(
+                    f"{g}: the line of its record that says its {words}",
+                    f"{meaning}Claim: the {words} of `sample` is: {said}. Which line of its own "
+                    "record says so, in the same or in other words, or clearly implies it?",
+                    (
+                        *_line_options(by_id[g]),
+                        Option("none", f"no line of its record says anything about its {words}"),
+                        Option(
+                            "differs",
+                            "no line says or implies it, and one says that its "
+                            f"{words} is something else",
+                        ),
+                    ),
+                ).first
         return askings, ask(u, JEV_ROLE, src.own_record_text(by_id[g]), askings)
 
     stand = []
     asked = u.each(ask_own, list(lacking), at_once=AT_ONCE)
     for g, (askings, answers) in zip(lacking, asked, strict=True):
         unanswered += _left(askings, answers)
-        for label, answer in answers.items():
-            claim = rows[g][label]
-            if pick := _listed(answer):
+        for label in lacking[g]:
+            claim, answer = rows[g][label], answers.get(label)
+            pick = _listed(answer)
+            if pick is None and f"{label}_word" in answers:
+                answer = answers[f"{label}_word"]
+                if pick := _listed(answer):
+                    claim.pop("text", None)
+            if pick:
                 claim["quoted"] = [_line_number(sources, passages, g, pick[0].value)]
             else:
                 rows[g][label] = _dropped(label, claim, answer)

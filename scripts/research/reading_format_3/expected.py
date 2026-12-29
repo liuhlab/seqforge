@@ -2,8 +2,9 @@
 
     python scripts/research/reading_format_3/expected.py AFTER [STUDY ...]
 
-A person read every row off the GEO records before the pass ran. The script prints each row, with the
-samples that differ, and exits 1 when one does. With studies named, it checks only their rows.
+Every row was read off the GEO records before the pass ran. Rows of :data:`MISSED` are not in the
+spec: a trial run got them wrong. The script prints each row, with the samples that differ, and exits
+1 when one does. With studies named, it checks only their rows.
 """
 
 from __future__ import annotations
@@ -120,6 +121,43 @@ ROWS: list[tuple[str, Iterable[str] | None, tuple[str, ...], Callable[[Claims], 
         lambda row: lookup_technology(row["assay"].get("text", "")).name.startswith("10x"),
     ),
 ]
+#: Rows as in :data:`ROWS`, for what the spec's rows did not see a trial run get wrong.
+MISSED: list[tuple[str, Iterable[str] | None, tuple[str, ...], Callable[[Claims], bool]]] = [
+    *(
+        (
+            "GSE329430",
+            [cells],
+            ("sample_mark",),
+            says("sample_mark", "second_library", library=tags),
+        )
+        for cells, tags in (
+            ("GSM9703839", "GSM9703841"),
+            ("GSM9703842", "GSM9703844"),
+            ("GSM9703843", "GSM9703845"),
+        )
+    ),
+    (
+        "GSE329430",
+        ["GSM9703841", "GSM9703844", "GSM9703845", "GSM9703849", "GSM9703850"],
+        ("rna_type", "sample_mark"),
+        _all_of(says("rna_type", "tags"), gap("sample_mark", "na")),
+    ),
+    (
+        "GSE329430",
+        ["GSM9703847", "GSM9703848"],
+        ("assay", "sample_mark"),
+        _all_of(
+            lambda row: "v4" in row["assay"].get("text", ""), says("sample_mark", "cell_barcode")
+        ),
+    ),
+    (
+        "GSE329430",
+        _range(9703851, 9703857),
+        ("rna_type", "sample_mark"),
+        _all_of(says("rna_type", "whole_cell"), gap("sample_mark", "na")),
+    ),
+    ("GSE97461", None, ("sample_mark",), gap("sample_mark", "na")),
+]
 #: The samples of GSE165978 that stay replicates. The other five are each a group of their own.
 PAIRS = [["GSM5059685", "GSM5059692"], ["GSM5059689", "GSM5059693"]]
 
@@ -127,7 +165,7 @@ PAIRS = [["GSM5059685", "GSM5059692"], ["GSM5059689", "GSM5059693"]]
 def main(after: Path, studies: list[str]) -> int:
     """Print each row that was asked about, and count the ones that differ."""
     wrong = 0
-    for study, samples, labels, check in ROWS:
+    for study, samples, labels, check in (*ROWS, *MISSED):
         if studies and study not in studies:
             continue
         file = load(after, study)
