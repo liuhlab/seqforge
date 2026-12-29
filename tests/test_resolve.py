@@ -2834,16 +2834,21 @@ def test_ont_unsupported_technology_is_refused_not_guessed(tmp_path: Path) -> No
 def _chem_assertion(
     value: str,
     *,
+    quote: str | None = None,
     field: str = "library.chemistry",
     span_verified: bool = True,
     entailment_ok: bool = True,
 ) -> m.Assertion:
-    """An assertion carrying ``value`` on ``field``, verified unless a flag is turned off."""
+    """An assertion carrying ``value`` on ``field``, verified unless a flag is turned off.
+
+    The quote is the value itself unless ``quote`` gives the sentence that the value was read from.
+    """
+    quote = value if quote is None else quote
     return m.Assertion(
         id=f"a-{field}-{value}",
         field=field,
         value=value,
-        span=m.SourceSpan(doc_sha256="0" * 64, quote=value, char_start=0, char_end=len(value)),
+        span=m.SourceSpan(doc_sha256="0" * 64, quote=quote, char_start=0, char_end=len(quote)),
         span_verified=span_verified,
         entailment_ok=entailment_ok,
         llm_confidence=0.9,
@@ -3050,6 +3055,114 @@ def test_a_single_cell_record_declines_the_hint_rather_than_blocking(tmp_path: P
     assert out.result.conflicts == []
     assert out.result.blockers == []
     assert out.exit_code() == 0
+
+
+@pytest.mark.parametrize(
+    ("entry", "value", "quote", "named"),
+    [
+        pytest.param(
+            "smartseq3",
+            "Smart-seq3xpress",
+            "Smart-seq3xpress",
+            "Smart-seq3xpress",
+            id="the-claim-would-break-a-tie",
+        ),
+        pytest.param(
+            "smartseq3",
+            "smartseq3",
+            "Libraries were prepared with Smart-seq3xpress.",
+            "Smart-seq3xpress",
+            id="only-the-quote-holds-the-name",
+        ),
+        pytest.param(
+            "bd-rhapsody-wta",
+            "BD Rhapsody Targeted",
+            "the BD Rhapsody Targeted mRNA kit",
+            "BD Rhapsody Targeted",
+            id="the-reads-would-pass-on-their-own",
+        ),
+        pytest.param(
+            "10x-5p-gex-v2",
+            "10x-5p-gex-v2",
+            "Chromium Next GEM Single Cell 5' Kit v2 V(D)J",
+            "V(D)J",
+            id="one-wording-holds-a-supported-name-too",
+        ),
+    ],
+)
+def test_a_technology_off_the_support_list_asks_a_person_and_never_passes_as_its_namesake(
+    tmp_path: Path, entry: str, value: str, quote: str, named: str
+) -> None:
+    """The table of names can stop a library and never lets one through, whatever the reads say.
+
+    The KB reads "Smart-seq3xpress" as Smart-seq3 and "10x 5' V(D)J" as 10x 5', and harvest answers with
+    the entry's id, so often only the quote holds the refused name. Such a claim broke the tie that
+    the reads leave, and the library compiled with no warning. The reads of a BD Rhapsody Targeted
+    panel are those of the whole-transcriptome kit, so there the text is the only sign. The text can
+    also be about another library, so the resolver asks a person, and an operator's assertion of an
+    entry answers: the same reads then pass. `resolve score` takes any text as the assertion, and the
+    refused name itself is no answer.
+    """
+    spec = kb.load_spec(entry)
+    paths = []
+    for mate, seqs in zip(
+        ("R1", "R2"), kb.generate_reads(spec, n=600, seed=0).values(), strict=True
+    ):
+        paths.append(tmp_path / f"lib_{mate}.fastq.gz")
+        write_fastq_gz(paths[-1], seqs)
+    registry = registry_for(spec)
+
+    claimed = chemistry_hypothesis([_chem_assertion(value, quote=quote)])
+    asked = resolve_dataset(paths, registry=registry, hypothesis=claimed, use_cache=False)
+    assert asked.exit_code() == 4
+    [question] = [q for q in asked.result.questions if q.id == "q-technology-not-on-list"]
+    assert named in question.prompt
+    assert entry in question.options
+    assert asked.result.conflicts == [], "the claim settled nothing on its way to the question"
+
+    operator = Hypothesis(value=entry, id="operator", confidence=1.0)
+    answered = resolve_dataset(paths, registry=registry, hypothesis=operator, use_cache=False)
+    assert answered.exit_code() == 0
+    assert answered.result.candidates[0].technology == entry
+
+    same_name = Hypothesis(value=named, id="operator", confidence=1.0)
+    again = resolve_dataset(paths, registry=registry, hypothesis=same_name, use_cache=False)
+    assert again.exit_code() == 4
+
+
+def test_a_claim_with_a_name_off_the_support_list_stops_all_that_it_stopped_before(
+    tmp_path: Path,
+) -> None:
+    """Such a claim loses the tie-break and nothing else: a question may not hide a stronger stop.
+
+    One cDNA file alone looks like bulk RNA-seq, and only the text says that a barcode read is
+    missing. Two bulk files contradict the text. Claims that disagree stop neither, as ever, because
+    each may be about another library, and the question is still asked.
+    """
+    tenx, bulk = kb.load_spec("10x-5p-gex-v2"), kb.load_spec("bulk-rnaseq")
+    claim = _chem_assertion("10x-5p-gex-v2", quote="Chromium Single Cell 5' v2 V(D)J")
+
+    def resolved(seqs: list[list[str]], claims: list[m.Assertion]) -> m.ResolveResult:
+        paths = [tmp_path / f"lib_R{i}.fastq.gz" for i in range(1, len(seqs) + 1)]
+        for path, reads in zip(paths, seqs, strict=True):
+            write_fastq_gz(path, reads)
+        hypothesis = chemistry_hypothesis(claims)
+        registry = registry_for(tenx)
+        return resolve_dataset(
+            paths, registry=registry, hypothesis=hypothesis, use_cache=False
+        ).result
+
+    lone = [kb.generate_reads(tenx, n=600, seed=0)["R2"]]
+    refused = resolved(lone, [claim])
+    assert [b.code for b in refused.blockers] == [BlockerCode.MISSING_TECHNICAL_READ]
+
+    contradicted = resolved(list(kb.generate_reads(bulk, n=600, seed=0).values()), [claim])
+    assert "open" in {c.status for c in contradicted.conflicts}
+
+    by_value = _chem_assertion("10x 5' V(D)J", quote="Chromium Single Cell 5' v2")
+    disagreeing = resolved(lone, [by_value, _chem_assertion("bulk-rnaseq")])
+    assert disagreeing.blockers == []
+    assert "q-technology-not-on-list" in {q.id for q in disagreeing.questions}
 
 
 def test_metadata_v2_vs_reads_v3_resolves_to_v3_at_the_leaf(tmp_path: Path) -> None:
