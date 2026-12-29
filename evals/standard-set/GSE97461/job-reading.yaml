@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE97461
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract, full_text]
 read_detail: The records of GSE97461 and their 19 sequenced samples; the full text of pmid:30485811.
 ontology_snapshot:
-  source: 'liulab-data ontology store: cellosaurus-57.0, efo-3.96.0, mmusdv-2025-01-23, ncbitaxon-2026-11-26, pato-2026-10-01, uberon-2026-11-05'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: cellosaurus-57.0, efo-3.96.0, mmusdv-2025-01-23, ncbitaxon-2026-11-25, pato-2026-10-01, uberon-2026-11-05'
+  date: 2026-12-29
 passages:
   1: {record: [GSM2565655, GSM2565656, GSM2565657, GSM2565658, GSM2565663, GSM2565664, GSM2565665, GSM2565666], field: Sample_characteristics_ch1, quote: 'cell type:
       D1 spiny projection neurons'}
@@ -40,6 +40,10 @@ passages:
       dish for ABCE1 knockdown}
   18: {paper: 'pmid:30485811', section: RESULTS > Depletion of ABCE1 Induces Cleavage-Associated Fragments and 3′ UTR Enrichment, quote: after 3 days}
   19: {record: each_sample, field: Sample_organism_ch1, quote: Mus musculus}
+  20: {record: [GSM2565655, GSM2565656, GSM2565657, GSM2565658, GSM2565659, GSM2565660, GSM2565661, GSM2565662, GSM2565663, GSM2565664, GSM2565665, GSM2565666, GSM2565667,
+      GSM2565668, GSM2565669, GSM2565670], field: Sample_extract_protocol_ch1, quote: translation ribosome affinity purification (TRAP) of cell-type specific ribosome
+      bound mRNA}
+  21: {record: [GSM3475596, GSM3475597, GSM3475598], field: Sample_data_processing, quote: 'Library strategy:  ribo-Seq'}
 factors:
   cell_type: {levels: [D1_SPN, D2_SPN], baseline: null, ordered: false, inferred: D1 versus D2 spiny projection neurons in striatum, p: 0.98}
   age: {levels: [young, aged], baseline: young, ordered: false, inferred: young 42-day versus aged 2-year mice, p: 0.99}
@@ -48,8 +52,9 @@ factors:
 shared:
   species: {text: Mus musculus, term: 'NCBITaxon:10090', quoted: [19], p: null}
   control_type: {na: No input or IgG background-control libraries among sequenced samples., p: 0.99}
+  other_species: {na: a library with one species in it, p: 0.9}
   disease: {text: healthy, term: 'PATO:0000461', inferred: no disease or disease model stated, p: 0.93}
-  strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
 samples:
   GSM2565655:
     biosample_accession: SAMN06692142
@@ -58,13 +63,16 @@ samples:
     cell_type: {text: D1 spiny projection neurons, level: D1_SPN, quoted: [1], p: 1.0}
     age: {text: 42 days old, value: 42, unit: days, level: young, quoted: [3], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.6}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.99}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.99}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
     target: {text: EGFP-L10a, quoted: [9], p: 0.98}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.99}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.89}
     genotype: {text: 'Drd1::EGFP-L10a on C56BL/6J background', quoted: [9], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
     dose: {na: no treatment, p: 0.94}
     duration: {na: no treatment, p: 0.95}
   GSM2565656:
@@ -74,13 +82,16 @@ samples:
     cell_type: {text: D1 spiny projection neurons, level: D1_SPN, quoted: [1], p: 1.0}
     age: {text: 42 days old, value: 42, unit: days, level: young, quoted: [3], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.56}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 0.99}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.99}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.98}
+    sample_mark: {na: 'a library that held several samples, whose files were split by sample', p: 0.99}
     target: {text: EGFP-L10a, quoted: [9], p: 0.98}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.99}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.89}
     genotype: {text: 'Drd1::EGFP-L10a on C56BL/6J background', quoted: [9], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
     dose: {na: no treatment, p: 0.92}
     duration: {na: no treatment, p: 0.95}
   GSM2565657:
@@ -90,13 +101,16 @@ samples:
     cell_type: {text: D1 spiny projection neurons, level: D1_SPN, quoted: [1], p: 1.0}
     age: {text: 42 days old, value: 42, unit: days, level: young, quoted: [3], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.52}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 0.99}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.96}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.96}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
     target: {text: EGFP-L10a, quoted: [9], p: 0.98}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.99}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.86}
     genotype: {text: 'Drd1::EGFP-L10a on C56BL/6J background', quoted: [9], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
     dose: {na: no treatment, p: 0.95}
     duration: {na: no treatment, p: 0.96}
   GSM2565658:
@@ -106,13 +120,16 @@ samples:
     cell_type: {text: D1 spiny projection neurons, level: D1_SPN, quoted: [1], p: 1.0}
     age: {text: 42 days old, value: 42, unit: days, level: young, quoted: [3], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.57}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.98}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: 'a library that held several samples, whose files were split by sample', p: 0.98}
     target: {text: EGFP-L10a, quoted: [9], p: 0.98}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.99}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.84}
     genotype: {text: 'Drd1::EGFP-L10a on C56BL/6J background', quoted: [9], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
     dose: {na: no treatment, p: 0.94}
     duration: {na: no treatment, p: 0.94}
   GSM2565659:
@@ -122,13 +139,16 @@ samples:
     cell_type: {text: D2 spiny projection neurons, level: D2_SPN, quoted: [2], p: 1.0}
     age: {text: 42 days old, value: 42, unit: days, level: young, quoted: [3], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.61}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
-    target: {text: EGFP-L10a, quoted: [9], p: 0.87}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.96}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.99}
+    target: {text: EGFP-L10a, quoted: [13], p: 0.87}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.99}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.91}
     genotype: {text: 'Drd2::EGFP-L10a on C56BL/6J background', quoted: [13], p: 0.98}
+    strain: {text: C56BL/6J background, quoted: [13], p: 0.43}
     dose: {na: no treatment, p: 0.94}
     duration: {na: no treatment, p: 0.96}
   GSM2565660:
@@ -138,13 +158,16 @@ samples:
     cell_type: {text: D2 spiny projection neurons, level: D2_SPN, quoted: [2], p: 1.0}
     age: {text: 42 days old, value: 42, unit: days, level: young, quoted: [3], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.53}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
-    target: {text: EGFP-L10a, quoted: [9], p: 0.93}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.97}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.97}
+    target: {text: EGFP-L10a, quoted: [13], p: 0.93}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.98}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.94}
     genotype: {text: 'Drd2::EGFP-L10a on C56BL/6J background', quoted: [13], p: 0.99}
+    strain: {text: C56BL/6J background, quoted: [13], p: 0.43}
     dose: {na: no treatment, p: 0.92}
     duration: {na: no treatment, p: 0.94}
   GSM2565661:
@@ -154,13 +177,16 @@ samples:
     cell_type: {text: D2 spiny projection neurons, level: D2_SPN, quoted: [2], p: 1.0}
     age: {text: 42 days old, value: 42, unit: days, level: young, quoted: [3], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.55}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
-    target: {text: EGFP-L10a, quoted: [9], p: 0.9}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.99}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
+    target: {text: EGFP-L10a, quoted: [13], p: 0.9}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.99}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.91}
     genotype: {text: 'Drd2::EGFP-L10a on C56BL/6J background', quoted: [13], p: 0.98}
+    strain: {text: C56BL/6J background, quoted: [13], p: 0.43}
     dose: {na: no treatment, p: 0.92}
     duration: {na: no treatment, p: 0.95}
   GSM2565662:
@@ -170,13 +196,16 @@ samples:
     cell_type: {text: D2 spiny projection neurons, level: D2_SPN, quoted: [2], p: 1.0}
     age: {text: 42 days old, value: 42, unit: days, level: young, quoted: [3], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.57}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
-    target: {text: EGFP-L10a, quoted: [9], p: 0.93}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.97}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
+    target: {text: EGFP-L10a, quoted: [13], p: 0.93}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.99}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.94}
     genotype: {text: 'Drd2::EGFP-L10a on C56BL/6J background', quoted: [13], p: 0.98}
+    strain: {text: C56BL/6J background, quoted: [13], p: 0.43}
     dose: {na: no treatment, p: 0.94}
     duration: {na: no treatment, p: 0.95}
   GSM2565663:
@@ -186,13 +215,16 @@ samples:
     cell_type: {text: D1 spiny projection neurons, level: D1_SPN, quoted: [1], p: 1.0}
     age: {text: 2 years old, value: 2, unit: years, level: aged, quoted: [4], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.63}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 0.99}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.96}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
     target: {text: EGFP-L10a, quoted: [9], p: 0.97}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.98}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.92}
     genotype: {text: 'Drd1::EGFP-L10a on C56BL/6J background', quoted: [9], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
     dose: {na: no treatment, p: 0.93}
     duration: {na: no treatment, p: 0.94}
   GSM2565664:
@@ -202,13 +234,16 @@ samples:
     cell_type: {text: D1 spiny projection neurons, level: D1_SPN, quoted: [1], p: 1.0}
     age: {text: 2 years old, value: 2, unit: years, level: aged, quoted: [4], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.59}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.96}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
     target: {text: EGFP-L10a, quoted: [9], p: 0.96}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.98}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.9}
     genotype: {text: 'Drd1::EGFP-L10a on C56BL/6J background', quoted: [9], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
     dose: {na: no treatment, p: 0.91}
     duration: {na: no treatment, p: 0.95}
   GSM2565665:
@@ -218,13 +253,16 @@ samples:
     cell_type: {text: D1 spiny projection neurons, level: D1_SPN, quoted: [1], p: 1.0}
     age: {text: 2 years old, value: 2, unit: years, level: aged, quoted: [4], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.66}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 0.99}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.96}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
     target: {text: EGFP-L10a, quoted: [9], p: 0.98}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.99}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.87}
     genotype: {text: 'Drd1::EGFP-L10a on C56BL/6J background', quoted: [9], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
     dose: {na: no treatment, p: 0.93}
     duration: {na: no treatment, p: 0.93}
   GSM2565666:
@@ -234,13 +272,16 @@ samples:
     cell_type: {text: D1 spiny projection neurons, level: D1_SPN, quoted: [1], p: 1.0}
     age: {text: 2 years old, value: 2, unit: years, level: aged, quoted: [4], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.61}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.96}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.98}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
     target: {text: EGFP-L10a, quoted: [9], p: 0.96}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.98}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.92}
     genotype: {text: 'Drd1::EGFP-L10a on C56BL/6J background', quoted: [9], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [9], p: 0.43}
     dose: {na: no treatment, p: 0.93}
     duration: {na: no treatment, p: 0.94}
   GSM2565667:
@@ -250,13 +291,16 @@ samples:
     cell_type: {text: D2 spiny projection neurons, level: D2_SPN, quoted: [2], p: 1.0}
     age: {text: 2 years old, value: 2, unit: years, level: aged, quoted: [4], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.63}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
-    target: {text: EGFP-L10a, quoted: [9], p: 0.93}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.97}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.98}
+    sample_mark: {na: a library that holds one sample, p: 0.99}
+    target: {text: EGFP-L10a, quoted: [13], p: 0.93}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.98}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.93}
     genotype: {text: 'Drd2::EGFP-L10a on C56BL/6J background', quoted: [13], p: 1.0}
+    strain: {text: C56BL/6J background, quoted: [13], p: 0.43}
     dose: {na: no treatment, p: 0.92}
     duration: {na: no treatment, p: 0.96}
   GSM2565668:
@@ -266,13 +310,16 @@ samples:
     cell_type: {text: D2 spiny projection neurons, level: D2_SPN, quoted: [2], p: 1.0}
     age: {text: 2 years old, value: 2, unit: years, level: aged, quoted: [4], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.58}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
-    target: {text: EGFP-L10a, quoted: [9], p: 0.9}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.96}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
+    target: {text: EGFP-L10a, quoted: [13], p: 0.9}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.96}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.88}
     genotype: {text: 'Drd2::EGFP-L10a on C56BL/6J background', quoted: [13], p: 0.99}
+    strain: {text: C56BL/6J background, quoted: [13], p: 0.43}
     dose: {na: no treatment, p: 0.94}
     duration: {na: no treatment, p: 0.96}
   GSM2565669:
@@ -282,13 +329,16 @@ samples:
     cell_type: {text: D2 spiny projection neurons, level: D2_SPN, quoted: [2], p: 1.0}
     age: {text: 2 years old, value: 2, unit: years, level: aged, quoted: [4], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.6}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
-    target: {text: EGFP-L10a, quoted: [9], p: 0.91}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.94}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.99}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
+    target: {text: EGFP-L10a, quoted: [13], p: 0.91}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.98}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.94}
     genotype: {text: 'Drd2::EGFP-L10a on C56BL/6J background', quoted: [13], p: 0.98}
+    strain: {text: C56BL/6J background, quoted: [13], p: 0.43}
     dose: {na: no treatment, p: 0.94}
     duration: {na: no treatment, p: 0.95}
   GSM2565670:
@@ -298,13 +348,16 @@ samples:
     cell_type: {text: D2 spiny projection neurons, level: D2_SPN, quoted: [2], p: 1.0}
     age: {text: 2 years old, value: 2, unit: years, level: aged, quoted: [4], p: 1.0}
     treatment: {na: no treatment applied in the study, p: 0.57}
-    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 0.99}
-    target: {text: EGFP-L10a, quoted: [9], p: 0.89}
+    assay: {text: translation ribosome affinity purification (TRAP), term: 'EFO:0008975', quoted: [20], p: 0.95}
+    rna_type: {text: ribosome bound mRNA, term: ribosome_bound, quoted: [20], p: 0.97}
+    sample_mark: {na: a library that holds one sample, p: 0.98}
+    target: {text: EGFP-L10a, quoted: [13], p: 0.89}
     sex: {text: female, term: female, quoted: [10], p: 1.0}
     development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 42-day and 2-year mice are adult, see: [11], p: 0.98}
     tissue: {text: 'Brain, striatum', term: 'UBERON:0002435', quoted: [12], p: 1.0}
     cell_line: {na: tissue taken from an animal, p: 0.95}
     genotype: {text: 'Drd2::EGFP-L10a on C56BL/6J background', quoted: [13], p: 0.99}
+    strain: {text: C56BL/6J background, quoted: [13], p: 0.43}
     dose: {na: no treatment, p: 0.92}
     duration: {na: no treatment, p: 0.95}
   GSM3475596:
@@ -314,13 +367,16 @@ samples:
     cell_type: {na: whole tissue with no cell type isolated, p: 0.88}
     age: {na: age does not apply to this sample, p: 0.86}
     treatment: {text: 100uM paraquat, level: paraquat, quoted: [5], p: 1.0}
-    assay: {text: ribosome footprinting, term: 'EFO:0008891', quoted: [14], p: 0.95}
+    assay: {text: ribo-Seq, term: 'EFO:0008891', quoted: [21], p: 1.0}
+    rna_type: {text: ribosome footprinting, term: other, quoted: [14], p: 0.98}
+    sample_mark: {na: a library that holds one sample, p: 0.99}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.76}
     sex: {na: sex does not apply to this sample, p: 0.51}
     development_stage: {na: development stage does not apply to this sample, p: 0.75}
     tissue: {na: tissue does not apply to this sample, p: 0.71}
     cell_line: {text: NIH-3T3, term: CVCL_0594, quoted: [15], p: 0.99}
     genotype: {na: genotype does not apply to this sample, p: 0.82}
+    strain: {unknown: 'C56BL/6J background dropped: no line of this sample''s record says it', p: 0.39}
     dose: {text: 100uM, value: 100, unit: uM, quoted: [5], p: 1.0}
     duration: {text: 5 days, value: 5, unit: days, quoted: [16], p: 0.91}
   GSM3475597:
@@ -330,13 +386,16 @@ samples:
     cell_type: {na: whole tissue with no cell type isolated, p: 0.85}
     age: {na: age does not apply to this sample, p: 0.84}
     treatment: {text: ABCE1 siRNA, level: ABCE1_siRNA, quoted: [6], p: 1.0}
-    assay: {text: ribosome footprinting, term: 'EFO:0008891', quoted: [14], p: 0.93}
+    assay: {text: ribo-Seq, term: 'EFO:0008891', quoted: [21], p: 0.98}
+    rna_type: {text: ribosome footprinting, term: other, quoted: [14], p: 0.95}
+    sample_mark: {na: 'a library that held several samples, whose files were split by sample', p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.75}
     sex: {na: sex does not apply to this sample, p: 0.52}
     development_stage: {na: development stage does not apply to this sample, p: 0.68}
     tissue: {na: tissue does not apply to this sample, p: 0.62}
     cell_line: {text: NIH-3T3, term: CVCL_0594, quoted: [15], p: 0.99}
     genotype: {na: genotype does not apply to this sample, p: 0.81}
+    strain: {unknown: 'C56BL/6J background dropped: no line of this sample''s record says it', p: 0.49}
     dose: {text: 75pmol, value: 75, unit: pmol, quoted: [17], p: 0.98}
     duration: {text: 3 days, value: 3, unit: days, quoted: [18], p: 0.73}
   GSM3475598:
@@ -346,12 +405,15 @@ samples:
     cell_type: {na: whole tissue with no cell type isolated, p: 0.89}
     age: {na: age does not apply to this sample, p: 0.84}
     treatment: {text: control siRNA, level: control_siRNA, quoted: [7], p: 1.0}
-    assay: {text: ribosome footprinting, term: 'EFO:0008891', quoted: [14], p: 0.92}
+    assay: {text: ribo-Seq, term: 'EFO:0008891', quoted: [21], p: 0.97}
+    rna_type: {text: ribosome footprinting, term: other, quoted: [14], p: 0.95}
+    sample_mark: {na: 'a library that held several samples, whose files were split by sample', p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.79}
     sex: {na: sex does not apply to this sample, p: 0.52}
     development_stage: {na: development stage does not apply to this sample, p: 0.68}
     tissue: {na: tissue does not apply to this sample, p: 0.62}
     cell_line: {text: NIH-3T3, term: CVCL_0594, quoted: [15], p: 0.99}
     genotype: {na: genotype does not apply to this sample, p: 0.83}
+    strain: {unknown: 'C56BL/6J background dropped: no line of this sample''s record says it', p: 0.49}
     dose: {text: 75pmol, value: 75, unit: pmol, quoted: [17], p: 0.62}
     duration: {na: no treatment, p: 0.45}

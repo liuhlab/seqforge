@@ -32,7 +32,7 @@ measured on 2026-11-27.
 | The study file | `<ID>/study.yaml` | 50 | The `judge` command | [On this page](#studyyaml-the-facts-about-one-pick) |
 | The bounds | `<ID>/bounds.yaml` | 50 | Code, from the two models' answers | [The bounds file](formats/bounds.md) |
 | The job's bounds | `<ID>/job-bounds.yaml` | 50 | The bounding job, `typesafe/jev-1.14.0`, 2026-11-27 | [The bounds file](formats/bounds.md) |
-| The job's reading | `<ID>/job-reading.yaml` | 50 | The reading job, `deepseek/deepseek-flash` and `typesafe/jev-1.14.0`, 2026-11-27 | [The reading file](formats/reading.md) |
+| The job's reading | `<ID>/job-reading.yaml` | 50 | The reading job, `deepseek/deepseek-flash` and `typesafe/jev-1.14.0`, 2026-11-27, and a script with the same models, 2026-12-29 | [The reading file](formats/reading.md) |
 | The draft | `<ID>/draft.yaml` | 50 | `deepseek/deepseek-v4-flash` | [On this page](#draftyaml-what-the-small-model-answered) |
 | The verdict | `<ID>/verdict.yaml` | 50 | `claude-fable-5-2` | [On this page](#verdictyaml-what-the-judge-answered) |
 | The reading | `<ID>/reading.yaml` | 5 | `claude-fable-5-2`, and four labels by `claude-opus-5-6` | [The reading file](formats/reading.md) |
@@ -118,7 +118,7 @@ print(bounds["titles"])
 **Path:** `evals/standard-set/<ID>/job-reading.yaml`. 50 files.
 
 **Format:** [The reading file](formats/reading.md) describes every field. All 50 files say
-`format: 2`.
+`format: 3`.
 
 **Made by:** the reading job, from each study's own `bounds.yaml`. A pass of
 `seqforge pass start study-reading` answered each study, and this command wrote the files:
@@ -127,11 +127,18 @@ print(bounds["titles"])
 seqforge study write-reading --out evals/standard-set --name job-reading.yaml
 ```
 
-`models.reading` is `deepseek/deepseek-flash`, and `models.probabilities` is `typesafe/jev-1.14.0`.
+The run was on the evening of 2026-11-27 in Boston, and its files were in format 2.
 
-The run was on the evening of 2026-11-27 in Boston, but each file's `ontology_snapshot.date` says
-`2026-11-28`. That date is the day in UTC (Coordinated Universal Time) when the pass opened the
-ontology store, because the store names its snapshots by UTC day.
+**Moved to format 3 on 2026-12-29.** A script asked the same models again, for five labels only: `assay`,
+`rna_type`, `sample_mark`, `other_species` and `parental_copies`. It also looked for a line of the
+sample's own record wherever a claim quoted only other samples' records. Every other claim is as the
+job wrote it. The
+[note on that run](https://github.com/liuhlab/seqforge/blob/main/docs/research/reading-format-3-on-the-50-2026-12-29.md)
+says how, and lists every claim that changed.
+
+`models.reading` is `deepseek/deepseek-flash`, and `models.probabilities` is `typesafe/jev-1.14.0`.
+Each file's `ontology_snapshot.date` is the day in UTC (Coordinated Universal Time) when the script
+opened the ontology store, because the store names its snapshots by UTC day.
 
 What these files hold that they did not before:
 

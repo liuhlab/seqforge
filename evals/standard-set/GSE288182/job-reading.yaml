@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE288182
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract, full_text]
 read_detail: The records of GSE288182 and their 9 sequenced samples; the full text of pmid:42210397.
 ontology_snapshot:
-  source: 'liulab-data ontology store: mmusdv-2025-01-23, mondo-2026-11-03, ncbitaxon-2026-11-26, pato-2026-10-01, uberon-2026-11-05'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: efo-3.96.0, mmusdv-2025-01-23, mondo-2026-11-03, ncbitaxon-2026-11-25, pato-2026-10-01, uberon-2026-11-05'
+  date: 2026-12-29
 passages:
   1: {record: [GSM8760787, GSM8760788, GSM8760789], field: Sample_characteristics_ch1, quote: 'genotype: WT'}
   2: {record: [GSM8760790, GSM8760791, GSM8760792, GSM8760793, GSM8760794, GSM8760795], field: Sample_characteristics_ch1, quote: 'genotype: APP/PS1'}
@@ -27,14 +27,18 @@ passages:
   12: {paper: 'pmid:42210397', section: Methods > Animals and treatments, quote: 'injections were initiated at 4 months of age and repeated one month later; behavioral
       testing was conducted, and brain samples were collected at 6 months.'}
   13: {record: each_sample, field: Sample_organism_ch1, quote: Mus musculus}
+  14: {record: GSE288182, field: Series_summary, quote: Reduced representation bisulfite sequencing (RRBS)}
 factors:
   genotype: {levels: [WT, APP/PS1], baseline: WT, ordered: false, inferred: WT versus APP/PS1 comparison in RRBS design, p: 0.98}
   treatment: {levels: [mock, OSK-treatment], baseline: mock, ordered: false, inferred: AAV-Mock versus AAV-OSK treatment comparison, p: 0.98}
 shared:
   species: {text: Mus musculus, term: 'NCBITaxon:10090', quoted: [13], p: null}
-  assay: {text: Bisulfite-Seq, quoted: [5], p: 1.0}
+  assay: {text: Reduced representation bisulfite sequencing (RRBS), term: 'EFO:0008900', quoted: [14], p: 1.0}
+  rna_type: {na: 'a library of DNA, such as ATAC-seq', p: 1.0}
+  sample_mark: {na: a library that holds one sample, p: 1.0}
   target: {na: No pull-down; RRBS of genomic DNA, p: 1.0}
   control_type: {na: No background-control libraries among sequenced samples, p: 0.99}
+  other_species: {na: a library with one species in it, p: 0.82}
   sex: {text: Male, term: male, quoted: [6], p: 0.94}
   age: {text: 6 months, value: 6, unit: month, quoted: [7], p: 0.95}
   development_stage: {text: adult, term: 'MmusDv:0000110', quoted: [8], p: 0.95}
@@ -42,6 +46,7 @@ shared:
   cell_type: {na: 'Bulk brain tissue, not a cell type', p: 0.98}
   cell_line: {na: 'Animal brain tissue, no cell line', p: 1.0}
   strain: {unknown: Background strain not stated; APP/PS1 is genotype, p: 0.99}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
 samples:
   GSM8760787:
     biosample_accession: SAMN46435744

@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE126954
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract, full_text]
 read_detail: The records of GSE126954 and their 8 sequenced samples; the full text of pmid:31488706.
 ontology_snapshot:
-  source: 'liulab-data ontology store: cl-2026-11-13, efo-3.96.0, ncbitaxon-2026-11-26, pato-2026-10-01, wbbt-2025-08-19, wbls-2026-04-16'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: cl-2026-11-13, ncbitaxon-2026-11-25, pato-2026-10-01, wbbt-2025-08-19, wbls-2026-04-16'
+  date: 2026-12-29
 passages:
   1: {record: [GSM3618670, GSM3618671, GSM3618672, GSM3618673, GSM3618674, GSM3618675, GSM3618676], field: Sample_characteristics_ch1, quote: 'developmental stage:
       embryo'}
@@ -32,18 +32,26 @@ passages:
   17: {record: GSM4318946, field: Sample_characteristics_ch1, quote: 'strain: C. elegans strain (RW12139 stIs11435(unc-120::H1-Wcherry;unc-119(+));unc-119(tm4063))
       carrying an integrated Punc-120::mCherry gene in a wild type background was used'}
   18: {record: each_sample, field: Sample_organism_ch1, quote: Caenorhabditis elegans}
+  19: {paper: 'pmid:31488706', section: 'Methods Synopsis > Sample preparation:', quote: Single cell RNA-seq libraries were generated with 10X Genomics v2 chemistry
+      and standard protocols}
+  20: {record: GSM3618673, field: Sample_title, quote: UW synchronized 500 min post bleach batch 2}
+  21: {record: GSM3618675, field: Sample_title, quote: UPenn mixed embryo batch b01}
+  22: {record: GSM3618676, field: Sample_title, quote: UPenn mixed embryo batch b02}
 factors:
   development_stage: {levels: [embryo, L2], baseline: null, ordered: false, inferred: embryo atlas plus re-analyzed L2 sample, p: 0.55}
   age: {levels: [300_min_post_bleach, 400_min_post_bleach, 500_min_post_bleach, mixed_embryo], baseline: null, ordered: true, quoted: [3], p: 0.95}
 shared:
   donor: {na: the library pools many individuals, p: 0.93}
   species: {text: Caenorhabditis elegans, term: 'NCBITaxon:6239', quoted: [18], p: null}
-  assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+  rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+  sample_mark: {na: a library that holds one sample, p: 0.73}
   target: {na: RNA-seq has no pull-down enrichment, p: 1.0}
   control_type: {na: no background-control libraries, p: 1.0}
+  other_species: {na: a library with one species in it, p: 0.87}
   sex: {text: hermaphrodite, term: hermaphrodite, quoted: [10], p: 0.94}
   cell_line: {na: 'samples are whole organisms, not cultured cell lines', p: 0.98}
   disease: {text: healthy, term: 'PATO:0000461', inferred: no disease or disease model mentioned, p: 0.99}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
   treatment: {na: no experimental treatment applied, p: 0.59}
   dose: {na: no experimental treatment, p: 0.89}
   duration: {na: no experimental treatment, p: 0.69}
@@ -53,6 +61,7 @@ samples:
     biosample: {id: B1, inferred: no text read ties this library's material to another's, p: null}
     development_stage: {text: embryo, term: 'WBls:0000003', level: embryo, quoted: [1], p: 1.0}
     age: {text: 300 min post bleach, value: 300, unit: minute, level: 300_min_post_bleach, quoted: [5], p: 1.0}
+    assay: {text: 10X Genomics v2 chemistry, quoted: [19], p: 0.95}
     tissue: {text: C. elegans embryos, quoted: [11], p: 1.0}
     cell_type: {text: cells from dissociated C. elegans embryos, term: 'CL:0002321', quoted: [12], p: 0.98}
     genotype: {text: 'VC2010, derived from N2', quoted: [13], p: 0.99}
@@ -62,6 +71,7 @@ samples:
     biosample: {id: B2, inferred: no text read ties this library's material to another's, p: null}
     development_stage: {text: embryo, term: 'WBls:0000003', level: embryo, quoted: [1], p: 1.0}
     age: {text: 400 min post bleach, value: 400, unit: minute, level: 400_min_post_bleach, quoted: [6], p: 1.0}
+    assay: {text: 10X Genomics v2 chemistry, quoted: [19], p: 0.88}
     tissue: {text: C. elegans embryos, quoted: [11], p: 1.0}
     cell_type: {text: cells from dissociated C. elegans embryos, term: 'CL:0002321', quoted: [12], p: 0.99}
     genotype: {text: 'VC2010, derived from N2', quoted: [13], p: 1.0}
@@ -71,6 +81,7 @@ samples:
     biosample: {id: B3, inferred: no text read ties this library's material to another's, p: null}
     development_stage: {text: embryo, term: 'WBls:0000003', level: embryo, quoted: [1], p: 1.0}
     age: {text: 500 min post bleach, value: 500, unit: minute, level: 500_min_post_bleach, quoted: [7], p: 1.0}
+    assay: {text: 10X Genomics v2 chemistry, quoted: [19], p: 0.89}
     tissue: {text: C. elegans embryos, quoted: [11], p: 1.0}
     cell_type: {text: cells from dissociated C. elegans embryos, term: 'CL:0002321', quoted: [12], p: 0.98}
     genotype: {text: 'VC2010, derived from N2', quoted: [13], p: 1.0}
@@ -79,7 +90,8 @@ samples:
     biosample_accession: SAMN10988846
     biosample: {id: B4, inferred: no text read ties this library's material to another's, p: null}
     development_stage: {text: embryo, term: 'WBls:0000003', level: embryo, quoted: [1], p: 1.0}
-    age: {text: 500 min post bleach, value: 500, unit: minute, level: 500_min_post_bleach, quoted: [7], p: 0.98}
+    age: {text: 500 min post bleach, value: 500, unit: minute, level: 500_min_post_bleach, quoted: [20], p: 0.98}
+    assay: {text: 10X Genomics v2 chemistry, quoted: [19], p: 0.89}
     tissue: {text: C. elegans embryos, quoted: [11], p: 1.0}
     cell_type: {text: cells from dissociated C. elegans embryos, term: 'CL:0002321', quoted: [12], p: 0.98}
     genotype: {text: 'VC2010, derived from N2', quoted: [13], p: 0.99}
@@ -89,6 +101,7 @@ samples:
     biosample: {id: B5, inferred: no text read ties this library's material to another's, p: null}
     development_stage: {text: embryo, term: 'WBls:0000003', level: embryo, quoted: [1], p: 1.0}
     age: {text: mixed embryo, level: mixed_embryo, quoted: [8], p: 0.98}
+    assay: {text: 10X Genomics v2 chemistry, quoted: [19], p: 0.86}
     tissue: {text: C. elegans embryos, quoted: [11], p: 1.0}
     cell_type: {text: cells from dissociated C. elegans embryos, term: 'CL:0002321', quoted: [12], p: 0.98}
     genotype: {text: N2, quoted: [14], p: 0.82}
@@ -97,7 +110,8 @@ samples:
     biosample_accession: SAMN10988844
     biosample: {id: B6, inferred: no text read ties this library's material to another's, p: null}
     development_stage: {text: embryo, term: 'WBls:0000003', level: embryo, quoted: [1], p: 1.0}
-    age: {text: mixed embryo, level: mixed_embryo, quoted: [8], p: 0.89}
+    age: {text: mixed embryo, level: mixed_embryo, quoted: [21], p: 0.89}
+    assay: {text: 10X Genomics v2 chemistry, quoted: [19], p: 0.85}
     tissue: {text: C. elegans embryos, quoted: [11], p: 1.0}
     cell_type: {text: cells from dissociated C. elegans embryos, term: 'CL:0002321', quoted: [12], p: 0.98}
     genotype: {text: N2, quoted: [14], p: 0.87}
@@ -106,7 +120,8 @@ samples:
     biosample_accession: SAMN10988843
     biosample: {id: B7, inferred: no text read ties this library's material to another's, p: null}
     development_stage: {text: embryo, term: 'WBls:0000003', level: embryo, quoted: [1], p: 1.0}
-    age: {text: mixed embryo, level: mixed_embryo, quoted: [8], p: 0.91}
+    age: {text: mixed embryo, level: mixed_embryo, quoted: [22], p: 0.91}
+    assay: {text: 10X Genomics v2 chemistry, quoted: [19], p: 0.87}
     tissue: {text: C. elegans embryos, quoted: [11], p: 1.0}
     cell_type: {text: cells from dissociated C. elegans embryos, term: 'CL:0002321', quoted: [12], p: 0.99}
     genotype: {text: N2, quoted: [14], p: 0.85}
@@ -116,6 +131,7 @@ samples:
     biosample: {id: B8, inferred: no text read ties this library's material to another's, p: null}
     development_stage: {text: L2, term: 'WBls:0000107', level: L2, quoted: [2], p: 0.99}
     age: {unknown: what was read does not say its age, p: 0.47}
+    assay: {text: sciRNAseq, quoted: [16], p: 0.72}
     tissue: {text: whole c.elegans (L2 stage), term: 'WBbt:0007833', quoted: [15], p: 0.97}
     cell_type: {text: c.elegans cells, term: 'CL:0000000', quoted: [16], p: 0.97}
     genotype: {text: 'RW12139 stIs11435(unc-120::H1-Wcherry;unc-119(+));unc-119(tm4063)', quoted: [17], p: 0.97}

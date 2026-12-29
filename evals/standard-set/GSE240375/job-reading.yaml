@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE240375
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records]
 read_detail: The records of GSE240373, GSE240374 and their 10 sequenced samples; no paper.
 ontology_snapshot:
-  source: 'liulab-data ontology store: efo-3.96.0, ncbitaxon-2026-11-26, pato-2026-10-01, uberon-2026-11-05'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: efo-3.96.0, ncbitaxon-2026-11-25, pato-2026-10-01, uberon-2026-11-05'
+  date: 2026-12-29
 passages:
   1: {record: GSE240373, field: Series_overall_design, quote: Isolated kidney glomeruli were isolated from young and old mice for bulk RNA sequencing.}
   2: {record: [GSM7697100, GSM7697101, GSM7697102, GSM7697106, GSM7697107], field: Sample_characteristics_ch1, quote: 'age: young'}
@@ -17,12 +17,18 @@ passages:
   6: {record: each_sample, field: Sample_characteristics_ch1, quote: 'cell type: whole tissue'}
   7: {record: GSE240374, field: Series_title, quote: 'Aging and senescence-associated signatures of aged kidney glomerular cells [scRNA-seq]'}
   8: {record: each_sample, field: Sample_organism_ch1, quote: Mus musculus}
+  9: {record: each_sample, field: Sample_library_strategy, quote: RNA-Seq}
+  10: {record: [GSM7697106, GSM7697107, GSM7697108, GSM7697109], field: Sample_extract_protocol_ch1, quote: 'Sample processing for scRNA-seq was done using Chromium
+      Next GEM Single Cell 3’ Kit v3.1 (1000269, 10X Genomics) according to manufacturer’s instructions.'}
 factors:
   age: {levels: [young, aged], baseline: young, ordered: false, quoted: [1], p: 0.99}
 shared:
   species: {text: Mus musculus, term: 'NCBITaxon:10090', quoted: [8], p: null}
+  rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 0.98}
+  sample_mark: {na: a library that holds one sample, p: 0.92}
   target: {na: No pull-down in RNA-Seq, p: 1.0}
   control_type: {na: No background-control libraries, p: 1.0}
+  other_species: {na: a library with one species in it, p: 0.93}
   sex: {unknown: Not stated in records, p: 0.98}
   development_stage: {unknown: 'Records give only young or aged, not life stage', p: 0.78}
   tissue: {text: Kidney, term: 'UBERON:0002113', quoted: [5], p: 1.0}
@@ -30,6 +36,7 @@ shared:
   cell_line: {na: 'Tissue samples, not cell lines', p: 1.0}
   genotype: {unknown: Not stated in records, p: 0.95}
   strain: {unknown: Not stated in records, p: 1.0}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
   treatment: {na: Study has no treatment, p: 0.97}
   dose: {na: No treatment applied, p: 1.0}
   duration: {na: No treatment applied, p: 1.0}
@@ -39,68 +46,68 @@ samples:
     biosample: {id: B1, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D1, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: young, level: young, quoted: [2], p: 1.0}
-    assay: {text: bulk RNA-seq, term: 'EFO:0008896', quoted: [4], p: 0.84}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 0.86}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.69}
   GSM7697101:
     biosample_accession: SAMN36891641
     biosample: {id: B2, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D2, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: young, level: young, quoted: [2], p: 1.0}
-    assay: {text: bulk RNA-seq, term: 'EFO:0008896', quoted: [4], p: 0.84}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 0.79}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.61}
   GSM7697102:
     biosample_accession: SAMN36891640
     biosample: {id: B3, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D3, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: young, level: young, quoted: [2], p: 1.0}
-    assay: {text: bulk RNA-seq, term: 'EFO:0008896', quoted: [4], p: 0.9}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 0.82}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.57}
   GSM7697103:
     biosample_accession: SAMN36891639
     biosample: {id: B4, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D4, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: aged, level: aged, quoted: [3], p: 1.0}
-    assay: {text: bulk RNA-seq, term: 'EFO:0008896', quoted: [4], p: 0.86}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 0.78}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.57}
   GSM7697104:
     biosample_accession: SAMN36891638
     biosample: {id: B5, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D5, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: aged, level: aged, quoted: [3], p: 1.0}
-    assay: {text: bulk RNA-seq, term: 'EFO:0008896', quoted: [4], p: 0.83}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 0.76}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.56}
   GSM7697105:
     biosample_accession: SAMN36891637
     biosample: {id: B6, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D6, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: aged, level: aged, quoted: [3], p: 1.0}
-    assay: {text: bulk RNA-seq, term: 'EFO:0008896', quoted: [4], p: 0.83}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 0.78}
     disease: {unknown: what was read does not say its disease, p: 0.49}
   GSM7697106:
     biosample_accession: SAMN36891494
     biosample: {id: B7, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D7, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: young, level: young, quoted: [2], p: 1.0}
-    assay: {text: scRNA-seq, term: 'EFO:0008913', quoted: [7], p: 1.0}
+    assay: {text: 10x 3' v3.1, term: 'EFO:0022980', quoted: [10], p: 0.99}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.77}
   GSM7697107:
     biosample_accession: SAMN36891493
     biosample: {id: B8, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D8, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: young, level: young, quoted: [2], p: 1.0}
-    assay: {text: scRNA-seq, term: 'EFO:0008913', quoted: [7], p: 1.0}
+    assay: {text: 10x 3' v3.1, term: 'EFO:0022980', quoted: [10], p: 0.98}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.78}
   GSM7697108:
     biosample_accession: SAMN36891492
     biosample: {id: B9, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D9, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: aged, level: aged, quoted: [3], p: 1.0}
-    assay: {text: scRNA-seq, term: 'EFO:0008913', quoted: [7], p: 1.0}
+    assay: {text: 10x 3' v3.1, term: 'EFO:0022980', quoted: [10], p: 0.98}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.65}
   GSM7697109:
     biosample_accession: SAMN36891491
     biosample: {id: B10, inferred: no text read ties this library's material to another's, p: null}
     donor: {id: D10, inferred: Jev judged each library to come from its own individual, p: 0.45}
     age: {text: aged, level: aged, quoted: [3], p: 1.0}
-    assay: {text: scRNA-seq, term: 'EFO:0008913', quoted: [7], p: 1.0}
+    assay: {text: 10x 3' v3.1, term: 'EFO:0022980', quoted: [10], p: 0.98}
     disease: {text: healthy, term: 'PATO:0000461', inferred: no disease model stated, p: 0.69}

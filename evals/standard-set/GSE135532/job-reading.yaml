@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE135532
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract, full_text]
 read_detail: The records of GSE135532 and their 16 sequenced samples; the full text of pmid:31415241.
 ontology_snapshot:
-  source: 'liulab-data ontology store: efo-3.96.0, ncbitaxon-2026-11-26, uberon-2026-11-05'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: efo-3.96.0, ncbitaxon-2026-11-25, uberon-2026-11-05'
+  date: 2026-12-29
 passages:
   1: {record: GSE135532, field: Series_overall_design, quote: '4 cohorts of mice were administered NIA, UW, chow or modified- NIA diet for a period of 6 months.'}
   2: {record: [GSM4013824, GSM4013825, GSM4013826, GSM4013827], field: Sample_characteristics_ch1, quote: 'diet: chow'}
@@ -25,9 +25,12 @@ factors:
   treatment: {levels: [chow, NIA, UW, mNIA], baseline: NIA, ordered: false, quoted: [1], p: 0.99}
 shared:
   species: {text: Mus musculus, term: 'NCBITaxon:10090', quoted: [12], p: null}
-  assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [6], p: 1.0}
+  assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [6], p: 0.99}
+  rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 0.99}
+  sample_mark: {na: a library that holds one sample, p: 1.0}
   target: {na: RNA-Seq has no pull-down, p: 0.99}
   control_type: {na: not a background-control library, p: 1.0}
+  other_species: {na: a library with one species in it, p: 0.99}
   sex: {text: male, term: male, quoted: [7], p: 1.0}
   age: {text: Six-week-old, value: 6, unit: weeks, quoted: [7], p: 0.99}
   development_stage: {text: Six-week-old, quoted: [7], p: 1.0}
@@ -37,6 +40,7 @@ shared:
   disease: {text: cardiac fibrosis, quoted: [9], p: 0.51}
   genotype: {unknown: not reported in sample records, p: 0.64}
   strain: {text: C57BL/6, quoted: [10], p: 1.0}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
   dose: {unknown: diet amount not reported, p: 0.8}
   duration: {text: six months, value: 6, unit: months, quoted: [11], p: 1.0}
 samples:

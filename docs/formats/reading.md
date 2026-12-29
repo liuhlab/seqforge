@@ -72,7 +72,7 @@ Read it from the samples outward:
 | File | What it is |
 | --- | --- |
 | `<folder>/<ID>/reading.yaml` | A study's reading. `seqforge study write-reading --out <folder>` writes one per study from the reading pass's answers. `seqforge study run` runs that pass and that write after the bounds, and calls models through the model gateway. |
-| `evals/standard-set/<ID>/job-reading.yaml` | The reading that the reading job wrote for each of the 50 studies of the standard set, written with `study write-reading --name job-reading.yaml`. |
+| `evals/standard-set/<ID>/job-reading.yaml` | The reading that the reading job wrote for each of the 50 studies of the standard set. A script then moved each one to format 3, as [the note on that run](https://github.com/liuhlab/seqforge/blob/main/docs/research/reading-format-3-on-the-50-2026-12-29.md) says. |
 | `evals/standard-set/<ID>/reading.yaml` | A reading worked by hand, for five studies of the standard set: GSE100021, GSE112068, GSE117724, GSE235532 and GSE241718. |
 
 `<ID>` is the study's name, such as `GSE112068`. `study write-reading` never overwrites a file that
