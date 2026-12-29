@@ -2864,11 +2864,6 @@ def _chem_assertion(
         pytest.param(["10x 5'", "10x 5'"], "10x 5'", id="two-documents-one-answer"),
         pytest.param(["10x-3p-gex-v2", "10x-3p-gex-v3"], None, id="two-answers-steers-nothing"),
         pytest.param(["bulk-rnaseq", "10x-3p-gex-v3", "bulk-rnaseq"], None, id="majority"),
-        pytest.param(
-            ["10x-3p-gex-v3", "Smart-seq3xpress"],
-            "Smart-seq3xpress",
-            id="off-the-support-list-is-never-outvoted",
-        ),
     ],
 )
 def test_chemistry_hypothesis_is_agreement_or_nothing(
@@ -2885,9 +2880,6 @@ def test_chemistry_hypothesis_is_agreement_or_nothing(
     A MAJORITY is not agreement either. Two experiments describing two protocols is a real dataset,
     and one dataset-level hypothesis would steer both — half of them wrongly. Dropping it costs only
     a hint: the bytes still decide.
-
-    A technology off the support list is the exception. It steers nothing and asks a person, so one
-    claim of it is enough, and dropping it would cost the question.
     """
     got = chemistry_hypothesis([_chem_assertion(v) for v in values])
     if expected is None:
@@ -3089,6 +3081,13 @@ def test_a_single_cell_record_declines_the_hint_rather_than_blocking(tmp_path: P
             "BD Rhapsody Targeted",
             id="the-reads-would-pass-on-their-own",
         ),
+        pytest.param(
+            "10x-5p-gex-v2",
+            "10x-5p-gex-v2",
+            "Chromium Next GEM Single Cell 5' Kit v2 V(D)J",
+            "V(D)J",
+            id="one-wording-holds-a-supported-name-too",
+        ),
     ],
 )
 def test_a_technology_off_the_support_list_asks_a_person_and_never_passes_as_its_namesake(
@@ -3096,12 +3095,13 @@ def test_a_technology_off_the_support_list_asks_a_person_and_never_passes_as_its
 ) -> None:
     """The table of names can stop a library and never lets one through, whatever the reads say.
 
-    Its name holds the name of an entry, so the KB reads "Smart-seq3xpress" as Smart-seq3. Such a claim
-    broke the tie that Smart-seq3 reads leave, and the library compiled with no warning. The reads
-    of a BD Rhapsody Targeted panel are those of the whole-transcriptome kit, so there the text is
-    the only sign. The text can also be about another library, so the resolver asks a person, and an
-    operator's assertion of an entry answers: the same reads then pass. Asserting the refused name
-    itself is no answer.
+    The KB reads "Smart-seq3xpress" as Smart-seq3 and "10x 5' V(D)J" as 10x 5', and harvest answers with
+    the entry's id, so often only the quote holds the refused name. Such a claim broke the tie that
+    the reads leave, and the library compiled with no warning. The reads of a BD Rhapsody Targeted
+    panel are those of the whole-transcriptome kit, so there the text is the only sign. The text can
+    also be about another library, so the resolver asks a person, and an operator's assertion of an
+    entry answers: the same reads then pass. `resolve score` takes any text as the assertion, and the
+    refused name itself is no answer.
     """
     spec = kb.load_spec(entry)
     paths = []
@@ -3130,21 +3130,39 @@ def test_a_technology_off_the_support_list_asks_a_person_and_never_passes_as_its
     assert again.exit_code() == 4
 
 
-def test_a_name_off_the_support_list_still_stops_a_library_with_no_barcode_read(
+def test_a_claim_with_a_name_off_the_support_list_stops_all_that_it_stopped_before(
     tmp_path: Path,
 ) -> None:
-    """A claim that may steer nothing can still refuse: only the text says a barcode read is missing.
+    """Such a claim loses the tie-break and nothing else: a question may not hide a stronger stop.
 
-    The question alone would offer bulk RNA-seq, the one entry that fits a single cDNA file.
+    One cDNA file alone looks like bulk RNA-seq, and only the text says that a barcode read is
+    missing. Two bulk files contradict the text. Claims that disagree stop neither, as ever, because
+    each may be about another library, and the question is still asked.
     """
-    spec = kb.load_spec("splitseq")
-    cdna = kb.generate_reads(spec, n=600, seed=0)["cdna"]
-    path = tmp_path / "lib_R1.fastq.gz"
-    write_fastq_gz(path, cdna)
-    claimed = chemistry_hypothesis([_chem_assertion("single-cell combinatorial indexing RNA-seq")])
-    out = resolve_dataset([path], registry=registry_for(spec), hypothesis=claimed, use_cache=False)
-    assert [b.code for b in out.result.blockers] == [BlockerCode.MISSING_TECHNICAL_READ]
-    assert out.result.questions == []
+    tenx, bulk = kb.load_spec("10x-5p-gex-v2"), kb.load_spec("bulk-rnaseq")
+    claim = _chem_assertion("10x-5p-gex-v2", quote="Chromium Single Cell 5' v2 V(D)J")
+
+    def resolved(seqs: list[list[str]], claims: list[m.Assertion]) -> m.ResolveResult:
+        paths = [tmp_path / f"lib_R{i}.fastq.gz" for i in range(1, len(seqs) + 1)]
+        for path, reads in zip(paths, seqs, strict=True):
+            write_fastq_gz(path, reads)
+        hypothesis = chemistry_hypothesis(claims)
+        registry = registry_for(tenx)
+        return resolve_dataset(
+            paths, registry=registry, hypothesis=hypothesis, use_cache=False
+        ).result
+
+    lone = [kb.generate_reads(tenx, n=600, seed=0)["R2"]]
+    refused = resolved(lone, [claim])
+    assert [b.code for b in refused.blockers] == [BlockerCode.MISSING_TECHNICAL_READ]
+
+    contradicted = resolved(list(kb.generate_reads(bulk, n=600, seed=0).values()), [claim])
+    assert "open" in {c.status for c in contradicted.conflicts}
+
+    by_value = _chem_assertion("10x 5' V(D)J", quote="Chromium Single Cell 5' v2")
+    disagreeing = resolved(lone, [by_value, _chem_assertion("bulk-rnaseq")])
+    assert disagreeing.blockers == []
+    assert "q-technology-not-on-list" in {q.id for q in disagreeing.questions}
 
 
 def test_metadata_v2_vs_reads_v3_resolves_to_v3_at_the_leaf(tmp_path: Path) -> None:

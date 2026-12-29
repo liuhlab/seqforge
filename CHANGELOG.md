@@ -177,12 +177,12 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 ### Fixed
 
 - A library no longer passes as a technology that seqforge processes when the text names one that it
-  does not. The names of four such technologies hold the name of a supported one: Smart-seq3xpress,
-  SMART-Seq 3' DE, BD Rhapsody Targeted, and sci-RNA-seq when it is written out in full. seqforge
-  read Smart-seq3xpress as Smart-seq3, so the claim could answer a question that the reads left open,
-  and the run compiled with no warning. It now stops with exit code 4 and asks a person, also when
-  only the quoted sentence holds the name. If the text is about another library, answer with
-  `--assert-chemistry` and the id of an entry. `RESOLVE_VERSION` is now 2026.12.7.
+  does not. seqforge read `10x 5' V(D)J` as 10x 5' and Smart-seq3xpress as Smart-seq3, so such a claim
+  could answer a question that the reads left open, and the run compiled with no warning. It now stops
+  with exit code 4 and asks a person, also when only the quoted sentence holds the name. If the
+  library is not of that technology, answer with `--assert-chemistry` and the id of an entry. A study
+  with V(D)J libraries often has 10x 5' expression libraries too, and its text can raise the question
+  for both. `RESOLVE_VERSION` is now 2026.12.7.
 - A recipe that names the wrong genome is now refused for seven more species: rat `GRCr8`, fruit fly
   `BDGP6`, zebrafish `GRCz13ab`, *Arabidopsis* `TAIR10`, rhesus macaque `T2TMMU8`, marmoset
   `calJac240` and chimpanzee `mPanTro3`. The liulab-genome that seqforge pinned before did not list

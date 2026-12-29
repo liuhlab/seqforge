@@ -18,7 +18,7 @@ from typing import Literal, TypeVar
 from pydantic import BaseModel
 
 from ..io import DEFAULT_REGISTRY, OnlistNotAvailable, OnlistRegistry
-from ..kb import KB_VERSION, load_all_specs, misread_technology
+from ..kb import KB_VERSION, load_all_specs, lookup_technology
 from ..kb.match import carries, resolve_chemistry, resolve_chemistry_id
 from ..kb.schema import Spec
 from ..models.assertion import Assertion
@@ -61,9 +61,13 @@ _ModelT = TypeVar("_ModelT", bound=BaseModel)
 class Hypothesis:
     """A span-verified metadata assertion entering ``score`` as a selector / tie-break."""
 
-    value: str
+    #: ``None`` when the claims agree on no chemistry and only :attr:`off_list` is left.
+    value: str | None
     id: str = "hypothesis"
     confidence: float = 0.8
+    #: Technologies off the support list that the text names. The hypothesis then breaks no tie, and
+    #: the resolver asks a person.
+    off_list: tuple[str, ...] = ()
 
 
 #: The id an operator's ``--assert-chemistry`` carries. A person who looked at the library stands
@@ -138,12 +142,12 @@ def chemistry_hypothesis(
     compiler's with nothing. A benchmark that reduces differently from production is measuring the
     benchmark; there is one reduction and both callers make it.
 
-    **A technology off the support list is a question.** The KB reads "Smart-seq3xpress" as Smart-seq3,
-    so a claim of it would break a tie for a library that seqforge does not take. When a claim's value
-    or its quote names such a technology, the hypothesis is that text and the resolver asks a person. The
-    quote counts because a model may answer with the entry's id for that text. One claim is enough,
-    whatever the others say: they can be about other libraries, and a library let through in error has
-    numbers that look normal.
+    **A technology off the support list is a question.** The KB reads "Smart-seq3xpress" as Smart-seq3
+    and "10x 5' V(D)J" as 10x 5', so a claim of either would break a tie for a library that seqforge
+    does not take. The table of names tells them apart, and :attr:`Hypothesis.off_list` carries what it
+    finds. The quote is looked up too, because a model answers such text with the entry's id. One claim
+    is enough, whatever the others say: they can be about other libraries, and a library let through
+    in error has numbers that look normal.
 
     **An unverified claim is not a claim** (R2). `verify_drafts` sets both flags itself, so a harvest
     run cannot arrive here unverified — but `manifest fill --assertions <file>` parses that file
@@ -173,23 +177,24 @@ def chemistry_hypothesis(
         for a in assertions
         if a.field == "library.chemistry" and a.span_verified and a.entailment_ok
     ]
-    off_list = [
-        text
-        for claim in claims
-        for text in (claim.value, claim.span.quote)
-        if misread_technology(text) is not None
-    ]
-    if off_list:
-        return Hypothesis(value=min(off_list), id="harvest", confidence=0.9)
+    off_list = _off_the_support_list(
+        {text for claim in claims for text in (claim.value, claim.span.quote)}
+    )
     values = {claim.value for claim in claims}
-    if len(values) != 1:
-        return None
-    value = next(iter(values))
+    value = next(iter(values)) if len(values) == 1 else None
     # Records first: the check is free where there are none, and asking the KB what a string names
     # would otherwise load every spec on a question nothing is going to act on.
-    if _declares_single_cell(records) and _names_a_bulk_chemistry(value):
+    if value and _declares_single_cell(records) and _names_a_bulk_chemistry(value):
+        value = None
+    if value is None and not off_list:
         return None
-    return Hypothesis(value=value, id="harvest", confidence=0.9)
+    return Hypothesis(value=value, id="harvest", confidence=0.9, off_list=off_list)
+
+
+def _off_the_support_list(texts: Iterable[str]) -> tuple[str, ...]:
+    """The technologies that ``texts`` name and the support list does not take, each text as one wording."""
+    found = map(lookup_technology, texts)
+    return tuple(sorted({tech.name for tech in found if tech.found_in == "technology_names"}))
 
 
 @dataclass(frozen=True)
@@ -385,14 +390,13 @@ def resolve_dataset(
     evaluations = _score_pool(pool, wps, registry, score_threads)
     hid = hypothesis.id if hypothesis else None
     hconf = hypothesis.confidence if hypothesis else 0.0
-    esc = escalate(evaluations, observations, kb_specs, hv, hid, hconf)
-    # The KB reads such a name as an entry, so it may stop a library, as when only the text says that a
-    # barcode read is missing, and it may not choose one. An operator's assertion is held to the same.
-    off_list = misread_technology(hv) if hv is not None else None
-    if off_list and not esc.blockers:
-        esc = escalate(evaluations, observations, kb_specs, None, None, 0.0)
+    off_list = hypothesis.off_list if hypothesis else ()
+    if hv and not off_list:
+        # `resolve score` takes any text as the operator's assertion, so the value is looked up too.
+        off_list = _off_the_support_list([hv])
+    esc = escalate(evaluations, observations, kb_specs, hv, hid, hconf, breaks_ties=not off_list)
     heads = {wp.observation.file.sha256: (wp.observation, wp.seqs) for wp in wps}
-    operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID and not off_list else None
+    operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
     described = records_describing([o.file for o in observations], records)
     # The guard reads every file the manifest will seat, a surplus lane included. Both are built
     # here and passed in because the guard's module sits below this one and cannot import it.

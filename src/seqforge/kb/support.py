@@ -25,7 +25,7 @@ import yaml
 from pydantic import AfterValidator, Field, TypeAdapter, ValidationError, model_validator
 
 from .loader import list_spec_ids, load_all_specs, load_spec, runnable_spec_ids
-from .match import curated_forms, most_specific_nodes, resolve_chemistry_id
+from .match import curated_forms, most_specific_nodes
 from .schema import _Forbid
 
 SUPPORT_LIST = Path(__file__).parent / "support_list.yaml"
@@ -247,37 +247,16 @@ def lookup_technology(wording: str) -> Technology:
     """
     text = _normal(wording)
     words = _words(text)
-    stopped = _stopped_by(text, words, technology_names())
+    stopped = _stopped_by(text, words)
     if stopped is not None:
         return Technology(stopped, "technology_names")
     return _listed(words) or _general(words) or Technology(wording)
 
 
-def misread_technology(text: str) -> str | None:
-    """The technology off the support list that ``text`` names, if the KB reads the name as an entry.
-
-    "Smart-seq3xpress" holds "Smart-seq3", so :func:`~.match.resolve_chemistry` takes it for that
-    entry, and a claim of it would let the library through. Only such names are searched, so ``text``
-    can be a whole sentence. The full table cannot be searched there: "Flex" and "Parse" are words too.
-    """
-    normal = _normal(text)
-    return _stopped_by(normal, _words(normal), _misread_rows())
-
-
-@cache
-def _misread_rows() -> tuple[TechnologyRow, ...]:
-    """The rows whose own name, or a spelling of it, the KB reads as an entry."""
-    return tuple(
-        row
-        for row in technology_names()
-        if any(resolve_chemistry_id(wording) for wording in (row.name, *row.spellings))
-    )
-
-
-def _stopped_by(text: str, words: Sequence[str], rows: Sequence[TechnologyRow]) -> str | None:
-    """The one of ``rows`` that ``text`` holds, by the longest spelling it holds."""
+def _stopped_by(text: str, words: Sequence[str]) -> str | None:
+    """The row of the table of names that ``text`` holds, by the longest spelling it holds."""
     hits: list[tuple[int, str]] = []
-    for row in rows:
+    for row in technology_names():
         if any(_holds(words, _key(word)) for word in row.unless):
             continue
         keys = [key for key in map(_key, (row.name, *row.spellings)) if _holds(words, key)]

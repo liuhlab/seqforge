@@ -181,8 +181,14 @@ def escalate(
     hypothesis_value: str | None,
     hypothesis_id: str | None,
     hypothesis_confidence: float,
+    *,
+    breaks_ties: bool = True,
 ) -> Escalation:
-    """Turn scored technologies into a single terminal verdict."""
+    """Turn scored technologies into a single terminal verdict.
+
+    ``breaks_ties`` is off when the text names a technology off the support list. The hypothesis
+    then still raises its Blockers and Conflicts, and a tie stays a question.
+    """
     integrity = _integrity_blockers(observations)
     if integrity:
         return Escalation(candidates=[], blockers=integrity, rung_reached=2)
@@ -311,7 +317,11 @@ def escalate(
         )
 
     # a processing-divergent tie: metadata (rung 0) may still disambiguate; else a human question.
-    settled = _metadata_disambiguation(hypothesis_value, top, divergent_ties, specs)
+    settled = (
+        _metadata_disambiguation(hypothesis_value, top, divergent_ties, specs)
+        if breaks_ties
+        else None
+    )
     if settled is not None:
         picked, named_exactly = settled
         # The rung recorded per field is the one that SETTLED it, not the one the tie was reached at.
@@ -897,24 +907,26 @@ def _guard_question(winner: str, reasons: list[GuardReason]) -> Question:
     )
 
 
-def ask_about_technology(esc: Escalation, technology: str) -> Escalation:
-    """Ask a person when the hypothesis names a ``technology`` that is not on the support list.
+def ask_about_technology(esc: Escalation, technologies: Sequence[str]) -> Escalation:
+    """Ask a person when the text names ``technologies`` that are not on the support list.
 
-    The reads cannot answer: they can look like those of a technology that seqforge takes, and the
-    text can be about another library of the study. A library that is refused already gets no question.
+    The reads cannot answer: they can look like those of a technology that seqforge takes. The text
+    cannot either: it can be about another library of the study, as where a 10x 5' V(D)J kit also made
+    the expression library. A library that is refused already gets no question.
     """
     if esc.blockers:
         return esc
     options = next((q.options for q in esc.questions), [esc.candidates[0].technology])
+    either = " or ".join(technologies)
     question = Question(
         id="q-technology-not-on-list",
         field="library.chemistry",
         prompt=(
-            f"The text or `--assert-chemistry` names {technology}, which is not on the support "
-            f"list. The reads of this library look like {' or '.join(options)}. If the library is "
-            f"{technology}, leave its files out of the run. If the name is about another library, "
-            "pass `--assert-chemistry` with one of the options. That answer holds for every library "
-            "in the run, so compile libraries of different technologies in separate runs."
+            f"The text names {' and '.join(technologies)}, which the support list does not take. The "
+            f"reads of this library look like {' or '.join(options)}. If the library is {either}, "
+            "leave its files out of the run. If it is not, pass `--assert-chemistry` with one of "
+            "the options. That answer holds for every library in the run, so compile libraries of "
+            "different technologies in separate runs."
         ),
         options=options,
         decidable_by=["user"],
