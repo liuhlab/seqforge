@@ -37,6 +37,11 @@ Paired-Tag combinatorial indexing	technology_names	Paired-Tag
 sci-ATAC-seq single-cell combinatorial indexing	technology_names	single-cell ATAC-seq
 Parse Evercode split-pool	technology_names	Parse Evercode
 SPLiT-seq v2 (Parse Evercode WT)	technology_names	Parse Evercode
+SPLiT-seq v2	technology_names	Parse Evercode
+SPLiT-seq (v2)	technology_names	Parse Evercode
+SPLiT-seq version 2	technology_names	Parse Evercode
+split-seq_v3	technology_names	Parse Evercode
+SPLiT-seq 2.0	technology_names	Parse Evercode
 QuantSeq-Pool	technology_names	QuantSeq-Pool
 QuantSeq Pool 3' mRNA-Seq	technology_names	QuantSeq-Pool
 bulk RNA-seq of 4sU labelled RNA	technology_names	4sU labelling
@@ -94,6 +99,8 @@ BD Rhapsody WTA	support_list	BD Rhapsody whole transcriptome
 Smart-seq3	support_list	Smart-seq3
 Smart-seq 3	support_list	Smart-seq3
 SPLiT-seq	support_list	SPLiT-seq, as published in 2018
+SPLiT-seq v1	support_list	SPLiT-seq, as published in 2018
+SPLiT-seq 3' end	support_list	SPLiT-seq, as published in 2018
 Smart-seq2	support_list	Smart-seq2
 SMART-seq 2	support_list	Smart-seq2
 Smart-seqII	support_list	Smart-seq2
@@ -264,4 +271,6 @@ RIP RNA-seq	technology_names	RIP-seq
 SLAM-QuantSeq	technology_names	SLAM-seq
 polysome-seq	support_list	polysome RNA-seq
 lncRNA sequencing	general_names	RNA-seq
+Illumina ultra-low input	general_names	RNA-seq
+ultra-low input ChIP-seq (Illumina)	technology_names	ChIP-seq
 Smart-seq-total RNA-seq	technology_names	Smart-seq-total

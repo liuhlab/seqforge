@@ -50,3 +50,12 @@ The reading format changed, and the reading was rewritten to it. No claim's text
   keeps the value and unit it was written with, so the verdict's disagreement on it still stands.
 - Route and side stay in `text`, as the format now says. No sources disagree here, so no claim
   uses `against`.
+
+## Format 3 (2026-12-28)
+
+The reading format changed, and a session of `claude-opus-5-6` added its four new labels by hand.
+No other claim changed. The new claims have `p: null`: no model was asked for their probability.
+
+- `rna_type` is `whole_cell`: the tissue went into TRIzol whole (passage 8).
+- `other_species` is `na`. The adenovirus is a vector, and the reads were counted on rat genes only.
+- `sample_mark` and `parental_copies` are `na`: no source raises them.

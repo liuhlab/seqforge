@@ -51,6 +51,20 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
 
 ### Changed
 
+- A study reading is now in format 3, and `seqforge study check-reading` rejects a file in format 2.
+  Every sample has four more labels, which hold the facts that the rule for refusing a library rests
+  on: `rna_type`, `sample_mark`, `other_species` and `parental_copies`. A quoted claim now needs a
+  passage that covers its sample, such as one from the sample's own record, a Series or a paper, and
+  `against` lists only such passages. A claim that quotes only another sample's record used to pass.
+  A `sample_mark` that says `second_library` also names the library that holds the tags. To move a
+  file of your own, delete it and run `seqforge study run` again, or add the labels by hand and run
+  `check-reading`, which names each claim that still breaks a rule.
+- The study reading job writes format 3. It asks Jev about the four new labels for every sample, even
+  when the writer lists nothing for them. It also reads `Sample_data_processing`, and it judges every
+  species that a GEO record lists instead of taking the first. When a claim quotes only the records of
+  other samples, the job looks for the line of the sample's own record that says the value. It quotes
+  that line, or writes `unknown` with the value that it dropped. Its questions are new, so the next
+  pass finds none of its answers in the gateway's cache and pays for them.
 - `seqforge manifest validate` prints `file`, `format`, `valid` and `problems`, with `blockers` and
   `warnings` once the shape of the file is right, as `study check-bounds` does. It printed `ok`,
   `blockers`, `conflicts` and `warnings`. It exits 0 for a valid file, 3 for a rejected one and 2
@@ -63,6 +77,16 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   `library` or `experiment` changed after `manifest fill` wrote it, or that has no `format: 1` line,
   and says how to correct it. Until now they used such a file without a word. `manifest hash` still prints both hashes. The
   hook that runs after an agent edits a manifest answers `block` and names `manifest fill`.
+- With `--study`, `sample_metadata.tsv` now has a column for `rna_type`, `reading_assay`, `target`,
+  `cell_type`, `control_type` and `strain` whenever a sample in it has a value, even when every
+  sample shares that value. Until now a label had a column only when it was a factor or differed
+  between samples. So a run of TRAP-seq libraries alone did not show what was enriched, or from
+  which cells. A cell of `rna_type` gives the reading's fixed word and then the words of the source,
+  as in `ribosome_bound: EGFP-L10a pulldown`. The droplet pipelines copy the new columns into each
+  `.h5ad`. To add them to an earlier compile, run `seqforge project metadata --study <folder>`
+  again, and then the same Snakefile.
+  `seqforge study relations` changed too: samples are replicates only when their `rna_type` is the
+  same, and two versions of one technology, such as 10x 3' v2 and v3, count as one assay.
 - When bulk RNA-seq wins a run, seqforge now runs five checks before the run compiles as bulk.
   They look for a library that pools many samples behind a barcode inside a read, such as
   DRUG-seq. The checks are values that repeat at a fixed position in a read called cDNA, a cDNA

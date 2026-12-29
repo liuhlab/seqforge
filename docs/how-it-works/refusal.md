@@ -65,8 +65,8 @@ hashing), in the cell barcode (on-chip multiplexing, SPLiT-seq), or in the genot
 
 - **Process** a library when counts per gene are what it was made to measure, as in TRAP-seq, RiboTag
   and polysome-bound RNA. The metadata has to say what was enriched, how, and from which cells. The
-  sample table, `sample_metadata.tsv`, has to show this even when every sample shares it. Today that
-  table [leaves out a label that every sample shares](compiler.md#joining-a-studys-reading).
+  sample table, `sample_metadata.tsv`, [shows all three](compiler.md#joining-a-studys-reading), even
+  when every sample shares them.
 - **Process** bulk RNA-seq of nuclei, with the same kind of label. Counts over exons stay valid. The
   bulk pipeline does not count reads in introns, and the label has to say so.
 - **Refuse** a library whose signal is not a count per gene. The three kinds are listed below.
@@ -105,7 +105,8 @@ A signal that is not a count per gene is one of these:
 - **Refuse** a library that holds RNA of two species, unless the pipeline maps it to one reference
   built from both genomes. Against one genome, reads of the other species are lost or counted on the
   wrong genes. If the cells of one species were sorted out before sequencing, the library is
-  processed.
+  processed. If the authors only left its reads out afterwards, it is refused, because seqforge
+  starts from the raw files.
 
 Not everything foreign in a library counts as a second species:
 
@@ -215,7 +216,7 @@ A fact that no record states is not always missing:
 
 - The technology and the species must always be known.
 - Any other fact is missing only when the records raise it and leave it open. For example, they name
-  a tagging kit but do not say whether the files were split.
+  a tagging kit, no other library holds the tags, and nothing says whether the files were split.
 - A special step that the records never mention counts as not done, unless the reads show otherwise.
 - A missing label that the rule does not use, such as sex or age, is recorded as unknown and raises no
   question.

@@ -13,9 +13,12 @@
 #   against: [passage numbers], optional beside any mark: the passages that say otherwise
 #   p:      the writing model's own estimate that the claim as written is right, given what `read`
 #           lists. On unknown it is the chance that the material read really does not say.
-format: 2
+format: 3
 study: GSE112068
 models: {reading: claude-fable-5-2, probabilities: claude-fable-5-2}
+# claude-opus-5-6 added four labels by hand on 2026-12-28, for format 3: rna_type, sample_mark,
+# other_species and parental_copies. Passage 46 came with them. No model was asked for their
+# probability, so p is null there.
 read: [records]
 
 # Where the ontology ids below came from. Every id but the Cellosaurus one was looked up at the
@@ -70,6 +73,7 @@ passages:
   43: {record: GSM3056966, field: Sample_description, quote: "no exposure for 0 day"}
   44: {record: GSM3056967, field: Sample_description, quote: "no exposure for 4 days"}
   45: {record: GSM3056968, field: Sample_description, quote: "no exposure for 8 days"}
+  46: {record: each_sample, field: Sample_extract_protocol_ch1, quote: "RNA was harvested using Trizol reagent."}
 
 # A factor names the label the study varied on purpose. `levels` is in the factor's own order.
 # The two factors are crossed, and the cross is not full: 2ug and 40ug each have the ten times
@@ -86,9 +90,12 @@ factors:
 shared:
   donor:             {id: D1, inferred: "one named cell line with one donor age, so one fetus", see: [6, 8], p: 0.95}
   assay:             {text: RNA-Seq, term: "EFO:0008896", quoted: [9, 10], p: 0.99}
+  rna_type:          {term: whole_cell, quoted: [46], p: null}
+  sample_mark:       {na: "each library holds one culture of one cell line", p: null}
   target:            {na: "RNA-seq of polyA RNA has no target", p: 0.99}
   control_type:      {na: "no library is a background control; the 0 ug/ml samples are the dose factor's baseline", p: 0.97}
   species:           {text: Homo sapiens, term: "NCBITaxon:9606", quoted: [4], p: 0.99}
+  other_species:     {na: "cells of one human line only", p: null}
   sex:               {na: "a cell line; no record gives the donor's sex", p: 0.85}
   age:               {text: 16 weeks gestation, value: 16, unit: week, quoted: [8], p: 0.93}
   development_stage: {text: fetal, term: "HsapDv:0000037", inferred: "16 weeks of gestation is a fetal age", see: [8], p: 0.93}
@@ -98,6 +105,7 @@ shared:
   disease:           {text: healthy, term: "PATO:0000461", inferred: "a diploid fibroblast line; no disease or disease model is named", see: [11], p: 0.85}
   genotype:          {unknown: "no record field gives a genotype or says the line was modified", p: 0.97}
   strain:            {na: "human cells", p: 0.99}
+  parental_copies:   {na: "a human cell line, no cross", p: null}
   treatment:         {text: bleomycin, term: "CHEBI:22907", quoted: [16, 12], p: 0.98}
   duration:          {text: 2 h, value: 2, unit: hour, quoted: [12, 1], p: 0.96}
 

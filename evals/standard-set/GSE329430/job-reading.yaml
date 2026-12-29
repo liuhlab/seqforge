@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE329430
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract]
 read_detail: The records of GSE329430 and their 20 sequenced samples; the abstract of pmid:42711429.
 ontology_snapshot:
-  source: 'liulab-data ontology store: chebi-257, cl-2026-11-13, efo-3.96.0, mmusdv-2025-01-23, ncbitaxon-2026-11-26, uberon-2026-11-05'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: chebi-257, cl-2026-11-13, efo-3.96.0, mmusdv-2025-01-23, ncbitaxon-2026-11-25, uberon-2026-11-05'
+  date: 2026-12-29
 passages:
   1: {record: [GSM9703851, GSM9703852, GSM9703853, GSM9703854, GSM9703855, GSM9703856, GSM9703857], field: Sample_characteristics_ch1, quote: 'genotype: WT'}
   2: {record: [GSM9703838, GSM9703839, GSM9703840, GSM9703841, GSM9703842, GSM9703843, GSM9703844, GSM9703845, GSM9703846], field: Sample_characteristics_ch1, quote: 'genotype:
@@ -35,6 +35,27 @@ passages:
   19: {record: GSM9703851, field: Sample_title, quote: bulk RNAseq. BM Monocytes from PBS-treated mice. Sample 1}
   20: {record: GSM9703854, field: Sample_title, quote: bulk RNAseq. BM Monocytes from poly-IC-treated mice. Sample 1}
   21: {record: each_sample, field: Sample_organism_ch1, quote: Mus musculus}
+  22: {record: each_sample, field: Sample_extract_protocol_ch1, quote: Libraries were performed according to the manufacturer’s instructions (single cell 3’ v3.1
+      with dual indexes; v4 with feature barcodes; v4 with feature barcodes and on-chip multiplexing; and GEM-X Flex v2).}
+  23: {record: GSE329430, field: Series_overall_design, quote: CMO or HTO were used to multiplex several samples together.}
+  24: {record: [GSM9703840, GSM9703841], field: Sample_description, quote: Cell-multiplexing oligonucleotide (CMO)}
+  25: {record: [GSM9703844, GSM9703845], field: Sample_description, quote: Hashtag-derived oligonucleotide (HTO)}
+  26: {record: [GSM9703838, GSM9703839, GSM9703840, GSM9703841, GSM9703842, GSM9703843, GSM9703844, GSM9703845, GSM9703846], field: Sample_characteristics_ch1, quote: Multiplexed
+      WT and 5xFAD}
+  27: {record: each_sample, field: Sample_extract_protocol_ch1, quote: v4 with feature barcodes and on-chip multiplexing}
+  28: {record: [GSM9703849, GSM9703850], field: Sample_description, quote: Antibody-Derived Tag (ADT)}
+  29: {record: [GSM9703846, GSM9703851, GSM9703852, GSM9703853, GSM9703854, GSM9703855, GSM9703856, GSM9703857], field: Sample_library_strategy, quote: RNA-Seq}
+  30: {record: GSM9703852, field: Sample_title, quote: bulk RNAseq. BM Monocytes from PBS-treated mice. Sample 2}
+  31: {record: GSM9703853, field: Sample_title, quote: bulk RNAseq. BM Monocytes from PBS-treated mice. Sample 3}
+  32: {record: GSM9703855, field: Sample_title, quote: bulk RNAseq. BM Monocytes from poly-IC-treated mice. Sample 2}
+  33: {record: GSM9703856, field: Sample_title, quote: bulk RNAseq. BM Monocytes from poly-IC-treated mice. Sample 3}
+  34: {record: GSM9703857, field: Sample_title, quote: bulk RNAseq. BM Monocytes from poly-IC-treated mice. Sample 4}
+  35: {record: GSM9703838, field: Sample_title, quote: 'Gene Expression. HSPC from WT and 5xFAD skull and femur BM, lane 1'}
+  36: {record: GSM9703841, field: Sample_title, quote: 'CMO. HSPC from WT and 5xFAD skull and femur BM, lane 2'}
+  37: {record: GSM9703839, field: Sample_title, quote: 'Gene Expression. HSPC from WT and 5xFAD skull and femur BM, lane 2'}
+  38: {record: GSM9703842, field: Sample_title, quote: 'Gene Expression. Myeloid cells and HSPC from WT and 5xFAD femur BM, lane 1'}
+  39: {record: GSM9703845, field: Sample_title, quote: 'HTO. Myeloid cells and HSPC from WT and 5xFAD femur BM, lane 2'}
+  40: {record: GSM9703843, field: Sample_title, quote: 'Gene Expression. Myeloid cells and HSPC from WT and 5xFAD femur BM, lane 2'}
 factors:
   genotype: {levels: [WT, multiplexed_WT_5xFAD, chimeric_5xFAD], baseline: WT, ordered: false, inferred: WT versus 5xFAD; chimeric donor genotypes, see: [1], p: 0.92}
   disease: {levels: [healthy, 5xFAD, mixed_WT_5xFAD], baseline: healthy, ordered: false, quoted: [4], p: 0.63}
@@ -46,11 +67,13 @@ shared:
   donor: {na: the library pools many individuals, p: 0.63}
   species: {text: Mus musculus, term: 'NCBITaxon:10090', quoted: [21], p: null}
   control_type: {na: no input or IgG libraries, p: 0.99}
+  other_species: {na: a library with one species in it, p: 0.8}
   sex: {text: Female, term: female, quoted: [13], p: 1.0}
   age: {text: 12 months, value: 12, unit: month, quoted: [14], p: 1.0}
   development_stage: {text: adult, term: 'MmusDv:0000110', quoted: [15], p: 0.99}
   cell_line: {na: 'primary mouse cells, no cell line', p: 1.0}
   strain: {unknown: strain not stated in records or paper, p: 0.99}
+  parental_copies: {na: a library whose study uses only total counts, p: 0.99}
   dose: {unknown: no dose reported, p: 0.75}
   duration: {unknown: treatment duration not reported, p: 0.69}
 samples:
@@ -61,7 +84,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.97}
     tissue: {text: Skull and femur BM, term: 'UBERON:0002371', level: Skull and femur BM, quoted: [5], p: 1.0}
     cell_type: {text: HSPC, level: HSPC, quoted: [8], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 0.51}
+    assay: {text: 10x 3' v3.1 with dual indexes, term: 'EFO:0022980', quoted: [22], p: 0.96}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {text: CMO or HTO, term: second_library, library: GSM9703840, quoted: [35, 16, 23], p: 0.61}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.85}
     treatment: {unknown: what was read does not say its treatment, p: 0.48}
   GSM9703839:
@@ -71,7 +96,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.97}
     tissue: {text: Skull and femur BM, term: 'UBERON:0002371', level: Skull and femur BM, quoted: [5], p: 1.0}
     cell_type: {text: HSPC, level: HSPC, quoted: [8], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 0.88}
+    assay: {text: 10x 3' v3.1 with dual indexes, term: 'EFO:0022980', quoted: [22], p: 0.89}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {text: CMO or HTO, term: second_library, library: GSM9703841, quoted: [37, 36, 23], p: 0.53}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.87}
     treatment: {unknown: what was read does not say its treatment, p: 0.58}
   GSM9703840:
@@ -81,7 +108,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.97}
     tissue: {text: Skull and femur BM, term: 'UBERON:0002371', level: Skull and femur BM, quoted: [5], p: 1.0}
     cell_type: {text: HSPC, level: HSPC, quoted: [8], p: 1.0}
-    assay: {text: CMO, quoted: [16], p: 0.95}
+    assay: {text: 10x 3' v3.1 with dual indexes, term: 'EFO:0022980', quoted: [22], p: 0.95}
+    rna_type: {text: Cell-multiplexing oligonucleotide (CMO), term: tags, quoted: [24], p: 1.0}
+    sample_mark: {na: 'a tag library, whose tags mark the samples of another library', p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.93}
     treatment: {unknown: what was read does not say its treatment, p: 0.53}
   GSM9703841:
@@ -91,7 +120,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.99}
     tissue: {text: Skull and femur BM, term: 'UBERON:0002371', level: Skull and femur BM, quoted: [5], p: 1.0}
     cell_type: {text: HSPC, level: HSPC, quoted: [8], p: 1.0}
-    assay: {text: CMO, quoted: [16], p: 0.93}
+    assay: {text: 10x 3' v3.1 with dual indexes, term: 'EFO:0022980', quoted: [22], p: 0.75}
+    rna_type: {text: Cell-multiplexing oligonucleotide (CMO), term: tags, quoted: [24], p: 1.0}
+    sample_mark: {na: 'a tag library, whose tags mark the samples of another library', p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.92}
     treatment: {unknown: what was read does not say its treatment, p: 0.51}
   GSM9703842:
@@ -101,7 +132,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.97}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Myeloid Cells and HSPC, level: Myeloid Cells and HSPC, quoted: [9], p: 0.99}
-    assay: {text: HTO, quoted: [17], p: 0.6}
+    assay: {text: 10x 3' v4 with feature barcodes, inferred: 10x single-cell 3-prime v4 feature-barcode chemistry for mRNA and HTO libraries., see: [22], p: 0.92}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {text: CMO or HTO, term: second_library, library: GSM9703844, quoted: [38, 17, 23], p: 0.59}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.77}
     treatment: {unknown: what was read does not say its treatment, p: 0.51}
   GSM9703843:
@@ -111,7 +144,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.97}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Myeloid Cells and HSPC, level: Myeloid Cells and HSPC, quoted: [9], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 0.66}
+    assay: {text: 10x 3' v4 with feature barcodes, inferred: 10x single-cell 3-prime v4 feature-barcode chemistry for mRNA and HTO libraries., see: [22], p: 0.58}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 0.99}
+    sample_mark: {text: CMO or HTO, term: second_library, library: GSM9703845, quoted: [40, 39, 23], p: 0.57}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.82}
     treatment: {unknown: what was read does not say its treatment, p: 0.55}
   GSM9703844:
@@ -121,7 +156,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.98}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Myeloid Cells and HSPC, level: Myeloid Cells and HSPC, quoted: [9], p: 1.0}
-    assay: {text: HTO, quoted: [17], p: 1.0}
+    assay: {text: 10x 3' v4 with feature barcodes, inferred: 10x single-cell 3-prime v4 feature-barcode chemistry for mRNA and HTO libraries., see: [22], p: 0.89}
+    rna_type: {text: Hashtag-derived oligonucleotide (HTO), term: tags, quoted: [25], p: 1.0}
+    sample_mark: {na: 'a tag library, whose tags mark the samples of another library', p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.83}
     treatment: {unknown: what was read does not say its treatment, p: 0.51}
   GSM9703845:
@@ -131,7 +168,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.97}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Myeloid Cells and HSPC, level: Myeloid Cells and HSPC, quoted: [9], p: 1.0}
-    assay: {text: HTO, quoted: [17], p: 1.0}
+    assay: {text: 10x 3' v4 with feature barcodes, inferred: 10x single-cell 3-prime v4 feature-barcode chemistry for mRNA and HTO libraries., see: [22], p: 0.85}
+    rna_type: {text: Hashtag-derived oligonucleotide (HTO), term: tags, quoted: [25], p: 1.0}
+    sample_mark: {na: 'a tag library, whose tags mark the samples of another library', p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.83}
     treatment: {unknown: what was read does not say its treatment, p: 0.57}
   GSM9703846:
@@ -141,7 +180,9 @@ samples:
     disease: {text: Multiplexed WT and 5xFAD, level: mixed_WT_5xFAD, quoted: [2], p: 0.95}
     tissue: {text: Brain, term: 'UBERON:0000955', level: Brain, quoted: [7], p: 1.0}
     cell_type: {text: Myeloid Cells, term: 'CL:0000763', level: Myeloid Cells, inferred: Jev picked it from the values the writer listed, see: [10], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 0.98}
+    assay: {text: 10x GEM-X Flex v2, inferred: 10x GEM-X Flex v2 single-cell transcriptomic chemistry., see: [22], p: 0.99}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {text: Multiplexed WT and 5xFAD, term: sample_barcode, quoted: [26], p: 0.84}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.9}
     treatment: {unknown: what was read does not say its treatment, p: 0.49}
   GSM9703847:
@@ -151,7 +192,9 @@ samples:
     disease: {text: 5xFAD, level: 5xFAD, quoted: [4], p: 0.69}
     tissue: {text: Brain, term: 'UBERON:0000955', level: Brain, quoted: [7], p: 1.0}
     cell_type: {text: Myeloid Cells, term: 'CL:0000763', level: Myeloid Cells, inferred: Jev picked it from the values the writer listed, see: [10], p: 1.0}
-    assay: {text: ADT, quoted: [18], p: 0.78}
+    assay: {text: 10x 3' v4 with feature barcodes and on-chip multiplexing, quoted: [22], p: 0.98}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 0.77}
+    sample_mark: {text: on-chip multiplexing, term: cell_barcode, quoted: [27], p: 0.85}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.71}
     treatment: {unknown: what was read does not say its treatment, p: 0.59}
   GSM9703848:
@@ -161,7 +204,9 @@ samples:
     disease: {text: 5xFAD, level: 5xFAD, quoted: [4], p: 0.79}
     tissue: {text: Brain, term: 'UBERON:0000955', level: Brain, quoted: [7], p: 1.0}
     cell_type: {text: Myeloid Cells, term: 'CL:0000763', level: Myeloid Cells, inferred: Jev picked it from the values the writer listed, see: [10], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 0.51}
+    assay: {text: 10x 3' v4 with feature barcodes and on-chip multiplexing, quoted: [22], p: 0.83}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 0.8}
+    sample_mark: {text: on-chip multiplexing, term: cell_barcode, quoted: [27], p: 0.82}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.86}
     treatment: {unknown: what was read does not say its treatment, p: 0.6}
   GSM9703849:
@@ -171,7 +216,9 @@ samples:
     disease: {text: 5xFAD, level: 5xFAD, quoted: [4], p: 0.67}
     tissue: {text: Brain, term: 'UBERON:0000955', level: Brain, quoted: [7], p: 1.0}
     cell_type: {text: Myeloid Cells, term: 'CL:0000763', level: Myeloid Cells, inferred: Jev picked it from the values the writer listed, see: [10], p: 1.0}
-    assay: {text: ADT, quoted: [18], p: 1.0}
+    assay: {text: 10x 3' v4 with feature barcodes and on-chip multiplexing, quoted: [22], p: 0.93}
+    rna_type: {text: Antibody-Derived Tag (ADT), term: tags, quoted: [28], p: 1.0}
+    sample_mark: {na: 'a tag library, whose tags mark the samples of another library', p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.52}
     treatment: {unknown: what was read does not say its treatment, p: 0.58}
   GSM9703850:
@@ -181,7 +228,9 @@ samples:
     disease: {text: 5xFAD, level: 5xFAD, quoted: [4], p: 0.68}
     tissue: {text: Brain, term: 'UBERON:0000955', level: Brain, quoted: [7], p: 1.0}
     cell_type: {text: Myeloid Cells, term: 'CL:0000763', level: Myeloid Cells, inferred: Jev picked it from the values the writer listed, see: [10], p: 1.0}
-    assay: {text: ADT, quoted: [18], p: 0.99}
+    assay: {text: 10x 3' v4 with feature barcodes and on-chip multiplexing, quoted: [22], p: 0.89}
+    rna_type: {text: Antibody-Derived Tag (ADT), term: tags, quoted: [28], p: 1.0}
+    sample_mark: {na: 'a tag library, whose tags mark the samples of another library', p: 1.0}
     target: {text: 'TotalSeq-B0178 is for CD45.1, TotalSeq-B0157 is for CD45.2', inferred: ADT antibodies target CD45.1 and CD45.2, p: 0.63}
     treatment: {unknown: what was read does not say its treatment, p: 0.57}
   GSM9703851:
@@ -191,7 +240,9 @@ samples:
     disease: {text: WT, level: healthy, quoted: [1], p: 0.99}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Ly6Chigh Monocytes, level: Ly6Chigh Monocytes, quoted: [11], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 1.0}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [29], p: 0.97}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 0.99}
+    sample_mark: {na: a library that holds one sample, p: 0.71}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.92}
     treatment: {text: PBS-treated mice, quoted: [19], p: 1.0}
   GSM9703852:
@@ -201,9 +252,11 @@ samples:
     disease: {text: WT, level: healthy, quoted: [1], p: 0.98}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Ly6Chigh Monocytes, level: Ly6Chigh Monocytes, quoted: [11], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 1.0}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [29], p: 0.88}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {na: a library that holds one sample, p: 0.59}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.93}
-    treatment: {text: PBS-treated mice, quoted: [19], p: 0.99}
+    treatment: {text: PBS-treated mice, quoted: [30], p: 0.99}
   GSM9703853:
     biosample_accession: SAMN57541491
     biosample: {id: B16, inferred: no text read ties this library's material to another's, p: null}
@@ -211,9 +264,11 @@ samples:
     disease: {text: WT, level: healthy, quoted: [1], p: 0.98}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Ly6Chigh Monocytes, level: Ly6Chigh Monocytes, quoted: [11], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 1.0}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [29], p: 0.94}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {na: a library that holds one sample, p: 0.64}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.93}
-    treatment: {text: PBS-treated mice, quoted: [19], p: 0.99}
+    treatment: {text: PBS-treated mice, quoted: [31], p: 0.99}
   GSM9703854:
     biosample_accession: SAMN57541490
     biosample: {id: B17, inferred: no text read ties this library's material to another's, p: null}
@@ -221,7 +276,9 @@ samples:
     disease: {text: WT, level: healthy, quoted: [1], p: 0.95}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Ly6Chigh Monocytes, level: Ly6Chigh Monocytes, quoted: [11], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 1.0}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [29], p: 0.93}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {na: a library that holds one sample, p: 0.7}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.92}
     treatment: {text: poly-IC-treated mice, term: 'CHEBI:84491', quoted: [20], p: 0.98}
   GSM9703855:
@@ -231,9 +288,11 @@ samples:
     disease: {text: WT, level: healthy, quoted: [1], p: 0.96}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Ly6Chigh Monocytes, level: Ly6Chigh Monocytes, quoted: [11], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 1.0}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [29], p: 0.88}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {na: a library that holds one sample, p: 0.61}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.91}
-    treatment: {text: poly-IC-treated mice, term: 'CHEBI:84491', quoted: [20], p: 0.99}
+    treatment: {text: poly-IC-treated mice, term: 'CHEBI:84491', quoted: [32], p: 0.99}
   GSM9703856:
     biosample_accession: SAMN57541488
     biosample: {id: B19, inferred: no text read ties this library's material to another's, p: null}
@@ -241,9 +300,11 @@ samples:
     disease: {text: WT, level: healthy, quoted: [1], p: 0.96}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Ly6Chigh Monocytes, level: Ly6Chigh Monocytes, quoted: [11], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 1.0}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [29], p: 0.93}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {na: a library that holds one sample, p: 0.66}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.92}
-    treatment: {text: poly-IC-treated mice, term: 'CHEBI:84491', quoted: [20], p: 1.0}
+    treatment: {text: poly-IC-treated mice, term: 'CHEBI:84491', quoted: [33], p: 1.0}
   GSM9703857:
     biosample_accession: SAMN57541487
     biosample: {id: B20, inferred: no text read ties this library's material to another's, p: null}
@@ -251,6 +312,8 @@ samples:
     disease: {text: WT, level: healthy, quoted: [1], p: 0.97}
     tissue: {text: Femur BM, term: 'UBERON:0002371', level: Femur BM, quoted: [6], p: 1.0}
     cell_type: {text: Ly6Chigh Monocytes, level: Ly6Chigh Monocytes, quoted: [11], p: 1.0}
-    assay: {text: mRNA, term: 'EFO:0008896', quoted: [12], p: 1.0}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [29], p: 0.91}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
+    sample_mark: {na: a library that holds one sample, p: 0.64}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.93}
-    treatment: {text: poly-IC-treated mice, term: 'CHEBI:84491', quoted: [20], p: 1.0}
+    treatment: {text: poly-IC-treated mice, term: 'CHEBI:84491', quoted: [34], p: 1.0}

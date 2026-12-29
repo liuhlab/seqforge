@@ -40,12 +40,16 @@ class Option:
 
     ``key`` is the name Jev answers under, and ``text`` the words it reads. ``name`` is what the
     saved askings call the option, its key when empty, and ``value`` is what the job gets back.
+    ``same_as`` is the key of an option that gives the same answer. A ``plain`` option only names
+    its answer, so it is picked when no other option gives that answer.
     """
 
     key: str
     text: str
     name: str = ""
     value: Any = None
+    same_as: str = ""
+    plain: bool = False
 
     @property
     def said(self) -> str:
@@ -153,13 +157,30 @@ class Choice:
         }
 
     def read(self, reply: Any) -> Answer | None:
-        """Jev's pick from its reply to one asking, or ``None`` for no answer."""
+        """Jev's pick from its reply to one asking, or ``None`` for no answer.
+
+        Options that give the same answer share their probability, and the answer that has the most
+        of it wins. The pick is its likeliest option, a plain one last.
+        """
         if not isinstance(reply, Mapping):
             return None
         pick = next((o for o in self.options if o.key == reply.get("choice")), None)
         probabilities = reply.get("probabilities")
-        p = probabilities.get(pick.key) if pick and isinstance(probabilities, Mapping) else None
-        return Answer(pick, float(p)) if pick and _probability(p) else None
+        if pick is None or not isinstance(probabilities, Mapping):
+            return None
+        if not _probability(probabilities.get(pick.key)):
+            return None
+        shares: dict[str, dict[str, float]] = {}
+        for option in self.options:
+            if _probability(p := probabilities.get(option.key)):
+                shares.setdefault(option.same_as or option.key, {})[option.key] = float(p)
+        # Rounded, or the way that sums are stored would break a tie. Jev's own pick wins it.
+        total = {said: round(sum(of.values()), 6) for said, of in shares.items()}
+        said = max((pick.same_as or pick.key, *total), key=total.__getitem__)
+        ways = [o for o in (pick, *self.options) if o.key in shares[said]]
+        return Answer(
+            max(ways, key=lambda o: (not o.plain, shares[said][o.key])), min(total[said], 1.0)
+        )
 
 
 #: A closed question.

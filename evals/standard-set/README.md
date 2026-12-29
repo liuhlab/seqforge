@@ -75,6 +75,12 @@ seqforge study write-reading --out evals/standard-set --name job-reading.yaml
 
 `write-reading` writes the job's reading as `<id>/job-reading.yaml`, beside the five worked
 examples, and never over a file.
+
+The 50 `job-reading.yaml` files here no longer come straight from the job. It wrote them in format 2.
+A script then asked the same two models for five labels only: `assay`, and the four that are new in
+format 3. It also asked for a quote wherever a claim quoted only other samples' records. Every other
+claim is as the job wrote it. [The 50 job readings in format 3](../../docs/research/reading-format-3-on-the-50-2026-12-29.md)
+reports that run.
 [The study workflow](../../docs/study-workflow.md#3-read-the-study) says how the job decides.
 
 ## Look at the studies
@@ -94,7 +100,7 @@ the project: where it is, its format, who made it, and how to load it.
 | `<id>/study.yaml` | the pipeline | the study: why it was picked, its records, where its bounds came from |
 | `<id>/bounds.yaml` | the pipeline | the study's bounds |
 | `<id>/job-bounds.yaml` | the bounding job | its own bounds, once it has run on the set |
-| `<id>/job-reading.yaml` | the reading job | its own study reading, once it has run on the set |
+| `<id>/job-reading.yaml` | the reading job, then a script | its own study reading, moved to format 3 |
 | `<id>/draft.yaml` | the small model | the drafted summary and bounds |
 | `<id>/verdict.yaml` | the large model | whether it agrees with the draft, and why |
 | `<id>/reading.yaml` | a large model | the study reading, for five worked examples only |
@@ -110,11 +116,14 @@ reading is left as written and the disagreement is in the verdict. The format is
 tag
 [`archive/prototype-study-reading-page`](https://github.com/liuhlab/seqforge/tree/archive/prototype-study-reading-page/prototypes/study_reading_page).
 
-No file is overwritten after it is written, with two exceptions. Each of the 50 `study.yaml` files
+No file is overwritten after it is written, with four exceptions. Each of the 50 `study.yaml` files
 was rewritten once to move its bounds out into `bounds.yaml`, so that the bounds
 exist in one place. The `bounds.yaml`, `job-bounds.yaml` and `job-reading.yaml` files were written
-again with the same content, so that each entry stands on one line. The archived pages were
-view-only: a correction file is written only when a person actually corrects a study.
+again with the same content, so that each entry stands on one line. The five `reading.yaml` files
+were changed for each new reading format, last for format 3, after the second pass had checked them.
+The 50 `job-reading.yaml` files were changed for format 3 as well, as said above.
+The archived pages were view-only: a correction file is written only when a person actually corrects
+a study.
 
 ## `bounds.yaml`
 

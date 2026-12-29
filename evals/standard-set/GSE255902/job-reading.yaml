@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE255902
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract, full_text]
 read_detail: The records of GSE255902, GSE255904 and their 22 sequenced samples; the full text of pmid:38582079.
 ontology_snapshot:
-  source: 'liulab-data ontology store: cl-2026-11-13, efo-3.96.0, mondo-2026-11-03, ncbitaxon-2026-11-26'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: cl-2026-11-13, efo-3.96.0, mondo-2026-11-03, ncbitaxon-2026-11-25'
+  date: 2026-12-29
 passages:
   1: {record: GSE255902, field: Series_overall_design, quote: with and without the P301S mutation}
   2: {record: each_sample, field: Sample_characteristics_ch1, quote: 'genotype: 4R'}
@@ -35,6 +35,12 @@ passages:
   18: {record: GSE255904, field: Series_title, quote: scRNA-seq}
   19: {record: [GSM8082452, GSM8082453, GSM8082454], field: Sample_characteristics_ch1, quote: 'age: D39'}
   20: {record: each_sample, field: Sample_organism_ch1, quote: Homo sapiens}
+  21: {record: [GSM8082417, GSM8082418, GSM8082419, GSM8082420, GSM8082421, GSM8082422, GSM8082423, GSM8082424, GSM8082425, GSM8082426, GSM8082427, GSM8082428, GSM8082429,
+      GSM8082430, GSM8082431, GSM8082432, GSM8082433, GSM8082434, GSM8082435], field: Sample_extract_protocol_ch1, quote: Preparation of the RNA sample library and
+      RNA-seq were performed by the Genomics Core Laboratory at Weill Cornell Medicine using Illumina Stranded mRNA Sample Library Preparation kit (Illumina)}
+  22: {record: [GSM8082452, GSM8082453, GSM8082454], field: Sample_extract_protocol_ch1, quote: '10x Genomics 3’ library construction was prepared with Chromium Single
+      Cell 3’ Reagent Kits v3.1 (10x Genomics, PN-1000268) according to the manufacturer’s protocol.'}
+  23: {record: [GSM8082452, GSM8082453, GSM8082454], field: Sample_characteristics_ch1, quote: 'genotype: 4R-P301S'}
 factors:
   genotype: {levels: [4R, 4R_P301S], baseline: 4R, ordered: false, quoted: [1], p: 0.98}
   treatment: {levels: [Vehicle, K18, control], baseline: Vehicle, ordered: true, quoted: [4], p: 0.84}
@@ -42,8 +48,11 @@ factors:
 shared:
   donor: {na: 'a cell line or a culture, no single individual', p: 0.96}
   species: {text: Homo sapiens, term: 'NCBITaxon:9606', quoted: [20], p: null}
+  rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 0.99}
+  sample_mark: {na: a library that holds one sample, p: 0.87}
   target: {na: RNA-seq expression libraries have no pull-down., p: 1.0}
   control_type: {na: RNA-seq expression libraries are not background controls., p: 1.0}
+  other_species: {na: a library with one species in it, p: 0.93}
   sex: {unknown: No donor sex is stated in records or paper., p: 0.85}
   development_stage: {na: No life-stage value is stated in records or paper., p: 0.72}
   tissue: {na: In vitro iPSC-derived neurons are not tissue., p: 0.71}
@@ -51,6 +60,7 @@ shared:
   cell_line: {text: WTC11 cells, inferred: Paper names WTC11 background; record says iPSC-derived neurons., see: [14], against: [15], p: 0.9}
   disease: {text: FTD-linked 4R tauopathy, term: 'MONDO:0005574', quoted: [16], p: 0.49}
   strain: {na: Human iPSC-derived cell lines have no strain., p: 0.99}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
 samples:
   GSM8082417:
     biosample_accession: SAMN39956860
@@ -58,7 +68,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.86}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.98}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.98}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.79}
   GSM8082418:
@@ -67,7 +77,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.83}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.96}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.98}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.83}
   GSM8082419:
@@ -76,7 +86,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.84}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.96}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.98}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.82}
   GSM8082420:
@@ -85,7 +95,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.85}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.98}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.98}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.83}
   GSM8082421:
@@ -94,7 +104,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.84}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.97}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.97}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.78}
   GSM8082422:
@@ -103,7 +113,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 0.99}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.71}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.97}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.96}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.93}
   GSM8082423:
@@ -112,7 +122,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 0.99}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.69}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.97}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.96}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.93}
   GSM8082424:
@@ -121,7 +131,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 0.99}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.69}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.98}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.97}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.9}
   GSM8082425:
@@ -130,7 +140,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 0.99}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.72}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.96}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.97}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.91}
   GSM8082426:
@@ -139,7 +149,7 @@ samples:
     genotype: {text: 4R, level: 4R, quoted: [2], p: 0.99}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.65}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.99}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.95}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.93}
   GSM8082427:
@@ -148,7 +158,7 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.88}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.95}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.97}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.83}
   GSM8082428:
@@ -157,7 +167,7 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.88}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.96}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.96}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.82}
   GSM8082429:
@@ -166,7 +176,7 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.88}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.97}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.97}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.88}
   GSM8082430:
@@ -175,7 +185,7 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.9}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.97}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.96}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.82}
   GSM8082431:
@@ -184,7 +194,7 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: Vehicle, level: Vehicle, quoted: [5], p: 1.0}
     dose: {na: no treatment, p: 0.92}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.94}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.96}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {na: no treatment, p: 0.84}
   GSM8082432:
@@ -193,7 +203,7 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.61}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.95}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.95}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.92}
   GSM8082433:
@@ -202,7 +212,7 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.68}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.95}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.95}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.9}
   GSM8082434:
@@ -211,7 +221,7 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.7}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.95}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.95}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.93}
   GSM8082435:
@@ -220,33 +230,33 @@ samples:
     genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 1.0}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {unknown: what was read does not say its dose, p: 0.68}
-    assay: {text: bulk RNA-seq, quoted: [11], p: 0.98}
+    assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [21], p: 0.95}
     age: {text: D43, value: 43, unit: days, quoted: [12], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.92}
   GSM8082452:
     biosample_accession: SAMN39956873
     biosample: {id: B20, inferred: no text read ties this library's material to another's, p: null}
-    genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 0.98}
+    genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [23], p: 0.98}
     treatment: {text: control, level: control, quoted: [7], p: 1.0}
     dose: {na: no treatment, p: 0.57}
-    assay: {text: scRNA-seq, term: 'EFO:0008913', quoted: [18], p: 0.7}
+    assay: {text: 10x 3' v3.1, term: 'EFO:0022980', quoted: [22], p: 0.96}
     age: {text: D39, value: 39, unit: days, quoted: [19], p: 1.0}
     duration: {na: no treatment, p: 0.75}
   GSM8082453:
     biosample_accession: SAMN39956872
     biosample: {id: B21, inferred: no text read ties this library's material to another's, p: null}
-    genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 0.97}
+    genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [23], p: 0.97}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {text: K18 - 1.5ug, value: 1.5, unit: ug, level: 1.5_ug, quoted: [9], p: 0.94}
-    assay: {text: scRNA-seq, term: 'EFO:0008913', quoted: [18], p: 0.77}
+    assay: {text: 10x 3' v3.1, term: 'EFO:0022980', quoted: [22], p: 0.94}
     age: {text: D39, value: 39, unit: days, quoted: [19], p: 1.0}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.85}
   GSM8082454:
     biosample_accession: SAMN39956871
     biosample: {id: B22, inferred: no text read ties this library's material to another's, p: null}
-    genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [3], p: 0.97}
+    genotype: {text: 4R_P301S, level: 4R_P301S, quoted: [23], p: 0.97}
     treatment: {text: K18, level: K18, quoted: [6], p: 1.0}
     dose: {text: K18 - 3ug, value: 3, unit: ug, level: 3_ug, quoted: [10], p: 1.0}
-    assay: {text: scRNA-seq, term: 'EFO:0008913', quoted: [18], p: 0.66}
+    assay: {text: 10x 3' v3.1, term: 'EFO:0022980', quoted: [22], p: 0.94}
     age: {text: D39, value: 39, unit: days, quoted: [19], p: 0.99}
     duration: {text: 35 days, value: 35, unit: days, quoted: [17], p: 0.68}

@@ -17,7 +17,7 @@ import yaml
 from typer.testing import CliRunner
 
 from seqforge.cli import app
-from study_kit import READING, VALID, gap, quoted
+from study_kit import READING, VALID, gap, material, quoted
 
 runner = CliRunner()
 
@@ -208,12 +208,41 @@ def _a_factor_one_row_writes(reading: dict[str, Any]) -> None:
     reading["samples"]["GSM1"]["batch"] = quoted("first", level="a")
 
 
-def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
+def _marked(where: str, **claim: Any) -> Any:
+    """Tags in another library: ``where`` says so with ``claim``, and GSM2 holds only tags."""
+
+    def change(reading: dict[str, Any]) -> None:
+        reading["samples"]["GSM2"]["rna_type"] = {"term": "tags", "quoted": [1], "p": 0.9}
+        row = reading["shared"] if where == "shared" else reading["samples"][where]
+        row["sample_mark"] = {"term": "second_library", "quoted": [1], "p": 0.9, **claim}
+
+    return change
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param(lambda reading: None, id="nine libraries of a pull-down study"),
+        pytest.param(
+            _marked("GSM1", term=["second_library", "genotype"], library="GSM2"),
+            id="two marks, one of them in the tag library that the claim names",
+        ),
+        pytest.param(
+            _marked("GSM1", library=None), id="a tag library that the study has no sample for"
+        ),
+    ],
+)
+def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path, change: Any) -> None:
     """Each of the four backings, a passage of each source, a label of the study's own, a range, a
     row that replaces a shared claim, a gap that names the passages it rests on, a claim that names
     a passage against it, a treatment of two compounds, a dose and a duration with no number, a
-    number on the study's own label, and the id for healthy as a disease term."""
-    code, said = _check(tmp_path, READING, "check-reading")
+    number on the study's own label, and the id for healthy as a disease term. A sample is covered by
+    the BioSample record it links. One sample's record can stand against a factor, which is about the
+    study, and can be what an inferred claim on another sample rests on."""
+    reading = copy.deepcopy(READING)
+    change(reading)
+
+    code, said = _check(tmp_path, reading, "check-reading")
 
     assert (code, said["valid"], said["problems"]) == (0, True, [])
 
@@ -221,7 +250,9 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("change", "field", "reason"),
     [
-        pytest.param(_with(1, "format"), "format", "expected 2", id="an older format number"),
+        pytest.param(
+            _with(2, "format"), "format", "expected 3, found 2", id="an older format number"
+        ),
         pytest.param(
             _with(["records", "full text"], "read"),
             "read[1]",
@@ -254,10 +285,28 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
             id="a claim that names a passage against it that is not there",
         ),
         pytest.param(
+            _with([3], "samples", "GSM3", "age", "quoted"),
+            "samples.GSM3.age.quoted",
+            "no passage here covers GSM3",
+            id="a claim that quotes only another sample's record",
+        ),
+        pytest.param(
+            _with([3], "shared", "age", "quoted"),
+            "shared.age.quoted",
+            "no passage here covers GSM1, GSM2, GSM6 or GSM7",
+            id="a shared claim whose passage covers only one of the samples it stands for",
+        ),
+        pytest.param(
+            _with([4, 3], "samples", "GSM4", "age", "against"),
+            "samples.GSM4.age.against",
+            "passage 3 does not cover GSM4",
+            id="another sample's record against a claim",
+        ),
+        pytest.param(
             _with(["UBERON:0002107", "UBERON:0001114"], "shared", "tissue", "term"),
             "shared.tissue.term",
-            "only for a treatment",
-            id="a list of terms on a label that is not the treatment",
+            "a list is for sample_mark, other_species or treatment",
+            id="a list of terms on a label that takes one",
         ),
         pytest.param(
             _without("ontology_snapshot"),
@@ -265,15 +314,18 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
             "missing",
             id="ontology ids with no snapshot named",
         ),
-        pytest.param(
-            _with(
-                {"levels": ["H3K4me3"], "baseline": None, "ordered": False, "quoted": [1], "p": 1},
-                "factors",
-                "target",
-            ),
-            "factors.target",
-            "never a factor",
-            id="the target of a pull-down made a factor",
+        *(
+            pytest.param(
+                _with(
+                    {"levels": ["a"], "baseline": None, "ordered": False, "quoted": [1], "p": 1},
+                    "factors",
+                    label,
+                ),
+                f"factors.{label}",
+                "never a factor",
+                id=f"{label} made a factor",
+            )
+            for label in ("target", "sample_mark")
         ),
         pytest.param(
             _without("shared", "strain"),
@@ -386,6 +438,66 @@ def test_a_reading_in_the_current_format_is_accepted(tmp_path: Path) -> None:
             id="a sex term that is not one of the four words",
         ),
         pytest.param(
+            _with(quoted("nuclear RNA"), "shared", "rna_type"),
+            "shared.rna_type.term",
+            "missing",
+            id="a kind of RNA in the source's words alone",
+        ),
+        pytest.param(
+            _with(
+                {"term": ["genotype", "hashtag"], "quoted": [1], "p": 1}, "shared", "sample_mark"
+            ),
+            "shared.sample_mark.term",
+            "one of second_library, cell_barcode, genotype or sample_barcode",
+            id="a second mark that is not one of the four words",
+        ),
+        pytest.param(
+            _marked("GSM1"),
+            "samples.GSM1.sample_mark.library",
+            "missing",
+            id="tags in another library that the claim does not name",
+        ),
+        pytest.param(
+            _marked("GSM1", term="genotype", library=None),
+            "samples.GSM1.sample_mark.library",
+            "only a second_library claim",
+            id="a library named beside another mark",
+        ),
+        pytest.param(
+            _marked("GSM1", library="GSM99"),
+            "samples.GSM1.sample_mark.library",
+            "GSM99 is not a sample of this reading",
+            id="a tag library that the study does not have",
+        ),
+        pytest.param(
+            _marked("GSM1", library="GSM3"),
+            "samples.GSM1.sample_mark.library",
+            "the rna_type of GSM3 is not tags",
+            id="a tag library that holds something else",
+        ),
+        pytest.param(
+            _marked("shared", library="GSM2"),
+            "shared.sample_mark.library",
+            "GSM2 itself",
+            id="a shared claim that stands for the tag library too",
+        ),
+        pytest.param(
+            _with({"term": "together", "quoted": [1], "p": 1}, "shared", "parental_copies"),
+            "shared.parental_copies.term",
+            "a parental_copies term is apart",
+            id="another word on a label that has one",
+        ),
+        pytest.param(
+            _with(
+                quoted("human and liver", term=["NCBITaxon:9606", "UBERON:0002107"]),
+                "shared",
+                "other_species",
+            ),
+            "shared.other_species.term",
+            "comes from ncbitaxon",
+            id="a second species that is no species",
+        ),
+        pytest.param(
             _with("WBbt:0005772", "shared", "tissue", "term"),
             "shared.tissue.term",
             "comes from uberon",
@@ -403,7 +515,7 @@ def test_a_broken_reading_is_rejected_with_the_field_and_the_reason(
     tmp_path: Path, change: Any, field: str, reason: str
 ) -> None:
     """A reading that breaks the written format exits as a refusal, and each problem names where it
-    is and why. The relations are refused for the same problems, and none is printed."""
+    is and why."""
     reading = copy.deepcopy(READING)
     broken = change(reading) or reading
 
@@ -411,6 +523,16 @@ def test_a_broken_reading_is_rejected_with_the_field_and_the_reason(
 
     assert (code, said["valid"]) == (3, False)
     assert any(p["field"] == field and reason in p["reason"] for p in said["problems"]), said
+
+
+def test_a_broken_reading_has_no_relations(tmp_path: Path) -> None:
+    """The relations of a broken reading are refused for the problems that its check names, and none
+    is printed."""
+    broken = {**READING, "format": 2}
+
+    code, said = _check(tmp_path, broken, "check-reading")
+
+    assert (code, said["valid"]) == (3, False)
     assert _check(tmp_path, broken, "relations") == (3, said)
 
 
@@ -421,11 +543,12 @@ def test_the_relations_of_a_reading_are_worked_out_from_its_claims(tmp_path: Pat
 
     A control library is one whose control type is said. So the pull-down whose control type is
     unknown is a signal and no control, and it is no replicate of the two whose control type is
-    na. The input run and the IgG library never share a series.
+    na. The input run and the IgG library never share a series. An assay goes by the standard name
+    of its technology.
     """
     code, said = _check(tmp_path, READING, "relations")
 
-    chip = {"assay": "ChIP-Seq", "target": "H3K4me3"}
+    chip = {"assay": "ChIP-seq", "rna_type": None, "target": "H3K4me3"}
     assert (code, said["valid"]) == (0, True)
     assert said["relations"] == {
         "replicates": [
@@ -476,7 +599,8 @@ def test_the_relations_of_a_reading_are_worked_out_from_its_claims(tmp_path: Pat
             },
             {
                 "factor": "age",
-                "assay": "ChIP-Seq",
+                "assay": "ChIP-seq",
+                "rna_type": None,
                 "target": None,
                 "control_type": "input",
                 "fixed": {"genotype": "wt"},
@@ -498,6 +622,69 @@ def test_the_relations_of_a_reading_are_worked_out_from_its_claims(tmp_path: Pat
             {"biosample": "B4", "signal": "GSM4", "control": "GSM9"},
         ],
     }
+
+
+def test_samples_are_compared_only_within_one_technology_and_one_kind_of_rna(
+    tmp_path: Path,
+) -> None:
+    """Two versions of one technology are one assay, so 10x 3' v2 and v3 stay replicates. Samples
+    whose ``rna_type`` differs are no replicates, and no contrast sets them side by side. The word
+    decides that, whatever the source calls it, but ``other`` covers many kinds of RNA, and there
+    only the text says which one it is."""
+    libraries = [
+        ("GSM1", "10x 3' v2", {"term": "whole_cell"}, "wt"),
+        ("GSM2", "10x 3' v3", {"term": "whole_cell"}, "wt"),
+        ("GSM3", "10x 3' v3", {"term": "nuclear"}, "wt"),
+        ("GSM4", "10x 3' v3", {"term": "nuclear"}, "ko"),
+        ("GSM5", "RNA-Seq", {"term": "ribosome_bound", "text": "EGFP-L10a pulldown"}, "wt"),
+        ("GSM6", "RNA-Seq", {"term": "ribosome_bound", "text": "TRAP"}, "wt"),
+        ("GSM7", "RNA-Seq", {"term": "other", "text": "small RNA"}, "wt"),
+        ("GSM8", "RNA-Seq", {"term": "other", "text": "chromatin-associated RNA"}, "wt"),
+    ]
+    reading = copy.deepcopy(READING)
+    reading["samples"] = {
+        gsm: material(
+            f"B{gsm}",
+            assay=quoted(assay),
+            rna_type={**rna, "quoted": [1], "p": 0.9},
+            genotype=quoted(genotype, level=genotype),
+        )
+        for gsm, assay, rna, genotype in libraries
+    }
+    reading["factors"]["age"]["levels"] = ["young"]
+
+    code, said = _check(tmp_path, reading, "relations")
+
+    assert (code, said["problems"]) == (0, [])
+    found = said["relations"]
+    assert [(r["assay"], r["rna_type"], r["samples"]) for r in found["replicates"]] == [
+        ("10x Chromium 3' gene expression", "whole_cell", ["GSM1", "GSM2"]),
+        ("RNA-seq", "ribosome_bound", ["GSM5", "GSM6"]),
+    ]
+    assert [(c["rna_type"], c["samples"]) for c in found["contrasts"]] == [
+        ("nuclear", {"wt": ["GSM3"], "ko": ["GSM4"]})
+    ]
+
+
+def test_a_study_that_varies_the_kind_of_rna_contrasts_its_levels(tmp_path: Path) -> None:
+    """The two sides of a contrast have the same ``rna_type``, except along ``rna_type`` itself. A
+    study that compares cells with nuclei would otherwise have no contrast, also when its sources
+    name nothing more exact than scRNA-seq and snRNA-seq."""
+    reading = copy.deepcopy(READING)
+    reading["samples"]["GSM1"]["assay"] = quoted("scRNA-seq")
+    reading["samples"]["GSM2"]["assay"] = quoted("snRNA-seq")
+    levels = {"levels": ["cells", "nuclei"], "baseline": "cells"}
+    reading["factors"]["rna_type"] = {**reading["factors"]["genotype"], **levels}
+    cells = {"term": "whole_cell", "level": "cells", "quoted": [1], "p": 0.9}
+    reading["shared"]["rna_type"] = cells
+    reading["samples"]["GSM2"]["rna_type"] = {**cells, "term": "nuclear", "level": "nuclei"}
+
+    _, said = _check(tmp_path, reading, "relations")
+
+    by_rna = [c for c in said["relations"]["contrasts"] if c["factor"] == "rna_type"]
+    assert [(c["rna_type"], c["samples"]) for c in by_rna] == [
+        (None, {"cells": ["GSM1"], "nuclei": ["GSM2"]})
+    ]
 
 
 def test_a_factor_with_no_baseline_contrasts_each_pair_of_its_levels_once(tmp_path: Path) -> None:

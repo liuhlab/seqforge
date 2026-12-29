@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE117724
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract, full_text]
 read_detail: The records of GSE117700, GSE117719 and their 20 sequenced samples; the full text of pmid:30668573.
 ontology_snapshot:
-  source: 'liulab-data ontology store: chebi-257, efo-3.96.0, ncbitaxon-2026-11-26, pato-2026-10-01, wbls-2026-04-16'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: chebi-257, efo-3.96.0, ncbitaxon-2026-11-25, pato-2026-10-01, wbls-2026-04-16'
+  date: 2026-12-29
 passages:
   1: {record: each_sample, field: Sample_treatment_protocol_ch1, quote: 'transferred to 70 μM R24 or solvent control (DMSO, 1% final concentration)'}
   2: {record: [GSM3307357, GSM3307358, GSM3307359, GSM3307363, GSM3307364, GSM3307365, GSM3307369, GSM3307370, GSM3307371, GSM3398125], field: Sample_characteristics_ch1,
@@ -44,7 +44,9 @@ factors:
 shared:
   donor: {na: the library pools many individuals, p: 0.84}
   species: {text: Caenorhabditis elegans, term: 'NCBITaxon:6239', quoted: [21], p: null}
+  sample_mark: {na: a library that holds one sample, p: 1.0}
   control_type: {na: No input or IgG control libraries were sequenced., p: 0.92}
+  other_species: {na: a library with one species in it, p: 0.96}
   sex: {text: hermaphrodite, term: hermaphrodite, quoted: [10], p: 0.9}
   age: {unknown: No age given; only developmental stage L4., p: 0.67}
   development_stage: {text: L4, term: 'WBls:0000038', quoted: [11], p: 1.0}
@@ -52,6 +54,7 @@ shared:
   cell_type: {na: 'Whole animal samples, no specific cell type.', p: 0.99}
   cell_line: {na: 'Whole animals, not cultured cell lines.', p: 1.0}
   disease: {text: healthy, term: 'PATO:0000461', inferred: No disease or disease model described., p: 0.98}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
   duration: {text: overnight, quoted: [16], p: 0.81}
 samples:
   GSM3307357:
@@ -60,6 +63,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: wild-type, level: wild-type, quoted: [5], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.99}
@@ -69,6 +73,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: wild-type, level: wild-type, quoted: [5], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.99}
@@ -78,6 +83,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: wild-type, level: wild-type, quoted: [5], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.99}
@@ -87,6 +93,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: wild-type, level: wild-type, quoted: [5], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.99}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 1.0}
@@ -96,6 +103,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: wild-type, level: wild-type, quoted: [5], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.99}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 1.0}
@@ -105,6 +113,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: wild-type, level: wild-type, quoted: [5], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.99}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 1.0}
@@ -114,6 +123,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: nhr-86(tm2590), level: nhr-86(tm2590), quoted: [6], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.98}
@@ -123,6 +133,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: nhr-86(tm2590), level: nhr-86(tm2590), quoted: [6], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.98}
@@ -132,6 +143,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: nhr-86(tm2590), level: nhr-86(tm2590), quoted: [6], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.99}
@@ -141,6 +153,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: nhr-86(tm2590), level: nhr-86(tm2590), quoted: [6], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.99}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 1.0}
@@ -150,6 +163,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: nhr-86(tm2590), level: nhr-86(tm2590), quoted: [6], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.99}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 1.0}
@@ -159,6 +173,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: nhr-86(tm2590), level: nhr-86(tm2590), quoted: [6], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 0.99}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 1.0}
@@ -168,6 +183,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: nhr-86(ums12), level: nhr-86(ums12), quoted: [7], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.99}
@@ -177,6 +193,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: nhr-86(ums12), level: nhr-86(ums12), quoted: [7], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.98}
@@ -186,6 +203,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: nhr-86(ums12), level: nhr-86(ums12), quoted: [7], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 0.98}
@@ -195,6 +213,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: nhr-86(ums12), level: nhr-86(ums12), quoted: [7], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 0.99}
@@ -204,6 +223,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: nhr-86(ums12), level: nhr-86(ums12), quoted: [7], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 0.99}
@@ -213,6 +233,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: nhr-86(ums12), level: nhr-86(ums12), quoted: [7], p: 1.0}
     assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [9], p: 1.0}
+    rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 1.0}
     target: {na: 'an assay with no pull-down, or a control library', p: 1.0}
     strain: {text: N2, quoted: [14], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 1.0}
@@ -222,6 +243,7 @@ samples:
     treatment: {text: DMSO, term: 'CHEBI:28262', level: DMSO, quoted: [2], p: 1.0}
     genotype: {text: 'VL648 unc-119(ed3); wwIs22 [Pnhr-86::nhr-86ORF::GFP unc-119(+)]', level: VL648, quoted: [8], p: 1.0}
     assay: {text: ChIP-Seq, term: 'EFO:0002692', quoted: [18], p: 1.0}
+    rna_type: {na: 'a library of DNA, such as ATAC-seq', p: 0.99}
     target: {text: 'NHR-86::GFP', quoted: [19], p: 0.99}
     strain: {text: VL648, quoted: [20], p: 1.0}
     dose: {text: 1% final concentration, value: 1, unit: '%', quoted: [15], p: 1.0}
@@ -231,6 +253,7 @@ samples:
     treatment: {text: R24, level: R24, quoted: [3], p: 1.0}
     genotype: {text: 'VL648 unc-119(ed3); wwIs22 [Pnhr-86::nhr-86ORF::GFP unc-119(+)]', level: VL648, quoted: [8], p: 1.0}
     assay: {text: ChIP-Seq, term: 'EFO:0002692', quoted: [18], p: 1.0}
+    rna_type: {na: 'a library of DNA, such as ATAC-seq', p: 1.0}
     target: {text: 'NHR-86::GFP', quoted: [19], p: 0.98}
     strain: {text: VL648, quoted: [20], p: 1.0}
     dose: {text: 70 μM, value: 70, unit: μM, quoted: [17], p: 1.0}

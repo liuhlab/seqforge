@@ -206,11 +206,20 @@ Two models and code share the work.
 1. **A writing model lists the options.** DeepSeek Flash (`deepseek/deepseek-flash`), with
    thinking on, reads the records and the papers. It lists the **factors**, the labels that the
    study varied on purpose, with their levels and baseline. It lists every value that each label
-   takes, each with a quote. It does not say which sample has which value. An answer that cannot
-   be used is asked for once more.
+   takes, each with a quote, and names one library of each kind that a technology made. Apart from
+   those examples, it does not say which sample has which value. An answer that cannot be used is
+   asked for once more.
 2. **Jev answers every closed question.** It says whether each factor was varied on purpose,
    which level is the baseline, and whether the levels are in order. Then, for each sample, it
    picks the sample's level on each factor and its value on each label, from the writer's lists.
+   The [refusal rule](how-it-works/refusal.md) reads six labels, and four of them have a default:
+   `rna_type`, `sample_mark`, `other_species` and `parental_copies`. Jev is asked about these four for
+   every sample, even when the writer lists nothing for them. Each fixed word is an answer, so Jev
+   can still find a point that the writer missed. A listed value of such a label says which record it
+   is quoted from, and answers with the same word share their probability. The question on `rna_type`
+   repeats the title of the sample, because the libraries made from the same cells share the text of
+   their protocols. For `other_species`, Jev judges each species that the GEO record or the writer
+   names beside the sample's own.
 3. **Some questions are asked twice.** Whether a factor was varied is asked plain and negated.
    Its baseline, and each sample's level, are asked with the options in order and then reversed.
    Each sample's label values are asked once.
@@ -218,7 +227,16 @@ Two models and code share the work.
    character. A quote from a paper must be in the paper once each run of spaces and line breaks is
    one space. Jev then judges whether each found passage backs its claim, or speaks against it.
    A claim is `quoted` only from a found passage that backs it. Otherwise it is `inferred`.
-5. **Code writes the reading.** It drops a factor level that no sample is at, copies each sample's
+5. **Each quoted claim gets a quote that covers its sample.** The writer gives each value one quote,
+   which can come from the record of another sample. For such a claim, Jev picks the line of the
+   sample's own record that says the value, and code quotes that line. When the record backs the
+   fixed word and not the listed text, such as another kind of tag, the claim keeps the word alone.
+   When no line says it, the claim becomes `unknown`, and its note names the value that was dropped.
+   Only a default stands, as `inferred`, because it rests on the record's silence. In a study with
+   tag libraries, Jev also picks the one that holds the tags of every other library, even when the
+   record of that library names no tags. The `sample_mark` is `unknown` when no answer has a
+   probability above 0.5, or when the picked library's own record does not say that it holds tags.
+6. **Code writes the reading.** It drops a factor level that no sample is at, copies each sample's
    BioSample accession, and runs the format check.
 
 A sample's **BioSample accession** is the `SAMN` id that its GEO record links. Code copies it into
@@ -276,12 +294,14 @@ refuses while a pass holds the task.
 | --- | --- | --- |
 | Settled | Jev's two answers agree on every question asked twice, and Jev answered every question asked once | Written |
 | Unsettled | Jev's two answers disagree on whether a factor was varied on purpose, on its baseline, or on a sample's level. Or Jev left a question asked once unanswered. A missing answer, or a probability of exactly 0.5, never agrees | Written, with each probability |
-| Refused | The writer's answer cannot be used after one retry, the store holds no sequenced sample of the study, the writer lists more than 25 values for one label, or the reading fails the format check | None. `write-reading` prints the reason |
+| Refused | The writer's answer cannot be used after one retry, the store holds no sequenced sample of the study, the writer lists more than 25 values for one label, a pooled library has more than 25 tag libraries to choose from, or the reading fails the format check | None. `write-reading` prints the reason |
 | Held | The key is not a GEO Series, the study's bounds file is missing or fails its check, the record store does not hold a kept Series, or the study has papers and no paper store is set | None. `seqforge pass status study-reading` lists the study under `not_done` |
 
 A question asked once is one of these: a sample's value on a label, a label with no listed value,
-where the libraries' material came from, whether a factor's levels are in order, a passage check,
-a tie, or a term pick. When Jev leaves one unanswered, its claim is `unknown` with no probability.
+whether another species is in a library, where the libraries' material came from, whether a factor's
+levels are in order, a passage check, a tie, a term pick, the line of a sample's record that backs a
+claim, or the library that holds another's tags. When Jev leaves one unanswered, its claim is
+`unknown` with no probability.
 
 ## 4. Check the reading
 
@@ -298,6 +318,8 @@ The check looks at the structure of the file:
 - every sample has every label;
 - every claim says how it is backed, in exactly one way;
 - every passage that a claim cites, for it or against it, is in the file;
+- every quoted claim cites at least one passage that covers its sample, and never another sample's
+  record alone;
 - a file that writes an ontology id names where its ids came from, and each id is from its label's
   vocabulary.
 
@@ -316,7 +338,7 @@ the command runs. No file stores them, so a relation is never out of date with i
 
 | Relation | Key | Meaning |
 | --- | --- | --- |
-| Replicates | `replicates` | Samples with the same assay, the same target, the same control type and the same level of every factor. |
+| Replicates | `replicates` | Samples with the same assay, the same kind of RNA, the same target, the same control type and the same level of every factor. Two versions of one technology, such as 10x 3' v2 and v3, are the same assay. |
 | Contrasts | `contrasts` | Two groups of samples that differ in one factor, with the other factors equal. One group is at the baseline, such as untreated. |
 | Series | `series` | Samples in order along a factor whose levels have an order, such as time points or doses. This kind of series is not a GEO Series. |
 | Shared biosamples | `shared_biosample` | Samples made from the same material, such as two assays on one piece of tissue. |

@@ -118,7 +118,7 @@ def judge_with(meter: Meter, model: Model) -> Judge:
             "Do text A and text B say different things about the sample, so that one could be true "
             "and the other false?",
         )
-        said = label_row(label).holds
+        said = label_row(label).explained
         reply = meter.jev(
             model,
             description=f"Two texts each give one sequenced sample's {label}: {said}.\n"

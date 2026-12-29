@@ -316,8 +316,11 @@ pixi run -- seqforge project metadata --study <study-folder>
 This rebuilds `seqforge/sample_metadata.tsv` with the reading joined in. The join matches each
 manifest sample's BioSample accession to the BioSample accession on each reading row.
 
-- Each factor, and each label that differs between samples, gets its own column. A last column,
-  `reading_hash`, names the reading the labels came from.
+- Each factor, and each label that differs between samples, gets its own column.
+- `rna_type`, `reading_assay`, `target`, `cell_type`, `control_type` and `strain` get a column even
+  when every sample shares the value, because they say
+  [what the counts mean](../how-it-works/compiler.md#joining-a-studys-reading).
+- A last column, `reading_hash`, names the reading the labels came from.
 - A mismatch only warns: a sample with no reading row, a reading row with no compiled sample, or a
   species or assay that differs from the manifest's. The command still exits 0.
 - The manifest and its hash do not change.

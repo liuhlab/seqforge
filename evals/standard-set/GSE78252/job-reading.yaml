@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE78252
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract, full_text]
 read_detail: The records of GSE78252 and their 18 sequenced samples; the full text of pmid:27133166.
 ontology_snapshot:
-  source: 'liulab-data ontology store: efo-3.96.0, ncbitaxon-2026-11-26, pato-2026-10-01, wbls-2026-04-16'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: efo-3.96.0, ncbitaxon-2026-11-25, pato-2026-10-01, wbls-2026-04-16'
+  date: 2026-12-29
 passages:
   1: {record: each_sample, field: Sample_growth_protocol_ch1, quote: 'N2, lin-65(n3441) and met-2(ok2307) animals were grown from hatch at 20C on either empty vector
       (EV) or EV+cco-1 RNAi bacteria.'}
@@ -31,15 +31,33 @@ passages:
   15: {record: GSM2070427, field: Sample_title, quote: N2 EV replicate 3}
   16: {paper: 'pmid:27133166', section: Experimental Procedures > Strains, quote: 'MT13232 (lin-65(n3441)), RB1789 (met-2(ok2307))'}
   17: {record: each_sample, field: Sample_organism_ch1, quote: Caenorhabditis elegans}
+  18: {record: GSM2070428, field: Sample_title, quote: N2 cco-1 replicate  1}
+  19: {record: GSM2070429, field: Sample_title, quote: N2 cco-1 replicate 2}
+  20: {record: GSM2070430, field: Sample_title, quote: N2 cco-1 replicate 3}
+  21: {record: GSM2070431, field: Sample_title, quote: lin-65(n3441) EV replicate 1}
+  22: {record: GSM2070432, field: Sample_title, quote: lin-65(n3441) EV replicate 2}
+  23: {record: GSM2070433, field: Sample_title, quote: lin-65(n3441) EV replicate 3}
+  24: {record: GSM2070434, field: Sample_title, quote: lin-65(n3441) cco-1 replicate 1}
+  25: {record: GSM2070435, field: Sample_title, quote: lin-65(n3441) cco-1 replicate 2}
+  26: {record: GSM2070436, field: Sample_title, quote: lin-65(n3441) cco-1 replicate 3}
+  27: {record: GSM2070437, field: Sample_title, quote: met-2(ok2307) EV replicate 1}
+  28: {record: GSM2070438, field: Sample_title, quote: met-2(ok2307) EV replicate 2}
+  29: {record: GSM2070439, field: Sample_title, quote: met-2(ok2307) EV replicate 3}
+  30: {record: GSM2070440, field: Sample_title, quote: met-2(ok2307) cco-1 replicate 1}
+  31: {record: GSM2070441, field: Sample_title, quote: met-2(ok2307) cco-1 replicate 2}
+  32: {record: GSM2070442, field: Sample_title, quote: met-2(ok2307) cco-1 replicate 3}
 factors:
   genotype: {levels: [N2_wild_type, lin-65(n3441), met-2(ok2307)], baseline: N2_wild_type, ordered: false, quoted: [1], against: [2], p: 0.98}
   treatment: {levels: [empty_vector_EV, cco-1_RNAi], baseline: empty_vector_EV, ordered: false, quoted: [5], p: 0.99}
 shared:
   donor: {na: the library pools many individuals, p: 0.94}
   species: {text: Caenorhabditis elegans, term: 'NCBITaxon:6239', quoted: [17], p: null}
-  assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 1.0}
+  assay: {text: RNA-Seq, term: 'EFO:0008896', quoted: [8], p: 0.99}
+  rna_type: {term: whole_cell, inferred: nothing read says otherwise, p: 0.99}
+  sample_mark: {na: a library that holds one sample, p: 1.0}
   target: {na: no pull-down; RNA-Seq, p: 1.0}
   control_type: {na: no background-control library, p: 1.0}
+  other_species: {na: a library with one species in it, p: 0.81}
   sex: {unknown: sex not stated in records or paper, p: 0.8}
   age: {unknown: no age value; only L4 stage, p: 0.72}
   development_stage: {text: L4, term: 'WBls:0000109', quoted: [9], p: 1.0}
@@ -47,6 +65,7 @@ shared:
   cell_type: {na: 'whole worm lysate, no isolated cell type', p: 0.99}
   cell_line: {na: 'whole animal, no cell line', p: 1.0}
   disease: {text: healthy, term: 'PATO:0000461', inferred: no disease or disease model described, p: 0.96}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
   dose: {unknown: no dose stated for RNAi feeding, p: 0.99}
   duration: {text: from hatch, quoted: [12], p: 0.41}
 samples:
@@ -77,102 +96,102 @@ samples:
     genotype: {text: N2, level: N2_wild_type, inferred: Jev picked it from the values the writer listed, see: [2], p: 1.0}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.97}
     strain: {text: N2 wild type, quoted: [11], p: 0.99}
-    replicate: {text: replicate 1, quoted: [13], p: 0.76}
+    replicate: {text: replicate 1, quoted: [18], p: 0.76}
   GSM2070429:
     biosample_accession: SAMN04513408
     biosample: {id: B5, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: N2, level: N2_wild_type, inferred: Jev picked it from the values the writer listed, see: [2], p: 1.0}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.93}
     strain: {text: N2 wild type, quoted: [11], p: 0.99}
-    replicate: {text: replicate 2, quoted: [14], p: 0.88}
+    replicate: {text: replicate 2, quoted: [19], p: 0.88}
   GSM2070430:
     biosample_accession: SAMN04513409
     biosample: {id: B6, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: N2, level: N2_wild_type, inferred: Jev picked it from the values the writer listed, see: [2], p: 1.0}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.9}
     strain: {text: N2 wild type, quoted: [11], p: 0.99}
-    replicate: {text: replicate 3, quoted: [15], p: 0.92}
+    replicate: {text: replicate 3, quoted: [20], p: 0.92}
   GSM2070431:
     biosample_accession: SAMN04513410
     biosample: {id: B7, inferred: no text read ties this library's material to another's, p: null}
-    genotype: {text: lin-65(n3441), level: lin-65(n3441), quoted: [3], p: 0.91}
+    genotype: {text: lin-65(n3441), level: lin-65(n3441), quoted: [21], p: 0.91}
     treatment: {text: empty vector (EV), level: empty_vector_EV, quoted: [6], p: 1.0}
     strain: {text: MT13232 (lin-65(n3441)), quoted: [16], against: [2], p: 0.8}
-    replicate: {text: replicate 1, quoted: [13], p: 0.97}
+    replicate: {text: replicate 1, quoted: [21], p: 0.97}
   GSM2070432:
     biosample_accession: SAMN04513411
     biosample: {id: B8, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: lin-65(n3441), level: lin-65(n3441), quoted: [3], p: 0.95}
     treatment: {text: empty vector (EV), level: empty_vector_EV, quoted: [6], p: 1.0}
-    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], against: [2], p: 0.97}
-    replicate: {text: replicate 2, quoted: [14], p: 0.89}
+    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], p: 0.97}
+    replicate: {text: replicate 2, quoted: [22], p: 0.89}
   GSM2070433:
     biosample_accession: SAMN04513412
     biosample: {id: B9, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: lin-65(n3441), level: lin-65(n3441), quoted: [3], p: 0.95}
     treatment: {text: empty vector (EV), level: empty_vector_EV, quoted: [6], p: 1.0}
-    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], against: [2], p: 0.91}
-    replicate: {text: replicate 3, quoted: [15], p: 0.84}
+    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], p: 0.91}
+    replicate: {text: replicate 3, quoted: [23], p: 0.84}
   GSM2070434:
     biosample_accession: SAMN04513413
     biosample: {id: B10, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: lin-65(n3441), level: lin-65(n3441), quoted: [3], p: 1.0}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.99}
-    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], against: [2], p: 0.99}
-    replicate: {text: replicate 1, quoted: [13], p: 0.94}
+    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], p: 0.99}
+    replicate: {text: replicate 1, quoted: [24], p: 0.94}
   GSM2070435:
     biosample_accession: SAMN04513414
     biosample: {id: B11, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: lin-65(n3441), level: lin-65(n3441), quoted: [3], p: 0.99}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.99}
-    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], against: [2], p: 0.97}
-    replicate: {text: replicate 2, quoted: [14], p: 0.85}
+    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], p: 0.97}
+    replicate: {text: replicate 2, quoted: [25], p: 0.85}
   GSM2070436:
     biosample_accession: SAMN04513415
     biosample: {id: B12, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: lin-65(n3441), level: lin-65(n3441), quoted: [3], p: 0.98}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.99}
-    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], against: [2], p: 0.94}
-    replicate: {text: replicate 3, quoted: [15], p: 0.82}
+    strain: {text: MT13232 (lin-65(n3441)), quoted: [16], p: 0.94}
+    replicate: {text: replicate 3, quoted: [26], p: 0.82}
   GSM2070437:
     biosample_accession: SAMN04513416
     biosample: {id: B13, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: met-2(ok2307), level: met-2(ok2307), quoted: [4], p: 1.0}
     treatment: {text: empty vector (EV), level: empty_vector_EV, quoted: [6], p: 1.0}
     strain: {text: RB1789 (met-2(ok2307)), quoted: [16], p: 0.99}
-    replicate: {text: replicate 1, quoted: [13], p: 0.96}
+    replicate: {text: replicate 1, quoted: [27], p: 0.96}
   GSM2070438:
     biosample_accession: SAMN04513417
     biosample: {id: B14, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: met-2(ok2307), level: met-2(ok2307), quoted: [4], p: 0.99}
     treatment: {text: empty vector (EV), level: empty_vector_EV, quoted: [6], p: 1.0}
     strain: {text: RB1789 (met-2(ok2307)), quoted: [16], p: 0.97}
-    replicate: {text: replicate 2, quoted: [14], p: 0.93}
+    replicate: {text: replicate 2, quoted: [28], p: 0.93}
   GSM2070439:
     biosample_accession: SAMN04513418
     biosample: {id: B15, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: met-2(ok2307), level: met-2(ok2307), quoted: [4], p: 0.99}
     treatment: {text: empty vector (EV), level: empty_vector_EV, quoted: [6], p: 1.0}
     strain: {text: RB1789 (met-2(ok2307)), quoted: [16], p: 0.97}
-    replicate: {text: replicate 3, quoted: [15], p: 0.9}
+    replicate: {text: replicate 3, quoted: [29], p: 0.9}
   GSM2070440:
     biosample_accession: SAMN04513419
     biosample: {id: B16, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: met-2(ok2307), level: met-2(ok2307), quoted: [4], p: 1.0}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.99}
     strain: {text: RB1789 (met-2(ok2307)), quoted: [16], p: 0.99}
-    replicate: {text: replicate 1, quoted: [13], p: 0.95}
+    replicate: {text: replicate 1, quoted: [30], p: 0.95}
   GSM2070441:
     biosample_accession: SAMN04513420
     biosample: {id: B17, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: met-2(ok2307), level: met-2(ok2307), quoted: [4], p: 1.0}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.99}
     strain: {text: RB1789 (met-2(ok2307)), quoted: [16], p: 0.99}
-    replicate: {text: replicate 2, quoted: [14], p: 0.87}
+    replicate: {text: replicate 2, quoted: [31], p: 0.87}
   GSM2070442:
     biosample_accession: SAMN04513421
     biosample: {id: B18, inferred: no text read ties this library's material to another's, p: null}
     genotype: {text: met-2(ok2307), level: met-2(ok2307), quoted: [4], p: 1.0}
     treatment: {text: cco-1 + empty vector (EV), level: cco-1_RNAi, quoted: [7], p: 0.99}
     strain: {text: RB1789 (met-2(ok2307)), quoted: [16], p: 0.95}
-    replicate: {text: replicate 3, quoted: [15], p: 0.87}
+    replicate: {text: replicate 3, quoted: [32], p: 0.87}

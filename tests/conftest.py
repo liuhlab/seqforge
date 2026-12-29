@@ -29,6 +29,8 @@ times and nothing could be tuned in one place. What lives here:
   once, for the three-part plate gate; it carries both the gate's verdict and the plan text, because
   the gate discards the text. :data:`composed_plate_se` is the same thing for the mate-less
   placement. Both run snakemake, so both NAMES are in :data:`_NEEDS_SNAKEMAKE` beside ``dry_run``.
+* :func:`_one_command_tree` — the tree of commands behind every ``CliRunner.invoke``, built once in
+  each worker rather than on every call.
 * :func:`gate_that_must_not_run` — un-stub the gate for the one test that proves it is NOT reached.
   Not ``external``: it spawns nothing, and a counter makes that a mechanism rather than a promise.
 * :func:`pytest_cmdline_main` — a bare ``pytest`` runs the whole suite ACROSS CORES, because
@@ -61,6 +63,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 import pytest
+import typer.main
+import typer.testing
 import yaml
 
 from time_limits import pytest_addoption as pytest_addoption
@@ -396,6 +400,19 @@ _UNSTUBS_THE_GATE = frozenset({"real_wiring_gate", "gate_that_must_not_run", "sn
 _NEEDS_SNAKEMAKE = frozenset(
     {"real_wiring_gate", "snakemake_program", "dry_run", "composed_plate", "composed_plate_se"}
 )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _one_command_tree() -> Iterator[None]:
+    """Build an app's command tree once in each worker.
+
+    ``CliRunner.invoke`` builds the whole tree again on every call, about 60 ms for this app, and the
+    unit lane calls it some 500 times. The tree is what the app declares at import, so every call gets
+    the same one, and a callback still looks its names up when it runs.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(typer.testing, "_get_command", cache(typer.main.get_command))
+        yield
 
 
 @pytest.fixture(autouse=True)

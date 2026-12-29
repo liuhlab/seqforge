@@ -7,14 +7,17 @@ from pathlib import Path
 
 import typer
 
+from ..study.labels import LABELS
 from ._common import _load_manifest, _open_study
 from .root import project_app
 
 #: `--study`, as `project metadata` and `run` both take it.
 STUDY_HELP = (
     "A study folder whose reading to join into sample_metadata.tsv by BioSample accession: one "
-    "column per factor and per label that varies, and reading_hash. Mismatches warn and exit 0; "
-    "the manifest is untouched. Nothing is joined without it."
+    "column per factor and per label that varies, one for each of "
+    f"{', '.join(row.name for row in LABELS if row.always_in_table)} that a sample has a value "
+    "for, and reading_hash. "
+    "Mismatches warn and exit 0; the manifest is untouched. Nothing is joined without it."
 )
 
 

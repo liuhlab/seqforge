@@ -32,10 +32,10 @@ measured on 2026-11-27.
 | The study file | `<ID>/study.yaml` | 50 | The `judge` command | [On this page](#studyyaml-the-facts-about-one-pick) |
 | The bounds | `<ID>/bounds.yaml` | 50 | Code, from the two models' answers | [The bounds file](formats/bounds.md) |
 | The job's bounds | `<ID>/job-bounds.yaml` | 50 | The bounding job, `typesafe/jev-1.14.0`, 2026-11-27 | [The bounds file](formats/bounds.md) |
-| The job's reading | `<ID>/job-reading.yaml` | 50 | The reading job, `deepseek/deepseek-flash` and `typesafe/jev-1.14.0`, 2026-11-27 | [The reading file](formats/reading.md) |
+| The job's reading | `<ID>/job-reading.yaml` | 50 | The reading job, `deepseek/deepseek-flash` and `typesafe/jev-1.14.0`, 2026-11-27, and a script with the same models, 2026-12-29 | [The reading file](formats/reading.md) |
 | The draft | `<ID>/draft.yaml` | 50 | `deepseek/deepseek-v4-flash` | [On this page](#draftyaml-what-the-small-model-answered) |
 | The verdict | `<ID>/verdict.yaml` | 50 | `claude-fable-5-2` | [On this page](#verdictyaml-what-the-judge-answered) |
-| The reading | `<ID>/reading.yaml` | 5 | `claude-fable-5-2` | [The reading file](formats/reading.md) |
+| The reading | `<ID>/reading.yaml` | 5 | `claude-fable-5-2`, and four labels by `claude-opus-5-6` | [The reading file](formats/reading.md) |
 | The reading's verdict | `<ID>/reading.verdict.yaml` | 5 | `claude-fable-5-2`, in a second pass | [On this page](#readingverdictyaml-what-the-second-pass-found) |
 | The reading's notes | `<ID>/reading.notes.md` | 5 | The model that wrote the reading | Markdown text |
 | A person's answers | none yet | 0 | Nobody yet | [The rule](#answers-a-person-gave-while-checking) |
@@ -118,7 +118,7 @@ print(bounds["titles"])
 **Path:** `evals/standard-set/<ID>/job-reading.yaml`. 50 files.
 
 **Format:** [The reading file](formats/reading.md) describes every field. All 50 files say
-`format: 2`.
+`format: 3`.
 
 **Made by:** the reading job, from each study's own `bounds.yaml`. A pass of
 `seqforge pass start study-reading` answered each study, and this command wrote the files:
@@ -127,11 +127,18 @@ print(bounds["titles"])
 seqforge study write-reading --out evals/standard-set --name job-reading.yaml
 ```
 
-`models.reading` is `deepseek/deepseek-flash`, and `models.probabilities` is `typesafe/jev-1.14.0`.
+The run was on the evening of 2026-11-27 in Boston, and its files were in format 2.
 
-The run was on the evening of 2026-11-27 in Boston, but each file's `ontology_snapshot.date` says
-`2026-11-28`. That date is the day in UTC (Coordinated Universal Time) when the pass opened the
-ontology store, because the store names its snapshots by UTC day.
+**Moved to format 3 on 2026-12-29.** A script asked the same models again, for five labels only: `assay`,
+`rna_type`, `sample_mark`, `other_species` and `parental_copies`. It also looked for a line of the
+sample's own record wherever a claim quoted only other samples' records. Every other claim is as the
+job wrote it. The
+[note on that run](https://github.com/liuhlab/seqforge/blob/main/docs/research/reading-format-3-on-the-50-2026-12-29.md)
+says how, and lists every claim that changed.
+
+`models.reading` is `deepseek/deepseek-flash`, and `models.probabilities` is `typesafe/jev-1.14.0`.
+Each file's `ontology_snapshot.date` is the day in UTC (Coordinated Universal Time) when the script
+opened the ontology store, because the store names its snapshots by UTC day.
 
 What these files hold that they did not before:
 
@@ -352,10 +359,10 @@ left as written, and the disagreement is in the verdict.
 | Study | Kind of design | Samples | Passages | Second pass agrees | Disagreements |
 | --- | --- | --- | --- | --- | --- |
 | GSE100021 | Two groups: a treatment against a control | 8 | 29 | No | 1 |
-| GSE112068 | A dose series and a time series | 23 | 45 | No | 3 |
+| GSE112068 | A dose series and a time series | 23 | 46 | No | 3 |
 | GSE235532 | Pull-down libraries with their input controls | 24 | 30 | Yes | 1 |
-| GSE117724 | Two assays: 18 RNA-Seq libraries and 2 ChIP-Seq libraries | 20 | 54 | Yes | 0 |
-| GSE241718 | One paper over two Series | 8 | 28 | Yes | 2 |
+| GSE117724 | Two assays: 18 RNA-Seq libraries and 2 ChIP-Seq libraries | 20 | 55 | Yes | 0 |
+| GSE241718 | One paper over two Series | 8 | 30 | Yes | 2 |
 
 No command made these files. The process was:
 
@@ -369,20 +376,29 @@ No command made these files. The process was:
    listed under `format_fixes` in the verdict: 7 changes over the five readings.
 
 Each file records the model as `claude-fable-5-2`, for the reading, for its probabilities and for
-the second pass.
+the second pass. The claims that [format 3 added or changed](#readingyaml-the-study-reading) are the
+exception. `claude-opus-5-6` wrote them later, and no second pass has checked them.
 
 ### `reading.yaml`: the study reading
 
 **Path:** `evals/standard-set/<ID>/reading.yaml`. 5 files.
 
 **Format:** [The reading file](formats/reading.md) describes every field. All five files say
-`format: 2`. They were written in format 1 and rewritten to format 2 on 2026-11-21. That change
-added the assay's ontology id, the source of the ids, and the passages that speak against a claim.
-No claim's text, number, level or `p` changed. Each `reading.notes.md` ends with what changed in it.
+`format: 3`. They were written in format 1 and changed twice:
+
+- **To format 2, on 2026-11-21.** That change added the assay's ontology id, the source of the ids,
+  and the passages that speak against a claim. No claim's text, number, level or `p` changed.
+- **To format 3, on 2026-12-28.** A session of `claude-opus-5-6` added four labels to each file by
+  hand: `rna_type`, `sample_mark`, `other_species` and `parental_copies`. It also added four
+  passages, and it made the `assay` of GSE241718 name the Singleron kit. Each of these claims has
+  `p: null`, because no model was asked for its probability. No other claim changed.
+
+Each `reading.notes.md` ends with what each change did to its reading.
 
 **Made by:** `claude-fable-5-2`, named in `models.reading` and in `models.probabilities`. The
 files do not say when they were written. They were added to the repository on 2026-11-20 (UTC).
-Their `ontology_snapshot.date` is `2026-11-21`, the day of the rewrite to format 2.
+Their `ontology_snapshot.date` is `2026-11-21`, the day of the rewrite to format 2. One id is newer:
+`EFO:0700011` in GSE241718, as a comment in that file says.
 
 These five files carry no `biosample_accession` on any row. The job's `job-reading.yaml` beside
 each one does.
@@ -397,7 +413,7 @@ with open("evals/standard-set/GSE241718/reading.yaml", encoding="utf-8") as hand
     reading = yaml.safe_load(handle)
 for sample, row in reading["samples"].items():
     claims = {**reading["shared"], **row}  # a row's claim replaces the shared claim whole
-    print(sample, claims["tissue"]["text"], claims["age"]["level"], claims["assay"]["p"])
+    print(sample, claims["tissue"]["text"], claims["age"]["level"], claims["assay"]["against"])
 print(reading["passages"][14]["quote"])  # a passage number loads as a whole number
 ```
 
@@ -418,7 +434,7 @@ out, and [the reading file](formats/reading.md) describes its output.
 | `when` | The time of the verdict. Four files write it as text. `GSE100021/reading.verdict.yaml` writes it without quotes, so PyYAML returns a `datetime` for that one file. |
 | `read` | What the second pass read: `records`, `abstract`, `full_text`. |
 | `format_fixes` | A list of text. Each item is one change that the second pass made to `reading.yaml` so that the file passes the format check. |
-| `quotes` | Three counts of the quotes in the reading: `checked`, `found`, and `not_found`, a list. In all five, every quote was found: 186 quotes together. |
+| `quotes` | Three counts of the quotes in the reading: `checked`, `found`, and `not_found`, a list. In all five, every quote was found: 186 quotes together. The four passages of format 3 came later. |
 | `samples_match_bounds` | `true` when the samples of the reading are exactly the samples of the Series in the study's bounds. `true` in all five. |
 | `agrees` | The second pass's overall judgement of the reading. `true` in 3 and `false` in 2. A verdict can agree and still list disagreements. |
 | `disagreements` | A list, one item for each point where the second pass would write the reading differently. May be empty. |
@@ -539,7 +555,7 @@ Do not build on these lines without reading this list. Each one was checked agai
 | GSE112068 | `shared.sex` is `na` and should be `unknown`, on all 23 samples. The three untreated samples have `control` as their treatment, where `na` fits. The time factor cites passages that do not list its levels. |
 | GSE117724 | Nothing. The second pass lists four points it could not settle, such as the stage of the worms at harvest. |
 | GSE235532 | The reading leaves out the time of collection, and its notes say wrongly that the format has no place for it. |
-| GSE241718 | The donor ids of the four young libraries are a guess, and their `p` of 0.5 is too high. Passage 19 names two sample records, and all eight hold the quote. |
+| GSE241718 | The donor ids of the four young libraries are a guess, and their `p` of 0.5 is too high. Passage 19 names two sample records, and all eight hold the quote. Passage 30, new in format 3, names the other six. |
 
 The second pass also could not settle the age of the four aged libraries of GSE241718. The sample
 records say 24 months, and the Series designs and the paper say 26. The reading writes 26 with a

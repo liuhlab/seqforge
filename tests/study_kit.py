@@ -57,7 +57,7 @@ def material(biosample: str, **own: Any) -> dict[str, Any]:
 #: replicate and of the middle library, and an IgG library from the old one's. One more pull-down
 #: from the first replicate's material has a control type that nothing read gives.
 READING: dict[str, Any] = {
-    "format": 2,
+    "format": 3,
     "study": "GSE1",
     "models": {"reading": "test/large", "probabilities": "test/small"},
     "read": ["records", "abstract", "full_text"],
@@ -68,6 +68,7 @@ READING: dict[str, Any] = {
         2: {"record": "each_sample", "field": "Sample_organism_ch1", "quote": "Mus musculus"},
         3: {"record": ["GSM5"], "field": "Sample_title", "quote": "input"},
         4: {"paper": "pmid:11", "section": "Methods", "quote": "fed standard chow"},
+        5: {"record": "SAMN9", "field": "title", "quote": "IgG"},
     },
     "factors": {
         "age": {
@@ -75,6 +76,7 @@ READING: dict[str, Any] = {
             "baseline": "young",
             "ordered": True,
             "quoted": [1],
+            "against": [3],
             "p": 0.9,
         },
         "genotype": {
@@ -89,9 +91,12 @@ READING: dict[str, Any] = {
     "shared": {
         "donor": gap("na"),
         "assay": quoted("ChIP-Seq"),
+        "rna_type": gap("na"),
+        "sample_mark": gap("na"),
         "target": quoted("H3K4me3"),
         "control_type": gap("na", see=[1]),
         "species": {"text": "Mus musculus", "term": "NCBITaxon:10090", "quoted": [2], "p": 0.99},
+        "other_species": gap("na"),
         "sex": {"unknown": "No record gives it.", "see": [1], "p": None},
         "age": quoted("2 months", value=2, unit="month", level="young"),
         "development_stage": gap("unknown"),
@@ -106,6 +111,7 @@ READING: dict[str, Any] = {
         },
         "genotype": quoted("wild type", level="wt"),
         "strain": gap("unknown"),
+        "parental_copies": gap("na"),
         "treatment": quoted("bleomycin and DMSO", term=["CHEBI:22907", "CHEBI:28262"]),
         "dose": quoted("per side"),
         "duration": quoted("overnight"),
@@ -126,15 +132,18 @@ READING: dict[str, Any] = {
         "GSM8": material(
             "B3",
             target=gap("na"),
-            control_type=quoted("input"),
+            control_type={"text": "input", "inferred": "Made as GSM5 was.", "see": [3], "p": 0.9},
             age=quoted("12 months", value=12, unit="month", level="middle"),
         ),
-        "GSM9": material(
-            "B4",
-            target=gap("na"),
-            control_type=quoted("IgG"),
-            age=quoted("20 to 24 months", value=[20, 24], level="old"),
-        ),
+        "GSM9": {
+            "biosample_accession": "SAMN9",
+            **material(
+                "B4",
+                target=gap("na"),
+                control_type={"text": "IgG", "quoted": [5], "p": 0.9},
+                age=quoted("20 to 24 months", value=[20, 24], level="old"),
+            ),
+        },
     },
 }
 

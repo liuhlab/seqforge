@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from itertools import zip_longest
 from typing import TYPE_CHECKING, Any
 from xml.etree import ElementTree
 
@@ -48,6 +49,7 @@ SAMPLE_FIELDS = (
     "Sample_treatment_protocol_ch1",
     "Sample_growth_protocol_ch1",
     "Sample_extract_protocol_ch1",
+    "Sample_data_processing",
 )
 #: Fields that are read but never shown: code reads them itself.
 _CODE_FIELDS = ("Sample_type", "Sample_taxid_ch1")
@@ -61,11 +63,14 @@ _ONCE_FIELDS = (
     "Sample_treatment_protocol_ch1",
     "Sample_growth_protocol_ch1",
     "Sample_extract_protocol_ch1",
+    "Sample_data_processing",
 )
 #: The word a passage's ``record`` takes when every sample record holds the quote.
 EACH_SAMPLE = "each_sample"
 #: A GEO record's value is cut here in what a model reads; a protocol can run for pages.
 _VALUE_CAP = 1500
+#: The most characters of a line of a record that is quoted whole; a longer one is quoted by sentence.
+LINE_CAP = 300
 #: The most characters of one paper's full text a model reads.
 FULL_TEXT_CAP = 150_000
 #: The one ``Sample_type`` that marks a sequenced sample.
@@ -249,21 +254,41 @@ def records_text(sources: Mapping[str, Any]) -> str:
         out += [f"  {name}: {v[:_VALUE_CAP]}" for name, values in once.items() for v in values]
     for sample in samples:
         out.append(f"--- {sample['id']} ---")
-        out += [
-            f"{name}: {v[:_VALUE_CAP]}"
-            for name in SAMPLE_FIELDS
-            if name not in once
-            for v in sample["fields"][name]
-        ]
+        out += [f"{name}: {v[:_VALUE_CAP]}" for name, v in sample_lines(sample) if name not in once]
     if sources["left_out"]:
         out.append(f"(left out, not sequenced or not held: {len(sources['left_out'])} samples)")
     return "\n".join(out)
 
 
+def sample_lines(sample: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """The lines of one sample's own record that a model reads, each as its field and its value."""
+    return [(name, value) for name in SAMPLE_FIELDS for value in sample["fields"][name]]
+
+
+def quotable_lines(sample: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """What a claim can quote of one sample's own record, each piece with its field.
+
+    A piece is one line of the record, or one sentence of a line longer than :data:`LINE_CAP`.
+    """
+    return [
+        (name, piece)
+        for name, value in sample_lines(sample)
+        for piece in (
+            [value] if len(value) <= LINE_CAP else re.split(r"(?<=[.;])\s+(?=[A-Z])", value)
+        )
+    ]
+
+
+def own_record_text(sample: Mapping[str, Any]) -> str:
+    """One sample's own record and nothing else."""
+    lines = "\n".join(f"{name}: {v[:_VALUE_CAP]}" for name, v in sample_lines(sample))
+    return f"`sample` is {sample['id']}. These are the lines of its own GEO record:\n{lines}"
+
+
 def sample_text(sources: Mapping[str, Any], sample: Mapping[str, Any]) -> str:
     """One sample's record, and the title and design of the study's Series."""
     out = [f"`sample` is {sample['id']}."]
-    out += [f"{name}: {v[:700]}" for name in SAMPLE_FIELDS for v in sample["fields"][name]]
+    out += [f"{name}: {v[:700]}" for name, v in sample_lines(sample)]
     for series in sources["series"]:
         if series["held"]:
             for name in ("Series_title", "Series_overall_design"):
@@ -357,12 +382,15 @@ def _in_paper(text: str, source: str, sources: Mapping[str, Any]) -> Found | Non
     return None
 
 
-def taxonomy(sample: Mapping[str, Any]) -> tuple[str | None, str | None]:
-    """A sample's species as its record writes it, and the record's NCBI Taxonomy id."""
+def organisms(sample: Mapping[str, Any]) -> list[tuple[str | None, str | None]]:
+    """Every species a sample's record lists, as written, each with its NCBI Taxonomy id."""
     fields = sample["fields"]
-    name = (fields["Sample_organism_ch1"] or [None])[0]
-    taxid = (fields["Sample_taxid_ch1"] or [None])[0]
-    return name, taxid
+    return list(zip_longest(fields["Sample_organism_ch1"], fields["Sample_taxid_ch1"]))
+
+
+def taxonomy(sample: Mapping[str, Any]) -> tuple[str | None, str | None]:
+    """The first species a sample's record lists, which is the sample's own, and its id."""
+    return next(iter(organisms(sample)), (None, None))
 
 
 def biosample_accessions(sources: Mapping[str, Any]) -> dict[str, str]:

@@ -20,7 +20,7 @@ records. The excerpt keeps one factor, four shared claims and one of the 23 samp
 marks each cut.
 
 ```yaml
-format: 2
+format: 3
 study: GSE112068
 models:
   reading: deepseek/deepseek-flash
@@ -72,7 +72,7 @@ Read it from the samples outward:
 | File | What it is |
 | --- | --- |
 | `<folder>/<ID>/reading.yaml` | A study's reading. `seqforge study write-reading --out <folder>` writes one per study from the reading pass's answers. `seqforge study run` runs that pass and that write after the bounds, and calls models through the model gateway. |
-| `evals/standard-set/<ID>/job-reading.yaml` | The reading that the reading job wrote for each of the 50 studies of the standard set, written with `study write-reading --name job-reading.yaml`. |
+| `evals/standard-set/<ID>/job-reading.yaml` | The reading that the reading job wrote for each of the 50 studies of the standard set. A script then moved each one to format 3, as [the note on that run](https://github.com/liuhlab/seqforge/blob/main/docs/research/reading-format-3-on-the-50-2026-12-29.md) says. |
 | `evals/standard-set/<ID>/reading.yaml` | A reading worked by hand, for five studies of the standard set: GSE100021, GSE112068, GSE117724, GSE235532 and GSE241718. |
 
 `<ID>` is the study's name, such as `GSE112068`. `study write-reading` never overwrites a file that
@@ -132,7 +132,7 @@ other top-level field.
 
 | Field | Holds |
 | --- | --- |
-| `format` | The whole number `2`. See [When the format changes](#when-the-format-changes). |
+| `format` | The whole number `3`. See [When the format changes](#when-the-format-changes). |
 | `study` | The study's name: the GEO Series it was picked by, such as `GSE100021`. It cannot be empty. |
 | `models` | Who wrote the file. `reading` is the model that read the study. `probabilities` is the model that gave the `p` values. Either may be `null`. |
 | `read` | What the model read: one or more of `records`, `abstract` and `full_text`. No other word is accepted. |
@@ -156,8 +156,8 @@ An ontology is a published list of terms, each with an id, such as UBERON for an
 | `source` | The dated snapshot of the ontologies, or the service that the ids were looked up in. It cannot be blank. |
 | `date` | Its date, written as a date such as `2026-11-21`. |
 
-- `ontology_snapshot` is required when any claim has a `term`. A `term` on `sex` does not count,
-  because a sex term is one of this page's own words and not an ontology id.
+- `ontology_snapshot` is required when any claim has an ontology id as its `term`. Some terms are
+  words of this page's own, such as those of `sex` and `rna_type`, and they do not count.
 - For ids from liulab-data's ontology store, `date` is the UTC day that the pass opened the store,
   which pinned its snapshots for the pass. liulab-data is the lab's package for archive records,
   papers and ontologies.
@@ -191,6 +191,58 @@ The format check does not look for a quote in its source. The reading job finds 
 record or paper when it writes the file, and it drops a quote that it cannot find. Jev then judges
 whether each found passage backs its claim or speaks against it.
 
+### Which samples a passage covers
+
+A quote about one sample says nothing about another. So where a passage was read decides which
+samples it can speak for:
+
+| Where the passage comes from | The samples it covers |
+| --- | --- |
+| The record of a GEO Sample, or of the BioSample that its row names in `biosample_accession` | That sample alone. |
+| A list of such records | Each sample on the list. |
+| `each_sample` | Every sample. |
+| The record of a Series, or a paper | Every sample. |
+| A record of the Sequence Read Archive, such as that of a run, or the record of a project | Every sample, because the file does not say which sample a run belongs to. |
+
+A record of any other form covers no sample, so a mistyped id backs nothing.
+
+The fields of a [claim](#claims) that list passages follow from this:
+
+- **`quoted`** lists at least one passage that covers the sample. It can list others beside it.
+- **`against`** lists only passages that cover the sample.
+- **`see`** can list any passage. Sometimes the records of other samples support a value, and
+  something shows that it holds for this sample too. The claim is then `inferred`. Its text gives
+  the reason, and `see` lists those records. Without a reason, the claim is `unknown`.
+
+A shared claim follows these rules for every sample that it stands for. Several passages can cover
+those samples together, such as one for each age. When a passage speaks against the value for only
+some of the samples, those samples write the claim in their own rows. A factor is a claim about the
+study and not about a sample, so the rules do not apply to it.
+
+In GSE196554, a study of human muscle, the check rejects this claim, because it quotes only the
+title of another sample:
+
+```yaml
+passages:
+  8: {record: GSM5889068, field: Sample_title, quote: Vastus Lateralis 20M}
+samples:
+  GSM5889071:
+    tissue: {text: Vastus Lateralis, term: 'UBERON:0001379', quoted: [8], p: 1.0}
+```
+
+It accepts the same claim with the sample's own title:
+
+```yaml
+passages:
+  17: {record: GSM5889071, field: Sample_title, quote: Vastus Lateralis 52M}
+samples:
+  GSM5889071:
+    tissue: {text: Vastus Lateralis, term: 'UBERON:0001379', quoted: [17], p: 1.0}
+```
+
+The check sees only where a quote was read, and not what it is about. A paper covers every sample,
+even when the quoted sentence is about one of them.
+
 ## Claims
 
 A **claim** is one label of one sample: what the label's value is, how that is backed, and how sure
@@ -198,13 +250,14 @@ the model is. In the short example, the `dose` entry of `GSM3056966` is one clai
 
 | Field | Holds |
 | --- | --- |
-| `text` | The value, in the source's own words. |
-| `term` | An ontology id for the value, such as `UBERON:0002107`. Written only when the match is clear. On `treatment` only, a list of ids when one sample got several compounds. |
+| `text` | The value, in the source's own words. On [`assay`](#assay), a name that the source cuts short is made whole. |
+| `term` | An ontology id for the value, such as `UBERON:0002107`. Written only when the match is clear. On some labels it is one of this page's own words instead, and on three labels it can be a list. See [Which labels take a term or a value](#which-labels-take-a-term-or-a-value). |
 | `value` | For an age, a dose, a duration or a label of the study's own: the number, or a range written `[low, high]`. YAML reads `1.7e12` as text, so write `1.7e+12`. |
 | `unit` | The unit of `value`, as a short text such as `month`, `day`, `hour` or `ug/ml`. |
 | `level` | On a label that is a factor: the name of the sample's level. See [Factors](#factors). |
 | `id` | On `biosample` and `donor`: a short name made up in the file, such as `B1`. |
-| `quoted` | Backing mark. A source says it. The mark lists the numbers of the passages that say so. |
+| `library` | On a `sample_mark` that says `second_library`: the sample whose library holds the tags, or `null` when the study has no sample for it. See [`sample_mark`](#sample_mark). |
+| `quoted` | Backing mark. A source says it of this sample. The mark lists the numbers of the passages that say so. |
 | `inferred` | Backing mark. No passage says it outright. The mark is a short text that says how it was worked out. |
 | `unknown` | Backing mark. What was read does not say. The mark is a short note. |
 | `na` | Backing mark. The label does not apply to this sample. The mark is a short text that says why. |
@@ -218,14 +271,19 @@ Only `p` and one backing mark are required. The check rejects a claim with any o
 
 - It has exactly one of `quoted`, `inferred`, `unknown` and `na`. The check rejects a claim with
   none, and a claim with two.
-- `quoted` lists at least one passage.
+- `quoted` lists at least one passage that covers the sample, and `against` lists only passages that
+  do. See [Which samples a passage covers](#which-samples-a-passage-covers).
 - Every number in `quoted`, in `see` and in `against` must be a passage in the file.
 - The text after `inferred`, `unknown` or `na` cannot be blank.
 - A `quoted` claim and an `inferred` claim say something: each has `text` or `value`. A `biosample`
-  claim and a `donor` claim may have an `id` and neither of the two.
-- An `unknown` claim and an `na` claim give no value. So neither has `text`, `term`, `value`, `unit`
-  or `level`.
-- A `term` list is allowed only on `treatment`, and it cannot be empty.
+  claim and a `donor` claim may have an `id` and neither of the two. On `rna_type`, `sample_mark`
+  and `parental_copies`, such a claim always has a `term` instead, and it may have no `text`.
+- An `unknown` claim and an `na` claim give no value. So neither has `text`, `term`, `value`,
+  `unit`, `level` or `library`.
+- A `term` list is allowed only on `sample_mark`, `other_species` and `treatment`, and it cannot be
+  empty.
+- A claim whose `term` says `second_library` always has the field `library`, even when it holds
+  `null`. No other claim has it.
 - A value has the type that this page writes for it. The check rejects a number in quotes, such as
   `p: "0.5"`, and `true` where a number belongs.
 
@@ -306,19 +364,22 @@ accession that the sample's GEO record links, such as `SAMN08742201`.
 
 Do not confuse it with the `biosample` label below, whose `id` is a name made up in the file.
 
-### The 18 labels
+### The 22 labels
 
-Once the shared claims are applied, every sample must have all 18 labels below. A gap is written as
+Once the shared claims are applied, every sample must have all 22 labels below. A gap is written as
 `unknown` or `na`. So a label that is absent was forgotten, and the check rejects it.
 
 | Label | Holds |
 | --- | --- |
 | `biosample` | The piece of material that the library was made from. Its `id` is required. Two samples with one `id` were made from the same material. |
 | `donor` | The person or animal that the material came from. Its `id` names the individual. `na` when the material is a pool or has no single individual. |
-| `assay` | The kind of sequencing experiment, such as RNA-Seq or ChIP-Seq. Term: EFO, the Experimental Factor Ontology, such as `EFO:0008896` for RNA-Seq. |
+| `assay` | The technology, as exactly as the sources name it, such as `10x 3' v3`, `ChIP-Seq` or `RNA-Seq`. Term: EFO, the Experimental Factor Ontology, such as `EFO:0008896` for RNA-Seq. |
+| `rna_type` | Which RNA went into the library. Term, always: one of [six words](#rna_type). `na` for a library of DNA. |
+| `sample_mark` | What tells the samples of one library apart. Term, always: one or more of [four words](#sample_mark). `na` for a library of one sample. Never a factor. |
 | `target` | What a pull-down enriches: a histone mark or a protein. `na` for an assay with no pull-down, and for a control library. No term. Never a factor. |
 | `control_type` | The kind of background-control library, such as input or IgG. `na` for every other library. |
 | `species` | The species. Term: NCBI Taxonomy, written `NCBITaxon:9606`. Must be `quoted` or `inferred`. |
+| `other_species` | Every other species in the library. Term: NCBI Taxonomy, or a list of its ids. `na` when there is none. Never a factor. |
 | `sex` | The sex. Term: one of `female`, `male`, `hermaphrodite` and `mixed`. |
 | `age` | The age, with `value` and `unit`. |
 | `development_stage` | The stage of life, such as fetal, larval or adult. Term: the stage list of the species: HsapDv for human, MmusDv for mouse, WBls for *C. elegans*, FBdv for the fruit fly. Any other species, such as the rat, has no stage list and no term. |
@@ -328,6 +389,7 @@ Once the shared claims are applied, every sample must have all 18 labels below. 
 | `disease` | The disease or disease model. Term: MONDO, or `PATO:0000461` for healthy. |
 | `genotype` | The genotype, as text. |
 | `strain` | The strain, as text. |
+| `parental_copies` | Whether the study counts the two parental copies of each gene apart. Term, always: `apart`. `na` for every other library. Never a factor. |
 | `treatment` | What was applied to the sample. Term: ChEBI for a chemical, or a list of ChEBI ids when one sample got several compounds. A protein keeps its text with no term. |
 | `dose` | How much of the treatment, with `value` and `unit` for one number. Text alone when no single number applies, such as "per side". |
 | `duration` | How long the treatment was applied, with `value` and `unit` for one number. Text alone when no single number applies, such as "overnight". |
@@ -338,7 +400,7 @@ In the reading job, code writes three labels and the model writes none of them: 
 `donor` and `species`. Code takes the species from the record's taxonomy id. Code also maps the text
 `healthy` to `PATO:0000461`.
 
-A row or `shared` may hold more labels than the 18. Such a label is an attribute of the study's own,
+A row or `shared` may hold more labels than the 22. Such a label is an attribute of the study's own,
 such as `time_point` in GSE112068 or a harvest time. Its claim has the same form.
 
 ### What the labels mean
@@ -362,7 +424,9 @@ Four points of meaning matter when you write or read these labels. The check doe
 
 ### Which labels take a term or a value
 
-- A `sex` term is one of the four words `female`, `male`, `hermaphrodite` and `mixed`.
+- A `sex` term is one of the four words `female`, `male`, `hermaphrodite` and `mixed`. The terms of
+  `rna_type`, `sample_mark` and `parental_copies` are words of this page too, and the
+  [next section](#the-labels-that-the-refusal-rule-reads) lists them.
 - Any other term is an id from the vocabulary that the table above names for the label and the
   sample's species. Examples are `UBERON:0002107` for a mouse tissue and `WBbt:0005772` for a worm
   tissue. A shared claim must fit the species of each sample that it stands for. On `disease`,
@@ -370,10 +434,166 @@ Four points of meaning matter when you write or read these labels. The check doe
 - A label for which the table names no vocabulary takes no term. These are `target`,
   `control_type`, `genotype`, `strain`, `age`, `dose` and `duration`, a `development_stage` of a
   species with no stage list, and a label of the study's own.
+- On `sample_mark`, `other_species` and `treatment`, the term can be a list. The check judges each
+  entry of it.
 - Only `age`, `dose`, `duration` and a label of the study's own take a `value`.
 
 The check judges each id by the vocabularies that liulab-data keeps. So `check-reading` needs
 liulab-data installed. Without it, the command exits 2 and prints no verdict.
+
+## The labels that the refusal rule reads
+
+[When seqforge refuses a library](../how-it-works/refusal.md) gives the rule that sorts the
+libraries into the ones to process, to refuse and to ask a person about. The rule rests on a few
+facts about each library, and six labels hold them:
+
+| Fact | Label |
+| --- | --- |
+| The technology | `assay` |
+| What was done to the RNA | `rna_type` |
+| Which sample each cell or file belongs to | `sample_mark` |
+| The species, and whether a second one is mixed in | `species` and `other_species` |
+| Whether the study needs the two parental copies of each gene apart | `parental_copies` |
+
+What `rna_type`, `sample_mark`, `other_species` and `parental_copies` say depends on whether the
+sources raise the point at all:
+
+- **No source raises it.** The special step counts as not done. `rna_type` says `whole_cell`, or
+  `nuclear` for a technology that takes only nuclei, such as 10x Multiome. `sample_mark`,
+  `other_species` and `parental_copies` say `na`.
+- **The sources raise it and leave it open.** The label says `unknown`, and the rule asks a person.
+  For example, the records name a tagging kit, no other library holds the tags, and nothing says
+  whether the files were split by sample.
+- **The sources contradict each other.** The claim lists the passages that say otherwise under
+  `against`, as [any claim does](#when-the-sources-disagree), and the rule asks a person.
+
+A fixed word goes in `term`, and `text` keeps the words of the source. The ordinary case often has
+no words of a source to keep, so the word can stand alone.
+
+### `assay`
+
+`assay` names the technology as exactly as the sources do, such as `10x 3' v3`, `QuantSeq` or
+`NASC-seq`. It says `RNA-Seq` when the sources name nothing more exact, or only a kit for ordinary
+RNA-seq, such as TruSeq. A kit for small amounts of RNA is more exact, and so is one that reads only
+the 3' end of each transcript, so its name goes here. An assay of a special kind of RNA, such as
+TRAP-seq or Ribo-seq, keeps its own name, also when the record names a kit. When each file holds one
+cell, the text says so. The name is whole, also when a protocol gives only its version: `v3.1 with dual indexes` becomes
+`10x 3' v3.1 with dual indexes`.
+
+It speaks of this library alone. The expression library of a V(D)J experiment, which also reads the
+T cell or B cell receptors, says `10x 5' v2`, even when the kit itself is called V(D)J. The input
+library of a RIP-seq experiment says `RNA-Seq`. A tag library goes by the technology of its run,
+such as `10x 3' v4`, and its `rna_type` says that it holds tags.
+
+### `rna_type`
+
+| Word | What the library holds | What the rule says |
+| --- | --- | --- |
+| `whole_cell` | All the RNA, or all the polyA RNA, of whole cells or tissue | The [support list](../kb/index.md#what-seqforge-processes) says which technologies may have it |
+| `nuclear` | All the RNA, or all the polyA RNA, of isolated nuclei | The same |
+| `ribosome_bound` | mRNA bound to ribosomes, as in TRAP-seq, RiboTag and polysome RNA | The same |
+| `cell_part` | mRNA of one part of the cell, such as synaptosomes or axons | The same |
+| `other` | Any other RNA | Refuse, `technology_not_on_list` |
+| `tags` | No RNA of the cells, only sample tags, antibody tags or guides | Refuse, `tags_only` |
+
+- **The title often says which library of an experiment this one is.** Libraries of gene expression,
+  tags and V(D)J that were made from the same cells share the text of their protocols.
+- **With `other`, the text names the RNA.** Examples are small RNA, ribosome footprints and RNA that
+  was labeled with 4sU. A library also says `other` when it holds only chosen genes, as in V(D)J,
+  when its reads mark a position on the RNA, as in CLIP or CAGE, and when it was made from
+  extracellular vesicles.
+- **For enriched RNA, three labels work together.** The text of `rna_type` says how the RNA was
+  enriched, `target` says what was pulled down, and `cell_type` names the cells.
+- **The input library of a RIP-seq or m6A experiment is ordinary RNA.** It says `whole_cell`, and
+  its `control_type` marks it as an input.
+- **GEO's molecule field never goes under `against` here.** It often says total RNA for RNA of
+  nuclei and for RNA bound to ribosomes. A tag library often has it too, so total RNA or polyA RNA
+  in that field is no quote for a word either.
+
+### `sample_mark`
+
+A **mark** is what tells the samples of one library apart.
+
+| Word | Where the mark is | What the rule says |
+| --- | --- | --- |
+| `second_library` | In another library, as in cell hashing or a CRISPR screen | Refuse, `mark_in_second_library` |
+| `cell_barcode` | In a part of the cell barcode, as in on-chip multiplexing or SPLiT-seq | Refuse, `mark_in_cell_barcode` |
+| `genotype` | In natural genetic variants, which a tool such as souporcell reads in each cell | Refuse, `mark_in_genotype` |
+| `sample_barcode` | In a barcode of its own in the read, as in DRUG-seq or 10x Flex | Refuse, `technology_not_on_list` |
+
+- **`na`** means that the library holds one sample, or that the depositor split the files by sample.
+  The note says which. Several animals that were combined into one sample on purpose are one sample,
+  and cells with different guides are several. A tag library says `na` too, because it is the second
+  library itself.
+- **The index that split a sequencing run into files is no mark**, also when a record calls it a
+  barcode.
+- **A library can have two marks**, written as a list such as `[second_library, genotype]`. In
+  GSE271974, tags tell the samples apart, and the authors used genotypes for the cells that the tags
+  left open.
+
+A `second_library` claim names the library that holds the tags, in its field `library`. That library
+is another sample of the reading, and its `rna_type` is `tags`. When the study has no sample for it,
+`library` is `null`.
+
+The words that say so are often in the record of the tag library. The claim can quote that record,
+and it also needs a passage that [covers its own library](#which-samples-a-passage-covers), such as
+a title that names the same lane. Here are two libraries of the study GSE329430, with these claims
+alone:
+
+```yaml
+passages:
+  1: {record: [GSM9703838, GSM9703840], field: Sample_title, quote: 'HSPC from WT and 5xFAD skull and femur BM, lane 1'}
+  2: {record: GSM9703840, field: Sample_characteristics_ch1, quote: 'CMO301 is 5xFAD femur, CMO303 is WT femur'}
+  3: {record: GSM9703840, field: Sample_description, quote: Read 2 file contains CMO reads.}
+samples:
+  GSM9703838:
+    sample_mark: {text: CMO, term: second_library, library: GSM9703840, quoted: [1, 2], p: null}
+  GSM9703840:
+    rna_type: {text: CMO, term: tags, quoted: [3], p: null}
+    sample_mark: {na: This is the tag library itself, p: null}
+```
+
+Without a passage that covers its own library, the claim is `inferred`. It says why the two
+libraries belong together, and it lists the record of the tag library under `see`.
+
+### `other_species`
+
+`other_species` lists every species in the library except the one in `species`. The rule refuses
+such a library with `two_species`, unless its pipeline can use a reference built from both genomes.
+These rules say what counts:
+
+- **Cells or RNA of another animal, plant or yeast** count, whether they come from a graft, a
+  co-culture, a mixture or a spike-in.
+- **A virus, a bacterium or a parasite** counts only when the study counts its genes too. The
+  bacteria that worms eat follow the same rule.
+- **Synthetic spike-ins** such as ERCC do not count, because they are not a species.
+- **A species that was sorted out before sequencing** does not count. A species whose reads the
+  authors left out after sequencing does, because the raw files still hold them.
+- **A cross between two species** does not count, because every cell holds both genomes.
+  `parental_copies` covers it.
+- **A species that the sources leave open** makes the label `unknown`, also when another species is
+  known to be there. The note names both, because a list that may lack one is not every species.
+
+### `parental_copies`
+
+`apart` means that the study counts the two parental copies of each gene apart in this library. The
+rule refuses it with `parental_copies`. Every other library says `na`, and so does a cross whose
+study uses only total counts. `unknown` is for a cross with a wild-derived strain when the sources
+do not show what the study needs.
+
+### What these labels say for some public libraries
+
+| Library | Its labels |
+| --- | --- |
+| `GSM2565655` in GSE97461, TRAP-seq of D1 neurons | `rna_type` is `ribosome_bound`, `target` is EGFP-L10a, and `cell_type` is D1 spiny projection neurons |
+| The 3 ribosome footprinting libraries of GSE97461 | `rna_type` is `other` |
+| `GSM4160643` in GSE140511, nuclei of mouse brain | `assay` is 10x 3', and `rna_type` is `nuclear` |
+| `GSM9703846` in GSE329430, 10x Flex | `assay` is 10x Flex, and `sample_mark` is `sample_barcode` |
+| `GSM6365793` in GSE208733, with sample tags and no word on split files | `sample_mark` is `unknown` |
+| GSE335500, mouse cortex with a graft of human astrocytes | `other_species` is *Homo sapiens* |
+| GSE202324, mouse lung infected with influenza | `other_species` is `na` |
+| `GSM8406809` in GSE272616, a hybrid of two worm strains | `parental_copies` is `apart` |
+| `GSM8406801` in GSE272616, one of the parental strains | `parental_copies` is `na`, and `strain` is CB4108 |
 
 ## Factors
 
@@ -403,32 +623,37 @@ The rules for a factor:
 - When the claim under `shared` names a level, a row's claim that replaces it names a level too. A
   row's claim that is `unknown` or `na` is the exception, because it names none.
 - The check rejects `level` on a label that is not a factor.
-- `target` is never a factor. The relations already keep samples with different targets apart, and
-  a target has no baseline. The check rejects a factor keyed `target`.
+- `target`, `sample_mark`, `other_species` and `parental_copies` are never factors, and the check
+  rejects a factor with one of these names. The relations already keep samples with different
+  targets apart, and a target has no baseline. `rna_type` can be a factor, as in a study that
+  compares cells with nuclei.
 
 ## An example with every part
 
 A liver study of two ages. Each age has one pull-down library and the input library made from the
-same chromatin. The paper gives the old mice a different age from the records.
+same chromatin. One more library holds single cells of both ages together. The paper gives the old
+mice a different age from the records.
 
 ```yaml
-format: 2
+format: 3
 study: GSE900001
 models:
   reading: example/model-a
   probabilities: example/model-b
 read: [records, abstract]
-read_detail: The Series, its four samples, and the abstract of the one paper.
+read_detail: The Series, its five samples, and the abstract of the one paper.
 ontology_snapshot: {source: example ontology snapshot, date: 2026-11-21}
 
 passages:
-  1: {record: GSE900001, field: Series_overall_design, quote: "H3K27me3 ChIP-seq and input from liver of young and old male mice"}
+  1: {record: GSE900001, field: Series_overall_design, quote: "H3K27me3 ChIP-seq, input and single-cell RNA-seq from liver of young and old male mice"}
   2: {record: each_sample, field: Sample_organism_ch1, quote: "Mus musculus"}
   3: {record: [GSM9000001, GSM9000002], field: Sample_characteristics_ch1, quote: "age: 2 months"}
   4: {record: [GSM9000003, GSM9000004], field: Sample_characteristics_ch1, quote: "age: 24 months"}
   5: {record: [GSM9000002, GSM9000004], field: Sample_characteristics_ch1, quote: "antibody: none (input)"}
   6: {paper: "pmid:99000001", section: abstract, quote: "livers were collected at noon from C57BL/6J mice"}
   7: {paper: "pmid:99000001", section: abstract, quote: "old mice were 22 months of age"}
+  8: {record: GSM9000005, field: Sample_description, quote: "Cells of mice of 2 and 24 months were labeled with hashtag antibodies and pooled"}
+  9: {record: GSM9000005, field: Sample_extract_protocol_ch1, quote: "Chromium Single Cell 3' v3"}
 
 factors:
   age:
@@ -441,17 +666,21 @@ factors:
 shared:
   donor:             {unknown: "No record says which animal a library came from", p: 0.8}
   assay:             {text: ChIP-seq, term: "EFO:0002692", quoted: [1], p: 0.99}
+  rna_type:          {na: "A ChIP-seq library, which holds DNA", p: 0.99}
+  sample_mark:       {na: "The library holds one sample", p: 0.95}
   target:            {text: H3K27me3, quoted: [1], p: 0.98}
-  control_type:      {na: "A pull-down library, not a background control", p: 0.97}
+  control_type:      {na: "Not a background control", p: 0.97}
   species:           {text: Mus musculus, term: "NCBITaxon:10090", quoted: [2], p: 0.99}
+  other_species:     {na: "No record names a second species", p: 0.98}
   sex:               {text: male, term: male, quoted: [1], p: 0.97}
-  development_stage: {text: adult, inferred: "A mouse of 2 months or more is an adult", see: [3, 4], p: 0.9}
+  development_stage: {text: adult, inferred: "A mouse of 2 months or more is an adult", see: [3, 4, 8], p: 0.9}
   tissue:            {text: liver, term: "UBERON:0002107", quoted: [1], p: 0.98}
   cell_type:         {na: "Whole tissue, no cell type was isolated", p: 0.9}
   cell_line:         {na: "Tissue taken from the animal", p: 0.99}
   disease:           {text: healthy, term: "PATO:0000461", inferred: "No disease is named", p: 0.85}
   genotype:          {unknown: "No record gives a genotype", p: 0.9}
   strain:            {text: C57BL/6J, quoted: [6], p: 0.95}
+  parental_copies:   {na: "An inbred strain and no cross", p: 0.98}
   treatment:         {na: "No treatment is described", p: 0.9}
   dose:              {na: "No treatment", p: 0.9}
   duration:          {na: "No treatment", p: 0.9}
@@ -475,6 +704,13 @@ samples:
     age:          {text: 24 months, value: 24, unit: month, level: old, quoted: [4], against: [7], p: 0.9}
     target:       {na: "Input chromatin, no pull-down", p: 0.98}
     control_type: {text: input, quoted: [5], p: 0.98}
+  GSM9000005:
+    biosample:    {id: B3, inferred: "One pool of cells gave this library alone", see: [8], p: 0.8}
+    assay:        {text: 10x 3' v3, term: "EFO:0009922", quoted: [9], p: 0.97}
+    rna_type:     {term: whole_cell, quoted: [8], p: 0.95}
+    sample_mark:  {text: hashtag antibodies, term: second_library, library: null, quoted: [8], p: 0.9}
+    target:       {na: "Single-cell RNA-seq has no pull-down", p: 0.98}
+    age:          {text: 2 and 24 months, quoted: [8], p: 0.9}
 ```
 
 This example is made up to show every part. Its records, quotes, numbers and model names are not
@@ -483,6 +719,9 @@ real. It passes the check.
 - The two input rows replace the shared `target` and the shared `control_type`.
 - The two old samples quote the records' age, 24 months, and name passage 7 under `against`,
   because the paper says 22 months.
+- `GSM9000005` holds cells of both ages, and hashtags in a second library tell them apart. That
+  library is not among the samples, so `library` is `null`. The claim on `age` has no `level`,
+  because the factor does not cover a library of both ages.
 - `time_of_day` is a label of the study's own.
 
 ## How code writes the file
@@ -508,11 +747,12 @@ the file.
 ```json
 {
   "file": "reading.yaml",
-  "format": 2,
+  "format": 3,
   "valid": false,
   "problems": [
-    {"field": "samples.GSM9000003.strain", "reason": "missing: every sample has this label, in its own row or under shared"},
-    {"field": "shared.assay.quoted", "reason": "passage 7 does not exist"}
+    {"field": "shared.assay.quoted", "reason": "passage 7 does not exist"},
+    {"field": "samples.GSM9000003.age.quoted", "reason": "no passage here covers GSM9000003: each record is another sample's, or of no known form"},
+    {"field": "samples.GSM9000003.strain", "reason": "missing: every sample has this label, in its own row or under shared"}
   ]
 }
 ```
@@ -536,7 +776,9 @@ The check also rejects these, each with exit code 3:
   the two and reports nothing, so a second row for one sample would replace the first unseen.
 
 The check asks only whether the file is well formed. It reads the file alone and opens no record.
-So it does not look for a quote in its source, and it does not judge whether a claim is right.
+So it does not look for a quote in its source, and it does not judge whether a claim is right. If a
+claim names the wrong one of two tag libraries, the check accepts it. Only a person who reads the
+quotes can see that.
 
 ## The relations
 
@@ -547,10 +789,15 @@ does. For a valid file, the JSON object has one more field, `relations`.
 
 These terms define the relations:
 
-- Two samples have the same assay, the same target or the same control type when the two claims
-  have the same `text`, or are both `na`, or are both `unknown`.
-- A **group** is the set of samples that have the same assay, target, control type and level on
-  every factor. A group can be one sample.
+- Two samples are the **same** on a label when both claims are `na`, when both are `unknown`, or
+  when both give the same value.
+- For `target` and `control_type`, the same value is the same `text`.
+- For `assay`, it is the same technology, whatever its version. So `10x 3' v2` and `10x 3' v3` are
+  the same assay. A technology that seqforge does not know goes by its `text`.
+- For `rna_type`, it is the same word, whatever the texts say. Only `other` stands for many kinds of
+  RNA, so there the texts have to be the same too.
+- A **group** is the set of samples that have the same assay, `rna_type`, target, control type and
+  level on every factor. A group can be one sample.
 - A **control library** is a sample whose `control_type` claim is `quoted` or `inferred`. A sample
   whose control type is `unknown` is not a control library.
 - A **signal** is a sample whose `target` claim is `quoted` or `inferred` and that is not a control
@@ -558,11 +805,15 @@ These terms define the relations:
 
 | Relation | Holds |
 | --- | --- |
-| `replicates` | Each group of two or more samples: the same assay, target, control type and level on every factor. Each entry gives the `assay`, `target`, `control_type`, the `levels` on every factor, and the `samples`. |
-| `contrasts` | Each pair of groups that have the same assay, target and control type, and differ in the level of exactly one factor. Neither group is a control library. One of the two is at the factor's `baseline`. For a factor with a `null` baseline, each pair of levels is one contrast. |
-| `series` | For each ordered factor: the samples in level order, among the samples that have the same assay, target, control type and level on every other factor. So input libraries and IgG libraries never share a series. A series has at least two levels. |
+| `replicates` | Each group of two or more samples: the same assay, `rna_type`, target, control type and level on every factor. Each entry gives the `assay`, `rna_type`, `target`, `control_type`, the `levels` on every factor, and the `samples`. |
+| `contrasts` | Each pair of groups that have the same assay, `rna_type`, target and control type, and differ in the level of exactly one factor. Neither group is a control library. One of the two is at the factor's `baseline`. For a factor with a `null` baseline, each pair of levels is one contrast. |
+| `series` | For each ordered factor: the samples in level order, among the samples that have the same assay, `rna_type`, target, control type and level on every other factor. So input libraries and IgG libraries never share a series. A series has at least two levels. |
 | `shared_biosample` | Each set of two or more samples with one `biosample` id. |
 | `signal_to_control` | Within one such set: each signal, paired with each control library. |
+
+A study can vary `rna_type` on purpose, as one that compares cells with nuclei does. Along that
+factor, a contrast or a series compares samples whose `rna_type` differs. Everything else still has
+to be the same.
 
 For the [example with every part](#an-example-with-every-part), the command prints the relations
 below. Samples, factors and levels are listed in the file's order. The picture shows the same
@@ -602,6 +853,7 @@ has two samples, so there are no replicates.
       "levels": ["young", "old"],
       "samples": {"young": ["GSM9000001"], "old": ["GSM9000003"]},
       "assay": "ChIP-seq",
+      "rna_type": null,
       "target": "H3K27me3",
       "fixed": {}
     }
@@ -610,6 +862,7 @@ has two samples, so there are no replicates.
     {
       "factor": "age",
       "assay": "ChIP-seq",
+      "rna_type": null,
       "target": "H3K27me3",
       "control_type": null,
       "fixed": {},
@@ -621,6 +874,7 @@ has two samples, so there are no replicates.
     {
       "factor": "age",
       "assay": "ChIP-seq",
+      "rna_type": null,
       "target": null,
       "control_type": "input",
       "fixed": {},
@@ -645,7 +899,11 @@ How to read the output:
 
 - In a contrast, `levels` holds the two levels, with the baseline first when the factor has one.
 - `fixed` holds the level of every other factor, which the two groups share.
-- A `null` assay, target or control type means that the claim is `na` or `unknown`.
+- `assay` is the standard name of the technology, because the samples of one group can word it in
+  several ways. For `10x 3' v3`, it is `10x Chromium 3' gene expression`.
+- `rna_type` is the word of the claims. For `other`, the text follows it, as in `other: small RNA`.
+- A `null` assay, `rna_type`, target or control type means that the claim is `na` or `unknown`.
+  Along the factor `rna_type`, the `rna_type` is always `null`, because the samples differ in it.
 - A `null` level means that the factor does not cover those samples.
 
 ## When the format changes

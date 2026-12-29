@@ -1,4 +1,4 @@
-format: 2
+format: 3
 study: GSE241718
 models:
   reading: deepseek/deepseek-flash
@@ -6,8 +6,8 @@ models:
 read: [records, abstract, full_text]
 read_detail: The records of GSE241718, GSE241275 and their 8 sequenced samples; the full text of pmid:38997312.
 ontology_snapshot:
-  source: 'liulab-data ontology store: cl-2026-11-13, mmusdv-2025-01-23, ncbitaxon-2026-11-26, pato-2026-10-01, uberon-2026-11-05'
-  date: 2026-11-28
+  source: 'liulab-data ontology store: cl-2026-11-13, mmusdv-2025-01-23, ncbitaxon-2026-11-25, pato-2026-10-01, uberon-2026-11-05'
+  date: 2026-12-29
 passages:
   1: {paper: 'pmid:38997312', section: abstract, quote: young and aged mice}
   2: {paper: 'pmid:38997312', section: Results > Single-nucleus RNA sequencing uncovers the full spectrum of cell types in mouse SAT and VAT, quote: young (2-month-old)
@@ -30,15 +30,22 @@ passages:
   15: {record: [GSM7720368, GSM7720369], field: Sample_characteristics_ch1, quote: 'time: 2022-04-02'}
   16: {record: [GSM7734325, GSM7734326, GSM7734327, GSM7734328, GSM7734329, GSM7734330], field: Sample_characteristics_ch1, quote: 'time: 4/2/2022'}
   17: {record: each_sample, field: Sample_organism_ch1, quote: Mus musculus}
+  18: {record: each_sample, field: Sample_extract_protocol_ch1, quote: 'This suspension was loaded onto a microfluidic chip, utilizing the GEXSCOPE® Single NucleusRNA-seq
+      Kit (Singleron Biotechnologies).'}
+  19: {record: each_sample, field: Sample_description, quote: 10x Genomics}
+  20: {record: each_sample, field: Sample_extract_protocol_ch1, quote: we proceeded to construct the snRNA-seq libraries.}
 factors:
   age: {levels: [2 months, 24 months], baseline: 2 months, ordered: true, quoted: [1], p: 0.87}
   tissue: {levels: [SAT, VAT], baseline: null, ordered: true, quoted: [6], p: 0.97}
 shared:
   donor: {unknown: nothing read says which individual a library came from, p: 0.43}
   species: {text: Mus musculus, term: 'NCBITaxon:10090', quoted: [17], p: null}
-  assay: {text: single-nucleus RNA sequencing, quoted: [9], p: 0.99}
+  assay: {text: GEXSCOPE® Single NucleusRNA-seq Kit, quoted: [18], against: [19], p: 1.0}
+  rna_type: {text: snRNA-seq, term: nuclear, quoted: [20], p: 0.95}
+  sample_mark: {na: a library that holds one sample, p: 0.93}
   target: {na: 'an assay with no pull-down, or a control library', p: 0.92}
   control_type: {na: a library that is not a background control, p: 0.86}
+  other_species: {na: a library with one species in it, p: 0.99}
   sex: {text: female, term: female, quoted: [10], p: 0.95}
   development_stage: {text: adult, term: 'MmusDv:0000110', inferred: 2- and 26-month-old mice are adults, see: [2], p: 0.99}
   cell_type: {text: Adipocytes, term: 'CL:0000136', quoted: [11], against: [12], p: 1.0}
@@ -46,6 +53,7 @@ shared:
   disease: {text: healthy, term: 'PATO:0000461', inferred: SPF mice excluding disease effects, see: [13], p: 0.98}
   genotype: {unknown: no genotype stated; only strain C57BL/6J, p: 0.84}
   strain: {text: C57BL/6J, quoted: [14], p: 0.98}
+  parental_copies: {na: a library whose study uses only total counts, p: 1.0}
   treatment: {na: no treatment applied in study, p: 0.89}
   dose: {na: no treatment applied, p: 0.99}
   duration: {na: no treatment applied, p: 0.98}

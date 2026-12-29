@@ -3447,11 +3447,15 @@ def test_each_topic_table_folds_the_labels_the_same_for_every_sample_and_counts_
         for t in study["topics"]
     }
     assert said == {
-        "Assay": (["assay", "target", "control_type"], ["target", "control_type"], ["assay"]),
+        "Assay": (
+            ["assay", "rna_type", "sample_mark", "target", "control_type"],
+            ["target", "control_type"],
+            ["assay", "rna_type", "sample_mark"],
+        ),
         "Organism": (
-            ["species", "sex", "development_stage", "strain"],
+            ["species", "other_species", "sex", "development_stage", "strain", "parental_copies"],
             [],
-            ["species", "sex", "development_stage", "strain"],
+            ["species", "other_species", "sex", "development_stage", "strain", "parental_copies"],
         ),
         "Material": (
             ["biosample", "donor", "tissue", "cell_type", "cell_line", "disease"],

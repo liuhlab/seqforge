@@ -1,0 +1,81 @@
+list	study	label or wording	value or name	n	first	words
+assay		10X Chromium 3' gene expression assay v3.0	10x Chromium 3' gene expression	4	GSM7486857	in support_list: GSE234962
+assay		10X Genomics v2 chemistry	10x Genomics	7	GSM3618670	in general_names: GSE126954
+assay		10x 3' v3.1	10x Chromium 3' gene expression	11	GSM7697106	in support_list: GSE240375 GSE255902 GSE256266
+assay		10x 3' v3.1 with dual indexes	10x Chromium 3' gene expression	4	GSM9703838	in support_list: GSE329430
+assay		10x 3' v4 with feature barcodes	10x Chromium 3' gene expression	4	GSM9703842	in support_list: GSE329430
+assay		10x 3' v4 with feature barcodes and on-chip multiplexing	10x Chromium 3' gene expression	4	GSM9703847	in support_list: GSE329430
+assay		10x Chromium System	10x Genomics	12	GSM9212752	in general_names: GSE306935
+assay		10x GEM-X Flex v2	10x Flex	1	GSM9703846	in technology_names: GSE329430
+assay		10x Genomics Chromium Single Cell 3’ V3 Chemistry	10x Chromium 3' gene expression	11	GSM6338211	in support_list: GSE208154
+assay		10x chemistry: v2	10x Genomics	2	GSM5059692	in general_names: GSE165978
+assay		10x chemistry: v3	10x Genomics	7	GSM5059685	in general_names: GSE165978
+assay		ATAC-seq	ATAC-seq	9	GSM8414372	in technology_names: GSE272899
+assay		BD Rhapsody Express Single-Cell Analysis System	BD Rhapsody whole transcriptome	1	GSM8446960	in support_list: GSE274290
+assay		ChIP-Seq	ChIP-seq	74	GSM3398125	in technology_names: GSE117724 GSE125850 GSE129928 GSE147401 GSE235532
+assay		Chromium Single Cell 3' Reagent Version 3 Kit from 10X Genomics	10x Chromium 3' gene expression	12	GSM5889068	in support_list: GSE196554
+assay		Chromium Single Cell 3’ Reagent Kits	10x Genomics	8	GSM4160643	in general_names: GSE140511
+assay		Chromium Single Cell 5’ Reagent Kits	10x Genomics	12	GSM4173504	in general_names: GSE140511
+assay		Drop-seq	Drop-seq	2	GSM8085924	in technology_names: GSE254687
+assay		GEXSCOPE® Single NucleusRNA-seq Kit	Singleron GEXSCOPE	8	GSM7720368	in technology_names: GSE241718
+assay		Illumina ultra-low input	RNA-seq	24	GSM6927992	in general_names: GSE222631
+assay		Ovation RNA-Seq System V2	Ovation	15	GSM4658057	in support_list: GSE153881
+assay		QuantSeq 3' mRNA-Seq Library Prep Kit FWD for Illumina	QuantSeq	19	GSM4073075	in support_list: GSE137213
+assay		RNA-Seq	RNA-seq	376	GSM2668015	in general_names: GSE100021 GSE101112 GSE106105 GSE112068 GSE114951 GSE117724 GSE131269 GSE132886 GSE135532 GSE142633 GSE147401 GSE151164 GSE182981 GSE240375 GSE254687 GSE255902 GSE275435 GSE281157 GSE302826 GSE314221 GSE329430 GSE60340 GSE77720 GSE78252
+assay		RRBS	bisulfite sequencing	15	GSM5333067	in technology_names: GSE175410
+assay		Reduced representation bisulfite sequencing (RRBS)	bisulfite sequencing	9	GSM8760787	in technology_names: GSE288182
+assay		Ribo-Seq	Ribo-seq	12	GSM3768288	in technology_names: GSE131269
+assay		SMART-Seq v4 Ultra Low Input RNA Kit	SMART-Seq	18	GSM8024581	in support_list: GSE253651
+assay		SMARTer Stranded Total RNA-seq Kit v3 - Pico Input Mammalian	SMARTer	12	GSM9814708	in support_list: GSE335500
+assay		SMARTer® Ultra® Low RNA kit	SMARTer	12	GSM7804448	in support_list: GSE243994
+assay		miRNA-Seq	small RNA-seq	24	GSM4351989	in technology_names: GSE146013
+assay		ribo-Seq	Ribo-seq	3	GSM3475596	in technology_names: GSE97461
+assay		sciRNAseq	sci-RNA-seq	1	GSM4318946	in technology_names: GSE126954
+assay		single cell 3’ library kit v3	10x Chromium 3' gene expression	16	GSM8759021	in support_list: GSE288106
+assay		single cell 3’RNA sequencing utilizing the 10X Chromium system	10x Chromium 3' gene expression	16	GSM9305641	in support_list: GSE310667
+assay		smRNA-seq	small RNA-seq	6	GSM8446961	in technology_names: GSE274290
+assay		translation ribosome affinity purification (TRAP)	TRAP-seq	16	GSM2565655	in support_list: GSE97461
+said	GSE117724	rna_type	na: a library of DNA, such as ATAC-seq	2	GSM3398125	
+said	GSE125850	rna_type	na: a library of DNA, such as ATAC-seq	12	GSM3583145	
+said	GSE129928	rna_type	na: a library of DNA, such as ATAC-seq	12	GSM3728255	
+said	GSE131269	rna_type	text Ribosomal profiling, term other (quoted)	12	GSM3768288	Ribosomal profiling
+said	GSE140511	rna_type	text single nuclei, term nuclear (quoted)	20	GSM4160643	Isolated single nuclei from brain
+said	GSE146013	rna_type	text Small RNA, term other (quoted)	24	GSM4351989	Sequencing libraries were prepared using TrueSeq Small RNA Library Preparation Kit (Illumina)
+said	GSE147401	rna_type	na: a library of DNA, such as ATAC-seq	24	GSM4430030	
+said	GSE153881	rna_type	text Total extracellular vesicle RNAs are isolated from plasma using exoRNeasy Serum/Plasma Maxi kits (Cat# 77164, QIAGEN), term other (quoted)	15	GSM4658057	Total extracellular vesicle RNAs are isolated from plasma using exoRNeasy Serum/Plasma Maxi kits (Cat# 77164, QIAGEN)
+said	GSE175410	rna_type	na: a library of DNA, such as ATAC-seq	15	GSM5333067	
+said	GSE235532	rna_type	na: a library of DNA, such as ATAC-seq	24	GSM7504787	
+said	GSE241718	rna_type	text snRNA-seq, term nuclear (quoted)	8	GSM7720368	we proceeded to construct the snRNA-seq libraries.
+said	GSE256266	rna_type	text nuclear RNA, term nuclear (quoted)	4	GSM8092237	nuclear RNA
+said	GSE272899	rna_type	na: a library of DNA, such as ATAC-seq	9	GSM8414372	
+said	GSE274290	rna_type	text Small RNAs, term other (quoted)	6	GSM8446961	Small RNAs were purified by mir-Vana miRNA isolation kit (Thermo Scientific, AM1560) from extracted Total RNAs of prepared worms.
+said	GSE274290	sample_mark	unknown: sample-tag kit named; separate tag library or file split unstated	1	GSM8446960	
+said	GSE288106	rna_type	text nuclear RNA, term nuclear (quoted)	16	GSM8759021	nuclear RNA
+said	GSE288182	rna_type	na: a library of DNA, such as ATAC-seq	9	GSM8760787	
+said	GSE329430	rna_type	text Antibody-Derived Tag (ADT), term tags (quoted)	2	GSM9703849	Antibody-Derived Tag (ADT)
+said	GSE329430	rna_type	text Cell-multiplexing oligonucleotide (CMO), term tags (quoted)	2	GSM9703840	Cell-multiplexing oligonucleotide (CMO)
+said	GSE329430	rna_type	text Hashtag-derived oligonucleotide (HTO), term tags (quoted)	2	GSM9703844	Hashtag-derived oligonucleotide (HTO)
+said	GSE329430	sample_mark	text CMO or HTO, term second_library, library GSM9703840 (quoted)	1	GSM9703838	Gene Expression. HSPC from WT and 5xFAD skull and femur BM, lane 1 | CMO. HSPC from WT and 5xFAD skull and femur BM, lane 1 | CMO or HTO were used to multiplex several samples together.
+said	GSE329430	sample_mark	text CMO or HTO, term second_library, library GSM9703841 (quoted)	1	GSM9703839	Gene Expression. HSPC from WT and 5xFAD skull and femur BM, lane 2 | CMO. HSPC from WT and 5xFAD skull and femur BM, lane 2 | CMO or HTO were used to multiplex several samples together.
+said	GSE329430	sample_mark	text CMO or HTO, term second_library, library GSM9703844 (quoted)	1	GSM9703842	Gene Expression. Myeloid cells and HSPC from WT and 5xFAD femur BM, lane 1 | HTO. Myeloid cells and HSPC from WT and 5xFAD femur BM, lane 1 | CMO or HTO were used to multiplex several samples together.
+said	GSE329430	sample_mark	text CMO or HTO, term second_library, library GSM9703845 (quoted)	1	GSM9703843	Gene Expression. Myeloid cells and HSPC from WT and 5xFAD femur BM, lane 2 | HTO. Myeloid cells and HSPC from WT and 5xFAD femur BM, lane 2 | CMO or HTO were used to multiplex several samples together.
+said	GSE329430	sample_mark	text Multiplexed WT and 5xFAD, term sample_barcode (quoted)	1	GSM9703846	Multiplexed WT and 5xFAD
+said	GSE329430	sample_mark	text on-chip multiplexing, term cell_barcode (quoted)	2	GSM9703847	v4 with feature barcodes and on-chip multiplexing
+said	GSE335500	other_species	text human, term NCBITaxon:9606 (inferred)	12	GSM9814708	
+said	GSE97461	rna_type	text ribosome bound mRNA, term ribosome_bound (quoted)	16	GSM2565655	translation ribosome affinity purification (TRAP) of cell-type specific ribosome bound mRNA
+said	GSE97461	rna_type	text ribosome footprinting, term other (quoted)	3	GSM3475596	ribosome footprinting
+silent	GSE100021	sample_mark	multiplex	8	GSM2668015	
+silent	GSE114951	sample_mark	multiplex	12	GSM3160728	
+silent	GSE140511	sample_mark	multiplex	20	GSM4160643	
+silent	GSE147401	sample_mark	multiplex	24	GSM4430030	
+silent	GSE182981	sample_mark	multiplex, pooled	18	GSM5548060	
+silent	GSE208154	parental_copies	f1	11	GSM6338211	
+silent	GSE208154	sample_mark	multiplex, pooled	11	GSM6338211	
+silent	GSE234962	sample_mark	multiplex	4	GSM7486857	
+silent	GSE240375	sample_mark	pooled	6	GSM7697100	
+silent	GSE254687	sample_mark	multiplex	2	GSM8085924	
+silent	GSE255902	sample_mark	multiplex	19	GSM8082417	
+silent	GSE281157	sample_mark	pooled	12	GSM8611902	
+silent	GSE329430	other_species	chimer	2	GSM9703847	
+silent	GSE329430	sample_mark	cmo, flex, multiplex, pooled	7	GSM9703851	
+silent	GSE77720	sample_mark	pooled	23	GSM2057826	
