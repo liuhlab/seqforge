@@ -1,10 +1,9 @@
 # AGENTS.md
 
 The router; `CLAUDE.md` is a symlink to it. Read it in full;
-everything else is looked up. Terms are defined once in [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) — a
-shared kernel of the words every context uses, plus one `GLOSSARY.md` per bounded context —
-and decisions once in [`docs/adr/`](docs/adr/), the system-wide ones there and the rest beside the
-code they govern. This file points at both and restates neither.
+everything else is looked up. Terms are defined once in [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) or
+its glossaries, and decisions once in [`docs/adr/`](docs/adr/) or beside the code. This file points
+at both and restates neither.
 
 ## What this is
 
@@ -94,6 +93,10 @@ moves between directories and its number does not; `—` means no record cites t
 - **A study: its bounds, and what each sample was** — the
   [Study glossary](src/seqforge/study/GLOSSARY.md), and its verbs: `seqforge study run` bounds
   and reads; `study check-bounds` and `study check-reading` check one file.
+- **What seqforge processes, and a library's verdict** — the
+  [support list](src/seqforge/kb/support_list.yaml) and the
+  [verdict file](docs/formats/library-verdicts.md), which `seqforge verdicts validate` checks
+  (`src/seqforge/verdicts/`). No command writes one yet.
 - **A decision — why it is this way, and what lost** — [`docs/adr/`](docs/adr/), or
   `src/seqforge/<context>/docs/adr/`; filenames are unique, so `find . -name '0008-*.md'` finds one.
 - **A measurement — a number, and the method that produced it** — [`docs/research/`](docs/research/),

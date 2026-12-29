@@ -124,7 +124,6 @@ from .resolve import (
     RecordSetSummary,
     ResolveResult,
     RoleAssignment,
-    RunResult,
     SampleAdmission,
     TechScore,
     ValidationReport,
@@ -158,7 +157,6 @@ SCHEMA_MODELS: dict[str, type[BaseModel]] = {
         DatasetManifest,
         ProcessingManifest,
         ComposeResult,
-        RunResult,
         EvalReport,
         EvalPlanReport,
         # the fingerprint corpus — the package's pin, and what publishing one reports
@@ -294,7 +292,6 @@ __all__ = [  # noqa: RUF022 - grouped by concept under comments, not alphabetica
     "SampleAdmission",
     "GateVerdict",
     "ComposeResult",
-    "RunResult",
     "EvalReport",
     "EvalPlanReport",
     "CasePlanRow",

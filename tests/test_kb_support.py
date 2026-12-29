@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 import yaml
@@ -18,6 +18,7 @@ from typer.testing import CliRunner
 from seqforge import kb
 from seqforge.cli import app
 from seqforge.kb import support
+from seqforge.study.labels import label_row
 
 _REPO = Path(__file__).resolve().parents[1]
 _WORDINGS = [
@@ -100,6 +101,17 @@ def test_every_spelling_finds_its_own_home() -> None:
         if (found := kb.lookup_technology(spelling).name) != home
     }
     assert astray == {}
+
+
+def test_a_reading_and_the_support_list_name_the_rna_in_the_same_words() -> None:
+    """The words are the same so that code can compare a library with a line.
+
+    A word that only a reading has fits no line. A verdict would refuse each library that carries it,
+    and no error would say why. Three words differ on purpose: no line takes ``other`` or ``tags``, and
+    a reading writes ``na`` in place of a word.
+    """
+    taken, read = set(get_args(support.RnaType)), set(label_row("rna_type").words)
+    assert (read - taken, taken - read) == ({"other", "tags"}, {"na"})
 
 
 @pytest.mark.parametrize(
