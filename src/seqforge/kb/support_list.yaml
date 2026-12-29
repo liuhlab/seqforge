@@ -107,4 +107,4 @@ general_names:
   spellings: [scRNA-seq, single-cell RNA sequencing, CITE-seq, Perturb-seq, CROP-seq]
   entries: [10x-3p-gex-v3, 10x-5p-gex-v2, 10x-multiome-gex, bd-rhapsody-wta, splitseq, smartseq3]
 - name: RNA-seq
-  spellings: [RNA sequencing, mRNA, total RNA, lncRNA, ssRNA-seq, transcriptome sequencing]
+  spellings: [RNA sequencing, mRNA, total RNA, lncRNA, ssRNA-seq, transcriptome sequencing, Illumina ultra-low input]

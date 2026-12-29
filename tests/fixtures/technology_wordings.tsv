@@ -271,4 +271,6 @@ RIP RNA-seq	technology_names	RIP-seq
 SLAM-QuantSeq	technology_names	SLAM-seq
 polysome-seq	support_list	polysome RNA-seq
 lncRNA sequencing	general_names	RNA-seq
+Illumina ultra-low input	general_names	RNA-seq
+ultra-low input ChIP-seq (Illumina)	technology_names	ChIP-seq
 Smart-seq-total RNA-seq	technology_names	Smart-seq-total
