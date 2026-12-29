@@ -116,7 +116,8 @@ STORE_SOURCE = "liulab-data ontology store"
 #: The most characters of a description Jev reads, for the study and for one sample.
 _STUDY_CAP, _SAMPLE_CAP = 90_000, 20_000
 #: The labels whose claims this module handles by name.
-_RNA_TYPE, _SAMPLE_MARK, _OTHER_SPECIES = "rna_type", "sample_mark", "other_species"
+_ASSAY, _RNA_TYPE, _SAMPLE_MARK = "assay", "rna_type", "sample_mark"
+_OTHER_SPECIES = "other_species"
 #: The words of those labels that it handles by name.
 _TAGS, _SECOND_LIBRARY = "tags", "second_library"
 #: How a claim that a sample is at its label's default was worked out.
@@ -319,7 +320,11 @@ def _number(value: float | list[float] | None) -> Any:
 
 
 def _glossary(lists: _Lists, kept: list[_Factor]) -> str:
-    """The listed values, each with its quote, as Jev reads them beside a sample's record."""
+    """The listed values, each with its quote, as Jev reads them beside a sample's record.
+
+    A value of a label with words of its own is not here: it speaks of some libraries only, and the
+    question says which record it is from.
+    """
     out = ["Values listed for this study, each with the words that say it:"]
     for factor in kept:
         out.append(f"Factor {factor.label}:")
@@ -327,7 +332,7 @@ def _glossary(lists: _Lists, kept: list[_Factor]) -> str:
             said = f' ("{level.quote.text[:200]}")' if level.quote else ""
             out.append(f"  - {level.text}{said}")
     for label, listed in lists.labels.items():
-        if listed.values:
+        if listed.values and not label_row(label).needs_term:
             texts = [
                 v.text
                 + (f' ("{v.quote.text[:150]}")' if v.quote and v.quote.text != v.text else "")
@@ -335,8 +340,12 @@ def _glossary(lists: _Lists, kept: list[_Factor]) -> str:
             ]
             out.append(f"{label}: " + " | ".join(texts))
         if label_row(label).default and listed.gap and listed.gap.why:
-            left = "left open" if listed.gap.kind == "unknown" else "does not apply"
-            out.append(f"{label}, where no value is listed: {left}, {listed.gap.why}")
+            left = (
+                "for some samples: left open"
+                if listed.gap.kind == "unknown"
+                else "where no value is listed: does not apply"
+            )
+            out.append(f"{label}, {left}, {listed.gap.why}")
     return "\n".join(out)
 
 
@@ -455,17 +464,19 @@ def _kept(lists: _Lists) -> list[_Factor]:
 
 
 def _sample_questions(
-    kept: list[_Factor], labels: Mapping[str, Label]
+    kept: list[_Factor], labels: Mapping[str, Label], titles: Mapping[str, str]
 ) -> tuple[dict[str, Choice], dict[str, Choice]]:
     """The choices Jev is asked about each sample, by name: its levels, then its label values.
 
     A label with words of its own and a default is asked about whether or not the writer lists a
-    value of it. :func:`_species_questions` asks about the species beside a sample's own.
+    value of it. :func:`_species_questions` asks about the species beside a sample's own. The
+    libraries of one study can differ in technology while their records share one protocol, so a
+    listed technology says which record it is from, with that sample's title in ``titles``.
     """
     levels: dict[str, Choice] = {}
     for i, f in enumerate(kept):
         if label_row(f.label).default is not None:
-            levels[f"lvl{i}"] = _word_choice(label_row(f.label), f.levels, f.names)
+            levels[f"lvl{i}"] = _word_choice(label_row(f.label), f.levels, titles, f.names)
             continue
         levels[f"lvl{i}"] = Choice(
             f"level of {f.label}",
@@ -484,20 +495,21 @@ def _sample_questions(
         if label == _OTHER_SPECIES or label in {f.label for f in kept}:
             continue
         if label_row(label).default is not None:
-            values[f"lab_{label}"] = _word_choice(label_row(label), listed.values)
+            values[f"lab_{label}"] = _word_choice(label_row(label), listed.values, titles)
             continue
         if not listed.values:
             continue
         words = label.replace("_", " ")
         example = label_row(label).na
         meaning = label_row(label).holds
+        origin = [_said_in(v, titles) if label == _ASSAY else "" for v in listed.values]
         values[f"lab_{label}"] = Choice(
             f"value of {label}",
             f"What is the {words} of `sample` ({meaning})?",
             (
                 *(
-                    Option(f"v{j}", f"{words} is {v.text}", value=v)
-                    for j, v in enumerate(listed.values)
+                    Option(f"v{j}", f"{words} is {v.text}{where}", value=v)
+                    for j, (v, where) in enumerate(zip(listed.values, origin, strict=True))
                 ),
                 Option("unknown", f"`sample`'s text and the listed words do not say its {words}"),
                 Option(
@@ -509,15 +521,32 @@ def _sample_questions(
     return levels, values
 
 
+def _said_in(value: Value, titles: Mapping[str, str]) -> str:
+    """Where a listed value is quoted from, as an option ends: a sample with its title, or a source."""
+    if value.quote is None:
+        return ""
+    source = value.quote.source
+    if source in titles:
+        return f', from {source}, "{titles[source][:200]}"'
+    if source == src.EACH_SAMPLE:
+        return ", from a field that every sample carries"
+    return ", from the paper" if source.startswith("pmid:") else ", from the study's description"
+
+
 def _word_choice(
-    rules: LabelRow, listed: list[Value], levels: Sequence[str] | None = None
+    rules: LabelRow,
+    listed: list[Value],
+    titles: Mapping[str, str],
+    levels: Sequence[str] | None = None,
 ) -> Choice:
     """The choice among the words of a label with a default.
 
-    It offers each listed value, and each word that no value has by what it stands for, so a point
-    that the writer overlooked can still be found. The default is always offered on its own, for a
-    sample that a listed value of the same word does not fit. For a factor, ``levels`` names each
-    listed value's level, one of them is the default's, and a word that is no level has no name.
+    It offers each listed value by what its word stands for, with the words that say it and where
+    they are from, so that what one library's record says is not taken for another's. It also offers
+    each word that no value has, so a point that the writer overlooked can still be found. The
+    default is always offered on its own, for a sample that a listed value of the same word does not
+    fit. For a factor, ``levels`` names each listed value's level, one of them is the default's, and a
+    word that is no level has no name.
     """
     said = {word for value in listed for word in value.word}
     if levels is None:
@@ -530,13 +559,11 @@ def _word_choice(
     return Choice(
         f"value of {rules.name}",
         f"The {rules.name.replace('_', ' ')} of `sample` says {rules.holds}. Which of these is it? "
-        "When neither the text of `sample` nor the listed words raise the point, the answer is: "
-        f"{silent}.",
+        "Quoted words that are not from its own record count only when they hold for `sample` too. "
+        f"When nothing raises the point for `sample`, the answer is: {silent}.",
         (
             *(
-                Option(
-                    f"v{j}", _claimed(rules.name, value.text, value.word), name=name, value=value
-                )
+                Option(f"v{j}", _word_said(rules.name, value, titles), name=name, value=value)
                 for j, (value, name) in enumerate(
                     zip(listed, levels or [""] * len(listed), strict=True)
                 )
@@ -550,6 +577,14 @@ def _word_choice(
             *not_here,
         ),
     )
+
+
+def _word_said(label: str, value: Value, titles: Mapping[str, str]) -> str:
+    """What the words of a listed value stand for, then its text and where it is from."""
+    meaning = _claimed(label, None, value.word)
+    if not meaning or value.text in ("", meaning):
+        return meaning or value.text
+    return f'{meaning}: "{value.text}"{_said_in(value, titles)}'
 
 
 def _claimed(label: str, text: str | None, words: Iterable[str]) -> str:
@@ -632,7 +667,7 @@ def _species_questions(own: str | None, beside: list[_Species]) -> dict[str, Cho
                 Option(
                     "in",
                     f"yes: cells or RNA of {name} went into it, as with a graft, a co-culture, a "
-                    "mixture or a spike-in",
+                    "mixture or a spike-in, also when its reads were left out after sequencing",
                     value=species,
                 ),
                 Option(
@@ -641,9 +676,9 @@ def _species_questions(own: str | None, beside: list[_Species]) -> dict[str, Cho
                 ),
                 Option(
                     _NA,
-                    "no: nothing says so; or it was sorted out before sequencing, is a parent of a "
-                    "cross, only gave a gene that the sample carries, or is a virus, a bacterium, a "
-                    "parasite or food whose genes the study does not count",
+                    "no: nothing says so; or its cells were sorted out before sequencing; or it is a "
+                    "parent of a cross, only gave a gene that the sample carries, or is a virus, a "
+                    "bacterium, a parasite or food whose genes the study does not count",
                 ),
             ),
         )
@@ -1095,7 +1130,8 @@ def _claim_labels(
     samples = src.sample_ids(sources)
     by_id = {s["id"]: s for s in sources["samples"]}
     glossary = _glossary(lists, kept)
-    levels, values = _sample_questions(kept, lists.labels)
+    titles = {g: " ".join(by_id[g]["fields"]["Sample_title"]) for g in samples}
+    levels, values = _sample_questions(kept, lists.labels, titles)
     questions = levels | values
     listed_species = lists.labels[_OTHER_SPECIES]
     beside = {g: _species_beside(ontology, by_id[g], listed_species.values) for g in samples}

@@ -476,7 +476,8 @@ no words of a source to keep, so the word can stand alone.
 `NASC-seq`. It says `RNA-Seq` when the sources name nothing more exact, or only a kit for ordinary
 RNA-seq, such as TruSeq. A kit for small amounts of RNA is more exact, and so is one that reads only
 the 3' end of each transcript, so its name goes here. When each file holds one cell, the text says
-so.
+so. The name is whole, also when a protocol gives only its version: `v3.1 with dual indexes` becomes
+`10x 3' v3.1 with dual indexes`.
 
 It speaks of this library alone. The expression library of a V(D)J experiment, which also reads the
 T cell or B cell receptors, says `10x 5' v2`, even when the kit itself is called V(D)J. The input
@@ -518,6 +519,8 @@ A **mark** is what tells the samples of one library apart.
 - **`na`** means that the library holds one sample, or that the depositor split the files by sample.
   The note says which. Several animals that were combined into one sample on purpose are one sample.
   A tag library says `na` too, because it is the second library itself.
+- **The index that split a sequencing run into files is no mark**, also when a record calls it a
+  barcode.
 - **A library can have two marks**, written as a list such as `[second_library, genotype]`. In
   GSE271974, tags tell the samples apart, and the authors used genotypes for the cells that the tags
   left open.
@@ -558,7 +561,8 @@ These rules say what counts:
 - **A virus, a bacterium or a parasite** counts only when the study counts its genes too. The
   bacteria that worms eat follow the same rule.
 - **Synthetic spike-ins** such as ERCC do not count, because they are not a species.
-- **A species that was sorted out before sequencing** does not count.
+- **A species that was sorted out before sequencing** does not count. A species whose reads the
+  authors left out after sequencing does, because the raw files still hold them.
 - **A cross between two species** does not count, because every cell holds both genomes.
   `parental_copies` covers it.
 

@@ -65,7 +65,10 @@ Points of meaning:
 - assay speaks of one library alone. The expression library of a V(D)J experiment goes by its own
   chemistry, such as "10x 5' v2", also when the kit is called V(D)J, and the input library of a RIP-seq
   experiment is "RNA-Seq". When each file holds one cell, the text says so, such as "Smart-seq2, one
-  cell per file".
+  cell per file". The text names the technology also when a protocol gives only its version, so it is
+  "10x 3' v3.1 with dual indexes" and not "v3.1 with dual indexes". When a protocol lists the kits of
+  several libraries, quote for each kit the title or description of a library made with it, such as
+  "bulk RNAseq".
 """
     + f"- {_and(row.name for row in _DEFAULTED)} have a default, which a later step writes:\n"
     + f"  {_and(f'{row.name} is {row.default}' for row in _DEFAULTED)}.\n"
@@ -74,15 +77,18 @@ Points of meaning:
 - rna_type is "other" also for a library that holds only chosen genes, such as V(D)J, for one whose
   reads mark a position on the RNA, such as CLIP or CAGE, and for RNA of extracellular vesicles. Its
   text names the RNA. The input library of a RIP-seq or m6A experiment is ordinary RNA.
-- sample_mark is only for a library that holds several samples. When the files were split by sample,
-  its gap is "na" with that as the reason, and so it is for animals combined into one sample on
-  purpose. When a record names a kit for tagging samples and nothing says whether the files were split,
-  its gap is "unknown". When a library has two marks, "word" is a list of both.
+- sample_mark is only for a library that holds several samples. Its quote says that they were pooled,
+  and not only what a tag is called. The index that split a sequencing run into files is no mark, also
+  when a record calls it a barcode. When the files were split by sample, the gap is "na" with that as
+  the reason, and so it is for animals combined into one sample on purpose. When a record names a kit
+  for tagging samples and nothing says whether the files were split, the gap is "unknown". When a
+  library has two marks, "word" is a list of both.
 - other_species counts the cells or the RNA of another animal, plant or yeast: from a graft, a
-  co-culture, a mixture or a spike-in. It counts a virus, a bacterium or a parasite only when the study
-  counts its genes too. It leaves out synthetic spike-ins such as ERCC, a cross of two species, a
-  species that was sorted out before sequencing, and one that only gave a gene that the samples carry,
-  such as human APP in a mouse. "search" is its NCBI Taxonomy id, such as "9606".
+  co-culture, a mixture or a spike-in, also when the study left its reads out after sequencing. It
+  counts a virus, a bacterium or a parasite only when the study counts its genes too. It leaves out
+  synthetic spike-ins such as ERCC, a cross of two species, a species whose cells were sorted out before
+  sequencing, and one that only gave a gene that the samples carry, such as human APP in a mouse.
+  "search" is its NCBI Taxonomy id, such as "9606".
 - parental_copies is apart only when the study counts the two parental copies of each gene apart, as
   for allele-specific expression. For a cross with a wild-derived strain, when nothing shows what the
   study needs, its gap is "unknown".

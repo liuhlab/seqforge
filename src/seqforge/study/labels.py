@@ -113,12 +113,12 @@ LABELS: tuple[LabelRow, ...] = (
     ),
     LabelRow(
         "rna_type",
-        "which RNA went into the library (a record's molecule field, such as total RNA, speaks "
-        "against no answer)",
+        "which RNA went into the library (a record's molecule field, such as total RNA or polyA RNA, "
+        "speaks against no answer)",
         topic="Assay",
         always_in_table=True,
         words={
-            "whole_cell": "RNA of whole cells or tissue",
+            "whole_cell": "RNA of whole cells or tissue, total or polyA",
             "nuclear": "RNA of nuclei, also when the technology takes only nuclei, as 10x Multiome does",
             "ribosome_bound": "mRNA bound to ribosomes, as in TRAP-seq, RiboTag and polysome RNA",
             "cell_part": "mRNA of one part of the cell, such as synaptosomes or axons",
@@ -133,20 +133,22 @@ LABELS: tuple[LabelRow, ...] = (
     ),
     LabelRow(
         "sample_mark",
-        "what tells the samples of one library apart",
+        "whether this library holds several samples, and what tells them apart",
         topic="Assay",
         factor=False,
         many_terms=True,
         words={
-            "second_library": "tags in another library, as in cell hashing or a CRISPR screen",
+            "second_library": "tags sequenced as a library of their own, as in cell hashing or a CRISPR "
+            "screen",
             "cell_barcode": "a part of the cell barcode, as in SPLiT-seq or on-chip multiplexing",
             "genotype": "the genotype of each cell",
-            "sample_barcode": "a barcode of its own in the read, as in DRUG-seq or 10x Flex",
+            "sample_barcode": "a barcode of its own in the read, as in DRUG-seq or 10x Flex, and not the "
+            "index that split a sequencing run into files",
         },
         needs_term=True,
         default="na",
-        open="the text names a way to mark samples, such as a tagging kit, and leaves open whether "
-        "the files were split by sample",
+        open="the text names a way to mark samples, such as a tagging kit; no other library holds the "
+        "tags, and nothing says whether the files were split by sample",
         na="a library that holds one sample",
         na_too="a library that held several samples, whose files were split by sample",
     ),

@@ -105,7 +105,8 @@ A signal that is not a count per gene is one of these:
 - **Refuse** a library that holds RNA of two species, unless the pipeline maps it to one reference
   built from both genomes. Against one genome, reads of the other species are lost or counted on the
   wrong genes. If the cells of one species were sorted out before sequencing, the library is
-  processed.
+  processed. If the authors only left its reads out afterwards, it is refused, because seqforge
+  starts from the raw files.
 
 Not everything foreign in a library counts as a second species:
 

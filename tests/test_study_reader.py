@@ -593,14 +593,14 @@ PICKS = {
     ("GSM103", "Claim: the rna type"): "Sample_data_processing: reads of nuclei",
     ("GSM104", "The rna type"): "mRNA bound to ribosomes",
     ("GSM104", "Is another species in"): "yes",
-    ("GSM105", "The sample mark"): "leaves open",
+    ("GSM105", "The sample mark"): "nothing says whether the files were split",
     ("GSM106", "The sample mark"): "hashtags",
     ("GSM106", "Which of these libraries"): "GSM102",
     ("GSM112", "Claim: the tissue"): "all of the brain",
     ("GSM113", "Claim: the tissue"): "something else",
     ("GSM121", "Is Homo sapiens in"): "yes",
     ("GSM123", "Is Homo sapiens in"): "yes",
-    ("GSM124", "The sample mark"): "tags in another library",
+    ("GSM124", "The sample mark"): "a library of their own",
     ("GSM124", "Claim: the sample mark"): "hashed cells",
     ("GSM131", "The rna type"): "RNA of whole cells",
     ("GSM131", "The sample mark"): "hashed lanes",
@@ -671,7 +671,7 @@ def _choose(asked: str, options: dict[str, str], sample: str | None) -> tuple[st
     if sample in NO_TISSUE and asked.startswith("What is the tissue of `sample`"):
         return None
     for k, text in options.items():
-        if any(text.endswith((f"= {v}", f" is {v}")) for v in TRUTH[sample]):
+        if any(re.search(rf"(=| is) {re.escape(v)}(, from .*)?$", text) for v in TRUTH[sample]):
             return k, 0.9
     for (of, start), words in PICKS.items():
         if of == sample and asked.startswith(start):
@@ -1220,6 +1220,31 @@ def test_the_labels_that_decide_a_refusal_are_asked_of_every_sample(
     study = next(key for key, samples in SAMPLES.items() if sample in samples)
 
     assert _backed(_reading(set_dir, study), sample, label) == claim
+
+
+@pytest.mark.parametrize(
+    ("sample", "question", "said"),
+    [
+        ("GSM103", "lab_rna_type", '"hashtag oligos", from GSM102, "hashtags, lane 1"'),
+        ("GSM13", "lab_assay", "assay is RNA-Seq, from a field that every sample carries"),
+    ],
+)
+def test_jev_is_told_whose_record_a_listed_word_or_technology_is_from(
+    read: tuple[Path, dict[str, Any], FakeGateway], sample: str, question: str, said: str
+) -> None:
+    """The writer lists values for the whole study, and one often speaks of a few libraries only.
+    Told that a study's RNA is hashtag oligos, Jev picked that for its RNA libraries too. So a listed
+    word comes with the record it is from, and it is not listed again as a value of the study."""
+    _, _, fake = read
+    asked = next(
+        form
+        for form in _sent(fake)
+        if form.get("description", "").startswith(f"`sample` is {sample}.")
+        and question in form["questions"]
+    )
+
+    assert any(said in text for text in asked["questions"][question]["criteria"].values())
+    assert "rna_type: " not in asked["description"]
 
 
 def test_a_claim_that_quotes_another_sample_gets_the_line_of_its_own_record_that_says_it(
