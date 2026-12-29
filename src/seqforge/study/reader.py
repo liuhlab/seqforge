@@ -636,12 +636,14 @@ class _Species:
     """A species that a sample's record or the writer names beside the sample's own.
 
     ``term`` is NCBI Taxonomy's entry for it, and ``listed`` the place of the writer's value it
-    came from, or ``None`` for a species from the sample's own record.
+    came from, or ``None`` for a species from the sample's own record. ``together`` are the ids of
+    every species that this value names.
     """
 
     said: str
     term: Term | None = None
     listed: int | None = None
+    together: frozenset[str] = frozenset()
 
     @property
     def name(self) -> str:
@@ -652,6 +654,10 @@ class _Species:
     def key(self) -> str:
         """What the writer's value for it is called among the claims whose quotes are checked."""
         return f"value:{_OTHER_SPECIES}:v{self.listed}"
+
+    def words(self, there: set[str]) -> str:
+        """The source's words for it, or its name when they also name a species not ``there``."""
+        return self.said if self.together <= there else self.name
 
 
 #: Asked about when nothing names a species beside a sample's own, so that one the writer
@@ -664,23 +670,25 @@ def _species_beside(
 ) -> list[_Species]:
     """The species named beside a sample's own, by its own record first and then by the writer."""
     # The first species that a record lists is the sample's own.
-    named: list[tuple[str, str | None, int | None]] = [
-        (name or "", number, None) for name, number in src.organisms(sample) or [(None, None)]
+    named: list[tuple[str, str | None, int | None, frozenset[str]]] = [
+        (name or "", number, None, frozenset())
+        for name, number in src.organisms(sample) or [(None, None)]
     ]
     for j, value in enumerate(listed):
         numbers = value.search if isinstance(value.search, list) else [value.search]
-        named += [(value.text, number, j) for number in numbers]
+        together = frozenset(term.id for n in numbers if (term := _taxon(ontology, n)))
+        named += [(value.text, number, j, together) for number in numbers]
     out: list[_Species] = []
     seen: set[str] = set()
     texts: set[str] = set()
-    for i, (said, number, place) in enumerate(named):
+    for i, (said, number, place, together) in enumerate(named):
         term, text = _taxon(ontology, number), said.strip().lower()
         if term is None and not text:
             continue
         # One value can name two species, so its text tells them apart only without an id.
         known = {text} & (seen | texts) if term is None else {text, term.id} & seen
         if i and not known:
-            out.append(_Species(said.strip() or str(term and term.name), term, place))
+            out.append(_Species(said.strip() or str(term and term.name), term, place, together))
         seen.add(text if term is None else term.id)
         texts.add(text)
     return out
@@ -1535,13 +1543,17 @@ def _other_species(
     ``answers`` are Jev's on each species ``beside`` names, or on another species when it names
     none. A species from the sample's own record is quoted from there, and one that the writer
     lists is backed as any listed value is. Several species make one claim, as sure as the least
-    sure of them.
+    sure of them. The claim names every species that is there, so one left open leaves it unknown.
     """
-    there = [(pick[0].value, pick[1]) for a in answers if (pick := _listed(a))]
+    there: list[tuple[_Species, float]] = []
+    left: list[tuple[_Species, Answer | None]] = []
+    for species, a in zip(beside or [_ANOTHER], answers, strict=True):
+        if pick := _listed(a):
+            there.append((species, pick[1]))
+        elif a is None or a.option is None or a.option.key != _NA:
+            left.append((species, a))
     if not there:
-        # One that is left open, or that Jev did not answer, decides over those that are not there.
-        left = [a for a in answers if a is None or a.option is None or a.option.key != _NA]
-        claim = _gap(_OTHER_SPECIES, left[0] if left else answers[0], gap)
+        claim = _gap(_OTHER_SPECIES, left[0][1] if left else answers[0], gap)
         if beside and "na" in claim:
             names = " and ".join(species.name for species in beside)
             claim["na"] = f"{names}: named, but not in this library"
@@ -1550,7 +1562,15 @@ def _other_species(
     if there[0][0] is _ANOTHER:
         why = "the text puts another species in this library, and nothing names which"
         return {"unknown": why, "p": _r(there[0][1])}
-    claim = {"text": ", ".join(dict.fromkeys(species.said for species, _ in there))}
+    if left:
+        held, loose = (" and ".join(s.name for s, _ in some) for some in (there, left))
+        unsure = [a.p for _, a in left if a is not None]
+        return {
+            "unknown": f"{held}: in this library, and nothing read settles whether {loose} is too",
+            "p": _r(min(unsure)) if len(unsure) == len(left) else None,
+        }
+    inside = {species.term.id for species, _ in there if species.term is not None}
+    claim = {"text": ", ".join(dict.fromkeys(species.words(inside) for species, _ in there))}
     named = [species.term for species, _ in there if species.term is not None]
     if len(named) == len(there):
         claim["term"] = _one_or_list([term.id for term in named])

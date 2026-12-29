@@ -166,6 +166,8 @@ SAMPLES = {
         "GSM133": {**_sample("", "hashtags of lane 1", "RNA-Seq"), "Sample_title": []},
         "GSM134": _sample("small RNA, lane 3", "brain", "RNA-Seq"),
         "GSM135": _sample("ribosome footprints, lane 4", "brain", "RNA-Seq"),
+        "GSM136": _sample("brain with human cells, lane 5", "brain", "RNA-Seq"),
+        "GSM137": _sample("brain with human and maybe rat cells, lane 6", "brain", "RNA-Seq"),
     },
 }
 #: The one paper: an abstract, and a full text whose white space differs from the writer's quote.
@@ -608,7 +610,7 @@ TRUTH = {
     "GSM113": frozenset({"refed", "whole brain"}),
     **{
         f"GSM{n}": frozenset()
-        for n in (*range(101, 111), *range(114, 118), *range(121, 125), *range(131, 136))
+        for n in (*range(101, 111), *range(114, 118), *range(121, 125), *range(131, 138))
     },
 }
 #: What Jev picks where no text of TRUTH answers, by the sample and how the question starts: the
@@ -656,6 +658,10 @@ PICKS = {
     ("GSM135", "The rna type"): "small RNA, lane 3",
     ("GSM135", "Claim: the rna type of `sample` is: small RNA"): "is something else",
     ("GSM135", "Claim: the rna type of `sample` is: any other"): "ribosome footprints, lane 4",
+    ("GSM136", "Is Homo sapiens in"): "yes",
+    ("GSM136", "Claim: the other species"): "brain with human cells, lane 5",
+    ("GSM137", "Is Homo sapiens in"): "yes",
+    ("GSM137", "Is Rattus norvegicus in"): "leaves open",
 }
 #: Where Jev spreads its probability, by the sample and how the question starts: the share of each
 #: option, the one that Jev picks first.
@@ -1290,6 +1296,27 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
                 "p": 0.8,
             },
             id="one value that names two species",
+        ),
+        pytest.param(
+            "GSM136",
+            "other_species",
+            {
+                "text": "Homo sapiens",
+                "term": "NCBITaxon:9606",
+                "quoted": [("GSM136", "brain with human cells, lane 5")],
+                "p": 0.8,
+            },
+            id="one of the two species that a value names",
+        ),
+        pytest.param(
+            "GSM137",
+            "other_species",
+            {
+                "unknown": "Homo sapiens: in this library, and nothing read settles whether "
+                "Rattus norvegicus is too",
+                "p": 0.8,
+            },
+            id="a second species is in the library and a third is left open",
         ),
         pytest.param(
             "GSM123",

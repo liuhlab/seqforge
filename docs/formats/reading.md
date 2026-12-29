@@ -571,6 +571,8 @@ These rules say what counts:
   authors left out after sequencing does, because the raw files still hold them.
 - **A cross between two species** does not count, because every cell holds both genomes.
   `parental_copies` covers it.
+- **A species that the sources leave open** makes the label `unknown`, also when another species is
+  known to be there. The note names both, because a list that may lack one is not every species.
 
 ### `parental_copies`
 
