@@ -168,6 +168,7 @@ SAMPLES = {
         "GSM135": _sample("ribosome footprints, lane 4", "brain", "RNA-Seq"),
         "GSM136": _sample("brain with human cells, lane 5", "brain", "RNA-Seq"),
         "GSM137": _sample("brain with human and maybe rat cells, lane 6", "brain", "RNA-Seq"),
+        "GSM138": _sample("brain with chicken cells, lane 7", "brain", "RNA-Seq"),
     },
 }
 #: The one paper: an abstract, and a full text whose white space differs from the writer's quote.
@@ -274,6 +275,8 @@ VOCABULARIES = [
             SourceTerm("NCBITaxon:10090", "Mus musculus"),
             SourceTerm("NCBITaxon:9606", "Homo sapiens"),
             SourceTerm("NCBITaxon:10116", "Rattus norvegicus"),
+            SourceTerm("NCBITaxon:9031", "Gallus gallus"),
+            SourceTerm("NCBITaxon:9823", "Sus scrofa"),
             SourceTerm("NCBITaxon:6239", "Caenorhabditis elegans"),
         ],
         searchable=False,
@@ -577,7 +580,12 @@ LISTS: dict[str, dict[str, Any]] = {
                     "text": "human and rat cells",
                     "search": ["9606", "10116"],
                     "quote": _q("GSM131", "Sample_title", "human and rat cells"),
-                }
+                },
+                {
+                    "text": "chicken and pig cells",
+                    "search": ["9031", "9823"],
+                    "quote": _q("GSM138", "Sample_title", "with chicken cells"),
+                },
             ),
         },
     },
@@ -610,7 +618,7 @@ TRUTH = {
     "GSM113": frozenset({"refed", "whole brain"}),
     **{
         f"GSM{n}": frozenset()
-        for n in (*range(101, 111), *range(114, 118), *range(121, 125), *range(131, 138))
+        for n in (*range(101, 111), *range(114, 118), *range(121, 125), *range(131, 139))
     },
 }
 #: What Jev picks where no text of TRUTH answers, by the sample and how the question starts: the
@@ -662,6 +670,8 @@ PICKS = {
     ("GSM136", "Claim: the other species"): "brain with human cells, lane 5",
     ("GSM137", "Is Homo sapiens in"): "yes",
     ("GSM137", "Is Rattus norvegicus in"): "leaves open",
+    ("GSM138", "Is Gallus gallus in"): "yes",
+    ("GSM138", "Is Sus scrofa in"): "yes",
 }
 #: Where Jev spreads its probability, by the sample and how the question starts: the share of each
 #: option, the one that Jev picks first.
@@ -672,6 +682,7 @@ SHARES = {
     ("GSM115", "Several samples can share"): {"GSM102": 0.5, "none": 0.4},
     ("GSM116", "Several samples can share"): {"none": 0.34, "GSM102": 0.33, "GSM107": 0.33},
     ("GSM132", "The sample mark"): {"na_too": 0.8, "na": 0.15},
+    ("GSM136", "Is Rattus norvegicus in"): {"na": 0.6, "unknown": 0.3, "in": 0.1},
 }
 #: Jev's p(yes) that the study varied a factor on purpose, asked plain and then negated, by the
 #: factor's label; any other factor gets 0.9 and 0.1. Jev says yes to both askings about the GSE50
@@ -709,7 +720,7 @@ def _p_yes(asked: str) -> float | None:
         return VARIED.get(negated.group(1), (0.9, 0.1))[1]
     if ordered := re.match(r"Do the levels of (\w+) ", asked):
         return {"age": 0.9, "diet": None}.get(ordered.group(1), 0.1)
-    if "sample mark is hashed lanes" in asked:
+    if "sample mark is hashed lanes" in asked or "RNA of Sus scrofa are in" in asked:
         return 0.1
     return 0.9
 
@@ -1304,9 +1315,21 @@ _POOLED, _HASHTAGS = ("GSM101", "pooled cells, lane 1"), ("GSM102", "hashtags, l
                 "text": "Homo sapiens",
                 "term": "NCBITaxon:9606",
                 "quoted": [("GSM136", "brain with human cells, lane 5")],
+                "p": 0.6,
+            },
+            id="one of the two species that a value names, as sure as that the other is not there",
+        ),
+        pytest.param(
+            "GSM138",
+            "other_species",
+            {
+                "text": "chicken and pig cells",
+                "term": ["NCBITaxon:9031", "NCBITaxon:9823"],
+                "inferred": "Jev picked it from the values the writer listed",
+                "see": [("GSM138", "with chicken cells")],
                 "p": 0.8,
             },
-            id="one of the two species that a value names",
+            id="a quote that backs one of the two species that a value names",
         ),
         pytest.param(
             "GSM137",
