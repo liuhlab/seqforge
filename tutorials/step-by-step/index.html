@@ -2029,8 +2029,11 @@ shows how.</p>
 <p>This rebuilds <code>seqforge/sample_metadata.tsv</code> with the reading joined in. The join matches each
 manifest sample's BioSample accession to the BioSample accession on each reading row.</p>
 <ul>
-<li>Each factor, and each label that differs between samples, gets its own column. A last column,
-  <code>reading_hash</code>, names the reading the labels came from.</li>
+<li>Each factor, and each label that differs between samples, gets its own column.</li>
+<li><code>rna_type</code>, <code>reading_assay</code>, <code>target</code>, <code>cell_type</code>, <code>control_type</code> and <code>strain</code> get a column even
+  when every sample shares the value, because they say
+  <a href="../../how-it-works/compiler/#joining-a-studys-reading">what the counts mean</a>.</li>
+<li>A last column, <code>reading_hash</code>, names the reading the labels came from.</li>
 <li>A mismatch only warns: a sample with no reading row, a reading row with no compiled sample, or a
   species or assay that differs from the manifest's. The command still exits 0.</li>
 <li>The manifest and its hash do not change.</li>

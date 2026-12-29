@@ -1850,7 +1850,7 @@ measured on 2026-11-27.</p>
 <td>The job's reading</td>
 <td><code>&lt;ID&gt;/job-reading.yaml</code></td>
 <td>50</td>
-<td>The reading job, <code>deepseek/deepseek-flash</code> and <code>typesafe/jev-1.14.0</code>, 2026-11-27</td>
+<td>The reading job, <code>deepseek/deepseek-flash</code> and <code>typesafe/jev-1.14.0</code>, 2026-11-27, and a script with the same models, 2026-12-29</td>
 <td><a href="../formats/reading/">The reading file</a></td>
 </tr>
 <tr>
@@ -1871,7 +1871,7 @@ measured on 2026-11-27.</p>
 <td>The reading</td>
 <td><code>&lt;ID&gt;/reading.yaml</code></td>
 <td>5</td>
-<td><code>claude-fable-5-2</code></td>
+<td><code>claude-fable-5-2</code>, and four labels by <code>claude-opus-5-6</code></td>
 <td><a href="../formats/reading/">The reading file</a></td>
 </tr>
 <tr>
@@ -1955,15 +1955,21 @@ linked group held no record for Jev to place: GSE112068, GSE142633, GSE208154 an
 <h3 id="job-readingyaml-the-reading-jobs-reading"><code>job-reading.yaml</code>: the reading job's reading<a class="headerlink" href="#job-readingyaml-the-reading-jobs-reading" title="Permanent link">&para;</a></h3>
 <p><strong>Path:</strong> <code>evals/standard-set/&lt;ID&gt;/job-reading.yaml</code>. 50 files.</p>
 <p><strong>Format:</strong> <a href="../formats/reading/">The reading file</a> describes every field. All 50 files say
-<code>format: 2</code>.</p>
+<code>format: 3</code>.</p>
 <p><strong>Made by:</strong> the reading job, from each study's own <code>bounds.yaml</code>. A pass of
 <code>seqforge pass start study-reading</code> answered each study, and this command wrote the files:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>seqforge<span class="w"> </span>study<span class="w"> </span>write-reading<span class="w"> </span>--out<span class="w"> </span>evals/standard-set<span class="w"> </span>--name<span class="w"> </span>job-reading.yaml
 </code></pre></div>
-<p><code>models.reading</code> is <code>deepseek/deepseek-flash</code>, and <code>models.probabilities</code> is <code>typesafe/jev-1.14.0</code>.</p>
-<p>The run was on the evening of 2026-11-27 in Boston, but each file's <code>ontology_snapshot.date</code> says
-<code>2026-11-28</code>. That date is the day in UTC (Coordinated Universal Time) when the pass opened the
-ontology store, because the store names its snapshots by UTC day.</p>
+<p>The run was on the evening of 2026-11-27 in Boston, and its files were in format 2.</p>
+<p><strong>Moved to format 3 on 2026-12-29.</strong> A script asked the same models again, for five labels only: <code>assay</code>,
+<code>rna_type</code>, <code>sample_mark</code>, <code>other_species</code> and <code>parental_copies</code>. It also looked for a line of the
+sample's own record wherever a claim quoted only other samples' records. Every other claim is as the
+job wrote it. The
+<a href="https://github.com/liuhlab/seqforge/blob/main/docs/research/reading-format-3-on-the-50-2026-12-29.md">note on that run</a>
+says how, and lists every claim that changed.</p>
+<p><code>models.reading</code> is <code>deepseek/deepseek-flash</code>, and <code>models.probabilities</code> is <code>typesafe/jev-1.14.0</code>.
+Each file's <code>ontology_snapshot.date</code> is the day in UTC (Coordinated Universal Time) when the script
+opened the ontology store, because the store names its snapshots by UTC day.</p>
 <p>What these files hold that they did not before:</p>
 <ul>
 <li><strong><code>biosample_accession</code></strong>, new on 2026-11-27. A sample's row carries it when the sample's GEO
@@ -2355,7 +2361,7 @@ left as written, and the disagreement is in the verdict.</p>
 <td>GSE112068</td>
 <td>A dose series and a time series</td>
 <td>23</td>
-<td>45</td>
+<td>46</td>
 <td>No</td>
 <td>3</td>
 </tr>
@@ -2371,7 +2377,7 @@ left as written, and the disagreement is in the verdict.</p>
 <td>GSE117724</td>
 <td>Two assays: 18 RNA-Seq libraries and 2 ChIP-Seq libraries</td>
 <td>20</td>
-<td>54</td>
+<td>55</td>
 <td>Yes</td>
 <td>0</td>
 </tr>
@@ -2379,7 +2385,7 @@ left as written, and the disagreement is in the verdict.</p>
 <td>GSE241718</td>
 <td>One paper over two Series</td>
 <td>8</td>
-<td>28</td>
+<td>30</td>
 <td>Yes</td>
 <td>2</td>
 </tr>
@@ -2397,16 +2403,25 @@ left as written, and the disagreement is in the verdict.</p>
    listed under <code>format_fixes</code> in the verdict: 7 changes over the five readings.</li>
 </ol>
 <p>Each file records the model as <code>claude-fable-5-2</code>, for the reading, for its probabilities and for
-the second pass.</p>
+the second pass. The claims that <a href="#readingyaml-the-study-reading">format 3 added or changed</a> are the
+exception. <code>claude-opus-5-6</code> wrote them later, and no second pass has checked them.</p>
 <h3 id="readingyaml-the-study-reading"><code>reading.yaml</code>: the study reading<a class="headerlink" href="#readingyaml-the-study-reading" title="Permanent link">&para;</a></h3>
 <p><strong>Path:</strong> <code>evals/standard-set/&lt;ID&gt;/reading.yaml</code>. 5 files.</p>
 <p><strong>Format:</strong> <a href="../formats/reading/">The reading file</a> describes every field. All five files say
-<code>format: 2</code>. They were written in format 1 and rewritten to format 2 on 2026-11-21. That change
-added the assay's ontology id, the source of the ids, and the passages that speak against a claim.
-No claim's text, number, level or <code>p</code> changed. Each <code>reading.notes.md</code> ends with what changed in it.</p>
+<code>format: 3</code>. They were written in format 1 and changed twice:</p>
+<ul>
+<li><strong>To format 2, on 2026-11-21.</strong> That change added the assay's ontology id, the source of the ids,
+  and the passages that speak against a claim. No claim's text, number, level or <code>p</code> changed.</li>
+<li><strong>To format 3, on 2026-12-28.</strong> A session of <code>claude-opus-5-6</code> added four labels to each file by
+  hand: <code>rna_type</code>, <code>sample_mark</code>, <code>other_species</code> and <code>parental_copies</code>. It also added four
+  passages, and it made the <code>assay</code> of GSE241718 name the Singleron kit. Each of these claims has
+  <code>p: null</code>, because no model was asked for its probability. No other claim changed.</li>
+</ul>
+<p>Each <code>reading.notes.md</code> ends with what each change did to its reading.</p>
 <p><strong>Made by:</strong> <code>claude-fable-5-2</code>, named in <code>models.reading</code> and in <code>models.probabilities</code>. The
 files do not say when they were written. They were added to the repository on 2026-11-20 (UTC).
-Their <code>ontology_snapshot.date</code> is <code>2026-11-21</code>, the day of the rewrite to format 2.</p>
+Their <code>ontology_snapshot.date</code> is <code>2026-11-21</code>, the day of the rewrite to format 2. One id is newer:
+<code>EFO:0700011</code> in GSE241718, as a comment in that file says.</p>
 <p>These five files carry no <code>biosample_accession</code> on any row. The job's <code>job-reading.yaml</code> beside
 each one does.</p>
 <p>A sample has every claim under <code>shared</code>, except a label that its own row writes. The snippet
@@ -2417,7 +2432,7 @@ applies that rule:</p>
 <a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>    <span class="n">reading</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
 <a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="k">for</span> <span class="n">sample</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">reading</span><span class="p">[</span><span class="s2">&quot;samples&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
 <a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="n">claims</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">reading</span><span class="p">[</span><span class="s2">&quot;shared&quot;</span><span class="p">],</span> <span class="o">**</span><span class="n">row</span><span class="p">}</span>  <span class="c1"># a row&#39;s claim replaces the shared claim whole</span>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">sample</span><span class="p">,</span> <span class="n">claims</span><span class="p">[</span><span class="s2">&quot;tissue&quot;</span><span class="p">][</span><span class="s2">&quot;text&quot;</span><span class="p">],</span> <span class="n">claims</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">][</span><span class="s2">&quot;level&quot;</span><span class="p">],</span> <span class="n">claims</span><span class="p">[</span><span class="s2">&quot;assay&quot;</span><span class="p">][</span><span class="s2">&quot;p&quot;</span><span class="p">])</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">sample</span><span class="p">,</span> <span class="n">claims</span><span class="p">[</span><span class="s2">&quot;tissue&quot;</span><span class="p">][</span><span class="s2">&quot;text&quot;</span><span class="p">],</span> <span class="n">claims</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">][</span><span class="s2">&quot;level&quot;</span><span class="p">],</span> <span class="n">claims</span><span class="p">[</span><span class="s2">&quot;assay&quot;</span><span class="p">][</span><span class="s2">&quot;against&quot;</span><span class="p">])</span>
 <a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">reading</span><span class="p">[</span><span class="s2">&quot;passages&quot;</span><span class="p">][</span><span class="mi">14</span><span class="p">][</span><span class="s2">&quot;quote&quot;</span><span class="p">])</span>  <span class="c1"># a passage number loads as a whole number</span>
 </code></pre></div>
 <p>The relations between the samples are not stored. <code>seqforge study relations &lt;file&gt;</code> works them
@@ -2456,7 +2471,7 @@ out, and <a href="../formats/reading/">the reading file</a> describes its output
 </tr>
 <tr>
 <td><code>quotes</code></td>
-<td>Three counts of the quotes in the reading: <code>checked</code>, <code>found</code>, and <code>not_found</code>, a list. In all five, every quote was found: 186 quotes together.</td>
+<td>Three counts of the quotes in the reading: <code>checked</code>, <code>found</code>, and <code>not_found</code>, a list. In all five, every quote was found: 186 quotes together. The four passages of format 3 came later.</td>
 </tr>
 <tr>
 <td><code>samples_match_bounds</code></td>
@@ -2618,7 +2633,7 @@ format:</p>
 </tr>
 <tr>
 <td>GSE241718</td>
-<td>The donor ids of the four young libraries are a guess, and their <code>p</code> of 0.5 is too high. Passage 19 names two sample records, and all eight hold the quote.</td>
+<td>The donor ids of the four young libraries are a guess, and their <code>p</code> of 0.5 is too high. Passage 19 names two sample records, and all eight hold the quote. Passage 30, new in format 3, names the other six.</td>
 </tr>
 </tbody>
 </table>

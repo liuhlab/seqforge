@@ -1549,18 +1549,23 @@ sequenced, such as a microarray sample, is left out. The reading holds three kin
 <li><strong>Factors.</strong> A factor is a label the study varied on purpose, such as a treatment or an age. The
   reading names the levels the factor took, the level the others are compared with (its baseline),
   and whether the levels have an order. Each sample's row names its level of each factor.</li>
-<li><strong>Labels.</strong> There are 18 standard labels, among them species, sex, age, tissue, cell type, cell
+<li><strong>Labels.</strong> There are 22 standard labels, among them species, sex, age, tissue, cell type, cell
   line, disease, genotype, strain, treatment, dose, duration, assay and, for pull-down assays such
-  as ChIP-seq, the target and the control type. A study can add a label of its own. A label that
-  is the same for every sample is written once, under <code>shared</code>.</li>
+  as ChIP-seq, the target and the control type. Some of them hold the facts that the
+  <a href="../refusal/">rule for refusing a library</a> rests on, such as which RNA went into the library. A
+  study can add a label of its own. A label that is the same for every sample is written once, under
+  <code>shared</code>.</li>
 <li><strong>The BioSample accession.</strong> When a sample's GEO record links exactly one NCBI BioSample, the row
   copies its <code>SAMN…</code> id. This is an id copied from the record, not a claim. A compile uses it to
   join the reading to its samples (see <a href="../compiler/">From FASTQ files to a pipeline</a>).</li>
 </ul>
 <p>Two models write a reading. A writer model (DeepSeek Flash, with its reasoning mode on) reads the
 records and the papers. It lists the factors, every value each label takes, and a quote for each
-value. Jev then picks each sample's level and value from those lists. Papers are read in full when
-the lab's paper store holds the full text, and by their abstract otherwise.</p>
+value. Jev then picks each sample's level and value from those lists. It is asked about
+<code>rna_type</code>, <code>sample_mark</code>, <code>other_species</code> and <code>parental_copies</code> even when the writer lists nothing
+for them. The rule for refusing a library reads them, and a point that nobody noticed would let the
+library through. Papers are read in full when the
+lab's paper store holds the full text, and by their abstract otherwise.</p>
 <p>Some facts follow from the labels, so no file stores them. Code works them out from a valid
 reading each time: which samples are replicates, which groups a comparison sets side by side, which
 samples run along an ordered factor, which libraries came from one piece of material, and which
@@ -1600,6 +1605,10 @@ each run of spaces and line breaks counts as one space. Second, Jev reads the fo
 the claim and judges whether the passage says so. A quote that code cannot find is dropped, so the
 claim can be at most <code>inferred</code>. A found passage that speaks against a claim is listed under
 <code>against</code>, so a reader sees the disagreement.</p>
+<p>A quote about one sample says nothing about another. So when a claim quotes only the records of
+other samples, Jev looks for the line of the sample's own record that says the value. The claim then
+quotes that line. When no line says it, the claim becomes <code>unknown</code>, and its note names the value
+that was dropped. Only a default stands, as <code>inferred</code>, because it rests on the record's silence.</p>
 <p>Labels such as tissue, cell type and disease also get an ontology term, a standard id from a
 public vocabulary. The terms come from the lab's ontology store. Its search offers candidates for
 each value, and Jev picks one or none. A term is written only when Jev's pick is at least 80% sure.
@@ -1643,7 +1652,7 @@ sample's other labels are asked once.</p>
 <tr>
 <td>Refused</td>
 <td>The linked group holds more than 50 Series, Jev gives no answer about a record, or the file fails its format check.</td>
-<td>The writer's answer cannot be used after one retry, the study has no sequenced sample, the writer lists more than 25 values for one label, or the file fails its format check.</td>
+<td>The writer's answer cannot be used after one retry, the study has no sequenced sample, the writer lists more than 25 values for one label, a library has more than 25 tag libraries to choose from, or the file fails its format check.</td>
 </tr>
 </tbody>
 </table>

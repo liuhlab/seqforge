@@ -1710,8 +1710,8 @@ hashing), in the cell barcode (on-chip multiplexing, SPLiT-seq), or in the genot
 <ul>
 <li><strong>Process</strong> a library when counts per gene are what it was made to measure, as in TRAP-seq, RiboTag
   and polysome-bound RNA. The metadata has to say what was enriched, how, and from which cells. The
-  sample table, <code>sample_metadata.tsv</code>, has to show this even when every sample shares it. Today that
-  table <a href="../compiler/#joining-a-studys-reading">leaves out a label that every sample shares</a>.</li>
+  sample table, <code>sample_metadata.tsv</code>, <a href="../compiler/#joining-a-studys-reading">shows all three</a>, even
+  when every sample shares them.</li>
 <li><strong>Process</strong> bulk RNA-seq of nuclei, with the same kind of label. Counts over exons stay valid. The
   bulk pipeline does not count reads in introns, and the label has to say so.</li>
 <li><strong>Refuse</strong> a library whose signal is not a count per gene. The three kinds are listed below.</li>
@@ -1782,7 +1782,8 @@ hashing), in the cell barcode (on-chip multiplexing, SPLiT-seq), or in the genot
 <li><strong>Refuse</strong> a library that holds RNA of two species, unless the pipeline maps it to one reference
   built from both genomes. Against one genome, reads of the other species are lost or counted on the
   wrong genes. If the cells of one species were sorted out before sequencing, the library is
-  processed.</li>
+  processed. If the authors only left its reads out afterwards, it is refused, because seqforge
+  starts from the raw files.</li>
 </ul>
 <p>Not everything foreign in a library counts as a second species:</p>
 <ul>
@@ -1986,7 +1987,7 @@ missing fact at once. The deciding facts are the ones that these four questions 
 <ul>
 <li>The technology and the species must always be known.</li>
 <li>Any other fact is missing only when the records raise it and leave it open. For example, they name
-  a tagging kit but do not say whether the files were split.</li>
+  a tagging kit, no other library holds the tags, and nothing says whether the files were split.</li>
 <li>A special step that the records never mention counts as not done, unless the reads show otherwise.</li>
 <li>A missing label that the rule does not use, such as sex or age, is recorded as unknown and raises no
   question.</li>

@@ -1851,9 +1851,21 @@ what each sample was: its tissue, its treatment, its age. A study's reading hold
 <p>When you name a study folder with <code>--study</code>, the compile joins that folder's <code>reading.yaml</code> into
 <code>sample_metadata.tsv</code>. The two meet on the BioSample accession: the manifest sample's accession,
 and the <code>biosample_accession</code> that the reading's row copied from its GEO record. The table gains
-one column per factor and per label that varies across the samples, plus <code>reading_hash</code>, which
-names the reading it came from. A label that is the same for every sample tells no samples apart,
-so it gets no column.</p>
+these columns:</p>
+<ul>
+<li>one for each factor, and one for each label that varies across the samples;</li>
+<li><code>rna_type</code>, <code>reading_assay</code>, <code>target</code>, <code>cell_type</code>, <code>control_type</code> and <code>strain</code>, each one whenever
+  a sample in the table has a value for it;</li>
+<li><code>reading_hash</code>, which names the reading that the labels came from.</li>
+</ul>
+<p>You need the six labels in the middle to know what the counts mean. So they have a column even when
+every sample shares the value. <code>na</code> and <code>unknown</code> are not values, so a label that is <code>na</code> for every
+sample has no column. Any other label that is the same for every sample tells no samples apart, so
+it gets no column either. The reading's <code>assay</code> goes into <code>reading_assay</code>, because the table's own
+<code>assay</code> column holds the technology that the compile found.</p>
+<p>A cell shows the sample's level when the label is a factor, and otherwise the value in the reading's
+words. In <code>rna_type</code> and <code>sample_mark</code>, the label's fixed word comes before the words of the source,
+as in <code>ribosome_bound: EGFP-L10a pulldown</code>.</p>
 <p>The join never changes the manifest or its hash, and it never stops a compile. Each mismatch is a
 warning:</p>
 <ul>

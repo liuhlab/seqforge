@@ -1776,9 +1776,11 @@ into a study folder. <a href="../../guides/read-studies/">Read your own studies<
 the agent uses the <code>seqforge-study</code> skill for it.</p>
 <p>If you already have a study folder, name it in your request. The agent passes it as <code>--study</code>, and
 seqforge joins the reading into <code>sample_metadata.tsv</code> by each sample's BioSample accession. Each
-factor and each label that differs between samples gets a column. A sample the reading does not
-cover, or a reading row with no compiled sample, gives a warning and nothing more. The manifest does
-not change. A compile never starts the study chain.</p>
+factor and each label that differs between samples gets a column. So do six labels that say
+<a href="../../how-it-works/compiler/#joining-a-studys-reading">what the counts mean</a>, such as the kind of
+RNA and the cell type, even when every sample shares the value. A sample the reading does not cover,
+or a reading row with no compiled sample, gives a warning and nothing more. The manifest does not
+change. A compile never starts the study chain.</p>
 <h2 id="run-the-pipeline">Run the pipeline<a class="headerlink" href="#run-the-pipeline" title="Permanent link">&para;</a></h2>
 <p>seqforge does not submit jobs. The last thing it writes is the Snakefile, and you run it:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">cd</span><span class="w"> </span>seqforge/pipeline/&lt;the-folder-seqforge-named&gt;

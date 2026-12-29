@@ -2091,11 +2091,20 @@ supplementary file of GEO or of a paper. A label that only such a file gives is 
 <li><strong>A writing model lists the options.</strong> DeepSeek Flash (<code>deepseek/deepseek-flash</code>), with
    thinking on, reads the records and the papers. It lists the <strong>factors</strong>, the labels that the
    study varied on purpose, with their levels and baseline. It lists every value that each label
-   takes, each with a quote. It does not say which sample has which value. An answer that cannot
-   be used is asked for once more.</li>
+   takes, each with a quote, and names one library of each kind that a technology made. Apart from
+   those examples, it does not say which sample has which value. An answer that cannot be used is
+   asked for once more.</li>
 <li><strong>Jev answers every closed question.</strong> It says whether each factor was varied on purpose,
    which level is the baseline, and whether the levels are in order. Then, for each sample, it
-   picks the sample's level on each factor and its value on each label, from the writer's lists.</li>
+   picks the sample's level on each factor and its value on each label, from the writer's lists.
+   The <a href="../how-it-works/refusal/">refusal rule</a> reads six labels, and four of them have a default:
+   <code>rna_type</code>, <code>sample_mark</code>, <code>other_species</code> and <code>parental_copies</code>. Jev is asked about these four for
+   every sample, even when the writer lists nothing for them. Each fixed word is an answer, so Jev
+   can still find a point that the writer missed. A listed value of such a label says which record it
+   is quoted from, and answers with the same word share their probability. The question on <code>rna_type</code>
+   repeats the title of the sample, because the libraries made from the same cells share the text of
+   their protocols. For <code>other_species</code>, Jev judges each species that the GEO record or the writer
+   names beside the sample's own.</li>
 <li><strong>Some questions are asked twice.</strong> Whether a factor was varied is asked plain and negated.
    Its baseline, and each sample's level, are asked with the options in order and then reversed.
    Each sample's label values are asked once.</li>
@@ -2103,6 +2112,15 @@ supplementary file of GEO or of a paper. A label that only such a file gives is 
    character. A quote from a paper must be in the paper once each run of spaces and line breaks is
    one space. Jev then judges whether each found passage backs its claim, or speaks against it.
    A claim is <code>quoted</code> only from a found passage that backs it. Otherwise it is <code>inferred</code>.</li>
+<li><strong>Each quoted claim gets a quote that covers its sample.</strong> The writer gives each value one quote,
+   which can come from the record of another sample. For such a claim, Jev picks the line of the
+   sample's own record that says the value, and code quotes that line. When the record backs the
+   fixed word and not the listed text, such as another kind of tag, the claim keeps the word alone.
+   When no line says it, the claim becomes <code>unknown</code>, and its note names the value that was dropped.
+   Only a default stands, as <code>inferred</code>, because it rests on the record's silence. In a study with
+   tag libraries, Jev also picks the one that holds the tags of every other library, even when the
+   record of that library names no tags. The <code>sample_mark</code> is <code>unknown</code> when no answer has a
+   probability above 0.5, or when the picked library's own record does not say that it holds tags.</li>
 <li><strong>Code writes the reading.</strong> It drops a factor level that no sample is at, copies each sample's
    BioSample accession, and runs the format check.</li>
 </ol>
@@ -2169,7 +2187,7 @@ refuses while a pass holds the task.</p>
 </tr>
 <tr>
 <td>Refused</td>
-<td>The writer's answer cannot be used after one retry, the store holds no sequenced sample of the study, the writer lists more than 25 values for one label, or the reading fails the format check</td>
+<td>The writer's answer cannot be used after one retry, the store holds no sequenced sample of the study, the writer lists more than 25 values for one label, a pooled library has more than 25 tag libraries to choose from, or the reading fails the format check</td>
 <td>None. <code>write-reading</code> prints the reason</td>
 </tr>
 <tr>
@@ -2180,8 +2198,10 @@ refuses while a pass holds the task.</p>
 </tbody>
 </table>
 <p>A question asked once is one of these: a sample's value on a label, a label with no listed value,
-where the libraries' material came from, whether a factor's levels are in order, a passage check,
-a tie, or a term pick. When Jev leaves one unanswered, its claim is <code>unknown</code> with no probability.</p>
+whether another species is in a library, where the libraries' material came from, whether a factor's
+levels are in order, a passage check, a tie, a term pick, the line of a sample's record that backs a
+claim, or the library that holds another's tags. When Jev leaves one unanswered, its claim is
+<code>unknown</code> with no probability.</p>
 <h2 id="4-check-the-reading">4. Check the reading<a class="headerlink" href="#4-check-the-reading" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>seqforge<span class="w"> </span>study<span class="w"> </span>check-reading<span class="w"> </span>&lt;folder&gt;/&lt;ID&gt;/reading.yaml
 </code></pre></div>
@@ -2193,6 +2213,8 @@ installed, because liulab-data's vocabularies judge each ontology id.</p>
 <li>every sample has every label;</li>
 <li>every claim says how it is backed, in exactly one way;</li>
 <li>every passage that a claim cites, for it or against it, is in the file;</li>
+<li>every quoted claim cites at least one passage that covers its sample, and never another sample's
+  record alone;</li>
 <li>a file that writes an ontology id names where its ids came from, and each id is from its label's
   vocabulary.</li>
 </ul>
@@ -2216,7 +2238,7 @@ the command runs. No file stores them, so a relation is never out of date with i
 <tr>
 <td>Replicates</td>
 <td><code>replicates</code></td>
-<td>Samples with the same assay, the same target, the same control type and the same level of every factor.</td>
+<td>Samples with the same assay, the same kind of RNA, the same target, the same control type and the same level of every factor. Two versions of one technology, such as 10x 3' v2 and v3, are the same assay.</td>
 </tr>
 <tr>
 <td>Contrasts</td>
