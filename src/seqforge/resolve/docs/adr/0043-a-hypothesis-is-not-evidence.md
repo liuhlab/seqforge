@@ -7,6 +7,10 @@ separating a call the data made from one the paperwork made. A hypothesis theref
 evidential effects and three control-flow ones: it widens the scored pool, it breaks a
 processing-divergent tie, and it is the asserted side of conflict detection. One that names the
 winner settles such a tie at rung 0 on an `asserted` basis and raises a `resolved` conflict; one
-naming only its family keeps the byte rung, because the bytes still chose the leaf.
+naming only its family keeps the byte rung, because the bytes still chose the leaf. One naming a
+technology off the **Support list** can stop a library and never choose one, also when an operator
+asserts it. The KB reads Smart-seq3xpress as Smart-seq3, so its claim would break a tie for a library
+that seqforge does not take, and the resolver asks a person instead. Dropping such a claim in silence lost: a claim is also what stops a library
+whose reads disagree with it, and more libraries passed without it than with it.
 
 **Status.** Absorbs ADR-0040 — how a tie the prose broke is recorded.

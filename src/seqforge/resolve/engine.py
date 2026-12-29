@@ -18,7 +18,7 @@ from typing import Literal, TypeVar
 from pydantic import BaseModel
 
 from ..io import DEFAULT_REGISTRY, OnlistNotAvailable, OnlistRegistry
-from ..kb import KB_VERSION, load_all_specs
+from ..kb import KB_VERSION, load_all_specs, misread_technology
 from ..kb.match import carries, resolve_chemistry, resolve_chemistry_id
 from ..kb.schema import Spec
 from ..models.assertion import Assertion
@@ -41,6 +41,7 @@ from .cache import Cache, dataset_id, resume_key
 from .escalate import (
     _THETA,
     _barcode_read_id,
+    ask_about_technology,
     escalate,
     guard_bulk_win,
     is_sample_index,
@@ -137,6 +138,13 @@ def chemistry_hypothesis(
     compiler's with nothing. A benchmark that reduces differently from production is measuring the
     benchmark; there is one reduction and both callers make it.
 
+    **A technology off the support list is a question.** The KB reads "Smart-seq3xpress" as Smart-seq3,
+    so a claim of it would break a tie for a library that seqforge does not take. When a claim's value
+    or its quote names such a technology, the hypothesis is that text and the resolver asks a person. The
+    quote counts because a model may answer with the entry's id for that text. One claim is enough,
+    whatever the others say: they can be about other libraries, and a library let through in error has
+    numbers that look normal.
+
     **An unverified claim is not a claim** (R2). `verify_drafts` sets both flags itself, so a harvest
     run cannot arrive here unverified — but `manifest fill --assertions <file>` parses that file
     straight into `Assertion`s with no flag check, and this is a public function now. A claim whose
@@ -160,11 +168,20 @@ def chemistry_hypothesis(
     selector cannot be dropped by a record — no guard states that, the call graph does. A hint is what
     this rule is entitled to withhold, and an operator override is not a hint.
     """
-    values = {
-        a.value
+    claims = [
+        a
         for a in assertions
         if a.field == "library.chemistry" and a.span_verified and a.entailment_ok
-    }
+    ]
+    off_list = [
+        text
+        for claim in claims
+        for text in (claim.value, claim.span.quote)
+        if misread_technology(text) is not None
+    ]
+    if off_list:
+        return Hypothesis(value=min(off_list), id="harvest", confidence=0.9)
+    values = {claim.value for claim in claims}
     if len(values) != 1:
         return None
     value = next(iter(values))
@@ -369,8 +386,13 @@ def resolve_dataset(
     hid = hypothesis.id if hypothesis else None
     hconf = hypothesis.confidence if hypothesis else 0.0
     esc = escalate(evaluations, observations, kb_specs, hv, hid, hconf)
+    # The KB reads such a name as an entry, so it may stop a library, as when only the text says that a
+    # barcode read is missing, and it may not choose one. An operator's assertion is held to the same.
+    off_list = misread_technology(hv) if hv is not None else None
+    if off_list and not esc.blockers:
+        esc = escalate(evaluations, observations, kb_specs, None, None, 0.0)
     heads = {wp.observation.file.sha256: (wp.observation, wp.seqs) for wp in wps}
-    operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID else None
+    operator_value = hv if hid == OPERATOR_HYPOTHESIS_ID and not off_list else None
     described = records_describing([o.file for o in observations], records)
     # The guard reads every file the manifest will seat, a surplus lane included. Both are built
     # here and passed in because the guard's module sits below this one and cannot import it.
@@ -378,6 +400,8 @@ def resolve_dataset(
     seated = index_tagged_roles(top, observations) if top is not None else {}
     lanes = lane_groups([o.file for o in observations])
     esc = guard_bulk_win(esc, kb_specs, heads, seated, lanes, operator_value, hconf, described)
+    if off_list:
+        esc = ask_about_technology(esc, off_list)
 
     result = ResolveResult(
         dataset_id=ds_id,

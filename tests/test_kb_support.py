@@ -102,6 +102,28 @@ def test_every_spelling_finds_its_own_home() -> None:
     assert astray == {}
 
 
+def test_a_name_that_reads_as_an_entry_is_found_in_a_sentence() -> None:
+    """A row can stop a library and never lets one through, also when its name reads as an entry.
+
+    The KB reads "Smart-seq3xpress" as Smart-seq3, so a claim of it passed as that entry. A row added
+    later whose name holds an alias has to be found too. A sentence can also mention the technology of
+    another library, and its words can hold a name by chance, so no other row is searched there.
+    """
+    misread = {
+        wording: row.name
+        for row in support.technology_names()
+        for wording in (row.name, *row.spellings)
+        if kb.resolve_chemistry_id(wording) is not None
+    }
+    assert misread["Smart-seq3xpress"] == "Smart-seq3xpress"
+    found = {w: kb.misread_technology(f"Libraries were made with {w}, as before.") for w in misread}
+    assert found == misread
+    both = "single-cell combinatorial indexing RNA-seq (SPLiT-seq)"
+    assert kb.misread_technology(both) == "sci-RNA-seq", "an extra question beats a missed library"
+    assert kb.misread_technology("10x 5' v2, with V(D)J libraries of the same cells") is None
+    assert kb.misread_technology("Smart-seq3 libraries, pooled on one Flex lane") is None
+
+
 @pytest.mark.parametrize(
     ("path", "change", "says"),
     [

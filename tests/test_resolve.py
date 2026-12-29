@@ -2834,16 +2834,21 @@ def test_ont_unsupported_technology_is_refused_not_guessed(tmp_path: Path) -> No
 def _chem_assertion(
     value: str,
     *,
+    quote: str | None = None,
     field: str = "library.chemistry",
     span_verified: bool = True,
     entailment_ok: bool = True,
 ) -> m.Assertion:
-    """An assertion carrying ``value`` on ``field``, verified unless a flag is turned off."""
+    """An assertion carrying ``value`` on ``field``, verified unless a flag is turned off.
+
+    The quote is the value itself unless ``quote`` gives the sentence that the value was read from.
+    """
+    quote = value if quote is None else quote
     return m.Assertion(
         id=f"a-{field}-{value}",
         field=field,
         value=value,
-        span=m.SourceSpan(doc_sha256="0" * 64, quote=value, char_start=0, char_end=len(value)),
+        span=m.SourceSpan(doc_sha256="0" * 64, quote=quote, char_start=0, char_end=len(quote)),
         span_verified=span_verified,
         entailment_ok=entailment_ok,
         llm_confidence=0.9,
@@ -2859,6 +2864,11 @@ def _chem_assertion(
         pytest.param(["10x 5'", "10x 5'"], "10x 5'", id="two-documents-one-answer"),
         pytest.param(["10x-3p-gex-v2", "10x-3p-gex-v3"], None, id="two-answers-steers-nothing"),
         pytest.param(["bulk-rnaseq", "10x-3p-gex-v3", "bulk-rnaseq"], None, id="majority"),
+        pytest.param(
+            ["10x-3p-gex-v3", "Smart-seq3xpress"],
+            "Smart-seq3xpress",
+            id="off-the-support-list-is-never-outvoted",
+        ),
     ],
 )
 def test_chemistry_hypothesis_is_agreement_or_nothing(
@@ -2875,6 +2885,9 @@ def test_chemistry_hypothesis_is_agreement_or_nothing(
     A MAJORITY is not agreement either. Two experiments describing two protocols is a real dataset,
     and one dataset-level hypothesis would steer both — half of them wrongly. Dropping it costs only
     a hint: the bytes still decide.
+
+    A technology off the support list is the exception. It steers nothing and asks a person, so one
+    claim of it is enough, and dropping it would cost the question.
     """
     got = chemistry_hypothesis([_chem_assertion(v) for v in values])
     if expected is None:
@@ -3050,6 +3063,88 @@ def test_a_single_cell_record_declines_the_hint_rather_than_blocking(tmp_path: P
     assert out.result.conflicts == []
     assert out.result.blockers == []
     assert out.exit_code() == 0
+
+
+@pytest.mark.parametrize(
+    ("entry", "value", "quote", "named"),
+    [
+        pytest.param(
+            "smartseq3",
+            "Smart-seq3xpress",
+            "Smart-seq3xpress",
+            "Smart-seq3xpress",
+            id="the-claim-would-break-a-tie",
+        ),
+        pytest.param(
+            "smartseq3",
+            "smartseq3",
+            "Libraries were prepared with Smart-seq3xpress.",
+            "Smart-seq3xpress",
+            id="only-the-quote-holds-the-name",
+        ),
+        pytest.param(
+            "bd-rhapsody-wta",
+            "BD Rhapsody Targeted",
+            "the BD Rhapsody Targeted mRNA kit",
+            "BD Rhapsody Targeted",
+            id="the-reads-would-pass-on-their-own",
+        ),
+    ],
+)
+def test_a_technology_off_the_support_list_asks_a_person_and_never_passes_as_its_namesake(
+    tmp_path: Path, entry: str, value: str, quote: str, named: str
+) -> None:
+    """The table of names can stop a library and never lets one through, whatever the reads say.
+
+    Its name holds the name of an entry, so the KB reads "Smart-seq3xpress" as Smart-seq3. Such a claim
+    broke the tie that Smart-seq3 reads leave, and the library compiled with no warning. The reads
+    of a BD Rhapsody Targeted panel are those of the whole-transcriptome kit, so there the text is
+    the only sign. The text can also be about another library, so the resolver asks a person, and an
+    operator's assertion of an entry answers: the same reads then pass. Asserting the refused name
+    itself is no answer.
+    """
+    spec = kb.load_spec(entry)
+    paths = []
+    for mate, seqs in zip(
+        ("R1", "R2"), kb.generate_reads(spec, n=600, seed=0).values(), strict=True
+    ):
+        paths.append(tmp_path / f"lib_{mate}.fastq.gz")
+        write_fastq_gz(paths[-1], seqs)
+    registry = registry_for(spec)
+
+    claimed = chemistry_hypothesis([_chem_assertion(value, quote=quote)])
+    asked = resolve_dataset(paths, registry=registry, hypothesis=claimed, use_cache=False)
+    assert asked.exit_code() == 4
+    [question] = [q for q in asked.result.questions if q.id == "q-technology-not-on-list"]
+    assert named in question.prompt
+    assert entry in question.options
+    assert asked.result.conflicts == [], "the claim settled nothing on its way to the question"
+
+    operator = Hypothesis(value=entry, id="operator", confidence=1.0)
+    answered = resolve_dataset(paths, registry=registry, hypothesis=operator, use_cache=False)
+    assert answered.exit_code() == 0
+    assert answered.result.candidates[0].technology == entry
+
+    same_name = Hypothesis(value=named, id="operator", confidence=1.0)
+    again = resolve_dataset(paths, registry=registry, hypothesis=same_name, use_cache=False)
+    assert again.exit_code() == 4
+
+
+def test_a_name_off_the_support_list_still_stops_a_library_with_no_barcode_read(
+    tmp_path: Path,
+) -> None:
+    """A claim that may steer nothing can still refuse: only the text says a barcode read is missing.
+
+    The question alone would offer bulk RNA-seq, the one entry that fits a single cDNA file.
+    """
+    spec = kb.load_spec("splitseq")
+    cdna = kb.generate_reads(spec, n=600, seed=0)["cdna"]
+    path = tmp_path / "lib_R1.fastq.gz"
+    write_fastq_gz(path, cdna)
+    claimed = chemistry_hypothesis([_chem_assertion("single-cell combinatorial indexing RNA-seq")])
+    out = resolve_dataset([path], registry=registry_for(spec), hypothesis=claimed, use_cache=False)
+    assert [b.code for b in out.result.blockers] == [BlockerCode.MISSING_TECHNICAL_READ]
+    assert out.result.questions == []
 
 
 def test_metadata_v2_vs_reads_v3_resolves_to_v3_at_the_leaf(tmp_path: Path) -> None:

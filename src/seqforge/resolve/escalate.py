@@ -897,6 +897,32 @@ def _guard_question(winner: str, reasons: list[GuardReason]) -> Question:
     )
 
 
+def ask_about_technology(esc: Escalation, technology: str) -> Escalation:
+    """Ask a person when the hypothesis names a ``technology`` that is not on the support list.
+
+    The reads cannot answer: they can look like those of a technology that seqforge takes, and the
+    text can be about another library of the study. A library that is refused already gets no question.
+    """
+    if esc.blockers:
+        return esc
+    options = next((q.options for q in esc.questions), [esc.candidates[0].technology])
+    question = Question(
+        id="q-technology-not-on-list",
+        field="library.chemistry",
+        prompt=(
+            f"The text or `--assert-chemistry` names {technology}, which is not on the support "
+            f"list. The reads of this library look like {' or '.join(options)}. If the library is "
+            f"{technology}, leave its files out of the run. If the name is about another library, "
+            "pass `--assert-chemistry` with one of the options. That answer holds for every library "
+            "in the run, so compile libraries of different technologies in separate runs."
+        ),
+        options=options,
+        decidable_by=["user"],
+        rung=7,
+    )
+    return replace(esc, questions=[*esc.questions, question], rung_reached=7, winner=None)
+
+
 def _guard_settled_conflict(top: Candidate, reason: GuardReason, confidence: float) -> Conflict:
     """A reason an assertion naming the winner overruled, kept so the artifact says who did."""
     return Conflict(

@@ -196,6 +196,10 @@ Barcode-list matches come last.
 A paper's claim about the chemistry is only a hint. It can break a tie the bytes cannot. If the paper and
 the bytes disagree, seqforge asks you.
 
+seqforge also asks you when the paper names a technology that it does not process and that name holds
+the name of one that it does. Smart-seq3xpress, for example, reads like Smart-seq3. If the paper is
+about another library, answer with `--assert-chemistry` and the id of an entry.
+
 ## How an entry is aligned
 
 Each entry names the pipeline that aligns it:
