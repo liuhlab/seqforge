@@ -181,6 +181,7 @@ def test_the_precise_run_id_formula_is_written_once() -> None:
         ("bounds", ("study", "check-bounds")),
         ("reading", ("study", "check-reading")),
         ("manifest", ("manifest", "validate")),
+        ("library-verdicts", ("verdicts", "validate")),
     ],
 )
 def test_the_full_example_of_a_format_page_passes_its_check(

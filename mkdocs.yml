@@ -69,6 +69,7 @@ nav:
       - The bounds file: formats/bounds.md
       - The reading file: formats/reading.md
       - The manifest file: formats/manifest.md
+      - The verdict file: formats/library-verdicts.md
       - Files from the hand work: hand-work-files.md
       - Knowledge base:
           - Overview: kb/index.md
