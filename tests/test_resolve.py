@@ -2843,16 +2843,15 @@ def _chem_assertion(
     """An assertion carrying ``value`` on ``field``, verified unless a flag is turned off.
 
     The quote is the value itself unless ``quote`` gives another. ``sentence`` is the one that the
-    quote stands in; a harvest from before claims carried it has none.
+    quote stands in, and an older claims file has none.
     """
     quote = value if quote is None else quote
     return m.Assertion(
         id=f"a-{field}-{value}",
         field=field,
         value=value,
-        span=m.SourceSpan(
-            doc_sha256="0" * 64, quote=quote, context=sentence, char_start=0, char_end=len(quote)
-        ),
+        span=m.SourceSpan(doc_sha256="0" * 64, quote=quote, char_start=0, char_end=len(quote)),
+        sentence=sentence,
         span_verified=span_verified,
         entailment_ok=entailment_ok,
         llm_confidence=0.9,
@@ -2930,6 +2929,19 @@ def test_an_unverified_claim_steers_nothing(span_verified: bool, entailment_ok: 
     got = chemistry_hypothesis([_chem_assertion("10x-3p-gex-v3"), bad])
     assert got is not None
     assert got.value == "10x-3p-gex-v3"
+
+
+def test_a_context_that_a_model_wrote_stops_nothing() -> None:
+    """Only text that code found in the document can say that a library is another one.
+
+    An older claims file can hold a ``span.context`` that a model wrote and nothing checked. It still
+    loads, and an invented V(D)J in it stopped a supported library.
+    """
+    claim = _chem_assertion("10x-5p-gex-v2", quote="Chromium Next GEM Single Cell 5' Kit v2")
+    claim.span.context = "The same kit made the V(D)J libraries."
+    got = chemistry_hypothesis([claim])
+    assert got is not None
+    assert got.off_list == ()
 
 
 def _experiment_record(library_source: str | None) -> ArchiveRecord:

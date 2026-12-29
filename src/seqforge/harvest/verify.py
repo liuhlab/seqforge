@@ -245,16 +245,17 @@ def verify_drafts(
                 span=SourceSpan(
                     doc_sha256=draft.span.doc_sha256,
                     quote=draft.span.quote,
+                    context=draft.span.context,
                     char_start=start,  # computed by code, never by the model
                     char_end=end,
-                    # ...and so is the sentence around it. The prompt asks for the shortest quote, and
-                    # what a quote leaves out can say that the library is another one.
-                    context=_sentence_at(doc.text, start, end),
                     # ...and the page the offset falls on, same discipline: code reads it off the
                     # document's page index, the model's value (if any) is discarded. None unless it
                     # is a PDF, where "p.4" is a real, checkable location.
                     page=page_for_offset(doc.pages, start),
                 ),
+                # The prompt asks for the shortest quote, and what a quote leaves out can say that the
+                # library is another one.
+                sentence=_sentence_at(doc.text, start, end),
                 span_verified=True,
                 entailment_ok=True,
                 llm_confidence=draft.llm_confidence,
@@ -265,9 +266,9 @@ def verify_drafts(
 
 
 #: Between two sentences: after a full stop and before a capital letter, or at a paragraph break. In
-#: doubt the sentence runs on, as at "cat. no. 1000263" and "et al. 2019", because a longer one can
+#: doubt the sentence runs on, as at "Cat. No. 1000263" and "et al. 2019", because a longer one can
 #: only ask a person more often.
-_SENTENCE_BREAK = re.compile(r"(?<=\.)\s+(?=[A-Z])|\n+")
+_SENTENCE_BREAK = re.compile(r"(?<=\.)\s+(?!N[oO]s?\b)(?=[A-Z])|\n+")
 
 
 def _sentence_at(text: str, start: int, end: int) -> str:

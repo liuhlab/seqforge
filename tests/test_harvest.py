@@ -334,21 +334,16 @@ def test_a_claim_carries_the_sentence_that_its_quote_stands_in(tmp_path: Path, t
     """The model quotes as little as it can, so code keeps the sentence that the quote was cut from.
 
     What a quote leaves out can say that the library is another one: here the same kit also made
-    V(D)J libraries. A catalogue number does not end the sentence. What the model sends as the
-    context is discarded, because nothing has checked it.
+    V(D)J libraries. A catalogue number does not end the sentence.
     """
-    sentence = "Chromium Single Cell 5' Kit v2 (cat. no. 1000263) made the RNA and V(D)J libraries."
+    sentence = "Chromium Single Cell 5' Kit v2 (Cat. No. 1000263) made the RNA and V(D)J libraries."
     nd = _doc(tmp_path, text.format(sentence))
-    span = SourceSpan(
-        doc_sha256=nd.doc_sha256,
-        quote="Chromium Single Cell 5' Kit v2",
-        context="Only RNA libraries were made.",
-    )
+    span = SourceSpan(doc_sha256=nd.doc_sha256, quote="Chromium Single Cell 5' Kit v2")
     draft = AssertionDraft(
         field="library.chemistry", value="10x-5p-gex-v2", span=span, llm_confidence=0.9
     )
     [claim] = verify_drafts([draft], [nd], extractor=EXTRACTOR).assertions
-    assert claim.span.context == sentence
+    assert claim.sentence == sentence
 
 
 def test_what_harvest_writes_to_a_workspace_reads_back_through_harvest(tmp_path: Path) -> None:

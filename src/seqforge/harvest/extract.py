@@ -606,8 +606,8 @@ def _anchor(draft: AssertionDraft, doc: NormalizedDoc) -> AssertionDraft:
             "span": SourceSpan(
                 doc_sha256=doc.doc_sha256,
                 quote=draft.span.quote,
-                # the offsets and the context stay None here on purpose: `verify` takes them from the
-                # real text
+                context=draft.span.context,
+                # offsets stay None here on purpose: `verify` computes them from the real text
             )
         }
     )

@@ -146,9 +146,9 @@ def chemistry_hypothesis(
     and "10x 5' V(D)J" as 10x 5', so a claim of either would break a tie for a library that seqforge
     does not take. The table of names tells them apart, and :attr:`Hypothesis.off_list` carries what it
     finds. The quote is looked up too, because a model answers such text with the entry's id, and so is
-    the sentence around it, because a model quotes as little as it can. One claim is enough, whatever
-    the others say: they can be about other libraries, and a library let through in error has numbers
-    that look normal.
+    the sentence that code cut around it, because a model quotes as little as it can. One claim is
+    enough, whatever the others say: they can be about other libraries, and a library let through in
+    error has numbers that look normal.
 
     **An unverified claim is not a claim** (R2). `verify_drafts` sets both flags itself, so a harvest
     run cannot arrive here unverified — but `manifest fill --assertions <file>` parses that file
@@ -178,7 +178,7 @@ def chemistry_hypothesis(
         for a in assertions
         if a.field == "library.chemistry" and a.span_verified and a.entailment_ok
     ]
-    texts = {t for c in claims for t in (c.value, c.span.quote, c.span.context) if t}
+    texts = {t for c in claims for t in (c.value, c.span.quote, c.sentence) if t}
     off_list = _off_the_support_list(texts)
     values = {claim.value for claim in claims}
     value = next(iter(values)) if len(values) == 1 else None

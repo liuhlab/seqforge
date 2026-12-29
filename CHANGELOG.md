@@ -183,7 +183,7 @@ release's git tag (`v2026.7.1` is version `2026.7.1`), which hatch-vcs reads at 
   that the quote stands in. If the library is not of that technology, answer with
   `--assert-chemistry` and the id of an entry. A study with V(D)J libraries often has 10x 5'
   expression libraries too, and its text can raise the question for both. `assertions.json` now holds
-  that sentence, as `span.context` of each claim. A file from before has none, so run
+  that sentence, as `sentence` of each claim. A file from before has none, so run
   `harvest extract` again before `manifest fill --assertions`. The prompt did not change, so the
   gateway's cache still answers. `RESOLVE_VERSION` is now 2026.12.8.
 - A recipe that names the wrong genome is now refused for seven more species: rat `GRCr8`, fruit fly

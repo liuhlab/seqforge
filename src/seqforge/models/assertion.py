@@ -25,9 +25,6 @@ class SourceSpan(BaseModel):
 
     doc_sha256: str
     quote: str
-    #: The sentence of the document that the quote stands in. Code-owned like the offsets: ``verify``
-    #: writes it, and what the model sends is discarded. This is a comment because the prompt holds
-    #: the docstring, so a word there changes what every model is asked.
     context: str | None = None
     char_start: int | None = None
     char_end: int | None = None
@@ -65,6 +62,9 @@ class Assertion(BaseModel):
     field: str
     value: str
     span: SourceSpan
+    #: The sentence of the document that the quote stands in, cut by ``verify``. An older claims file
+    #: has none. Not ``span.context``, which a model wrote and nothing checked.
+    sentence: str | None = None
     span_verified: bool = False
     entailment_ok: bool = False
     llm_confidence: Confidence

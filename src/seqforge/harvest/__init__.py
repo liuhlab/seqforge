@@ -17,8 +17,8 @@ enforced there, not in the prompt. A prompt asks; only code refuses.
 from __future__ import annotations
 
 #: CalVer YYYY.M.PATCH; bumped when harvest semantics change. Folded into artifact cache keys.
-#: 2026.12.0: each claim carries the sentence that its quote stands in; a claim from a cached harvest
-#: from before has none, so the resolver sees only its quote.
+#: 2026.12.0: each claim carries the sentence that its quote stands in; a cached harvest from before
+#: has none, so the resolver sees only the quote.
 #: 2026.11.1: accession numbers are no longer asked, and a draft that offers one is refused as a
 #: field that is not permitted; a cached harvest from before still holds such claims.
 #: 2026.11.0: the nine sample attributes are no longer asked, so sample and run records leave the send
