@@ -166,19 +166,24 @@ def _species_reasons(facts: DecidingFacts, entries: set[str]) -> dict[str, Reaso
     """The reasons about the species of a library that can still be any of ``entries``."""
     given: dict[str, Reason] = {}
     names = set(facts.species)
-    if names and names.isdisjoint(row.name for row in support_list().species):
+    listed = {row.name for row in support_list().species}
+    if names and names.isdisjoint(listed):
         given["species_not_on_list"] = Reason(species=facts.species[0])
     elif len(names) != 1 or facts.other_species == "unknown":
         given["species_unclear"] = Reason()
     others = set() if isinstance(facts.other_species, str) else set(facts.other_species)
-    # What the library holds, by each version of its own species. When no source names that one, two
-    # others are still two species. The reason needs both names, so one other gives only a question.
-    versions = [{own, *others} for own in names] or [others]
-    together = [held for held in versions if len(held) > 1]
-    if together and not any(
-        set(reference.species) in together and not entries.isdisjoint(reference.entries)
+    # The library's own species is one of these. When no source names it, two others are still two
+    # species. The reason needs both names, so one other alone gives only a question.
+    own = names or others
+    held = [version for one in own if len(version := {one, *others}) > 1]
+    references = [
+        set(reference.species)
         for reference in support_list().combined_references
-    ):
+        if not entries.isdisjoint(reference.entries)
+    ]
+    # A reference helps only a version whose own species can be one from the table.
+    possible = own & listed or own
+    if held and not any(version in references and version & possible for version in held):
         given["two_species"] = Reason(species=sorted(names | others))
     return given
 
