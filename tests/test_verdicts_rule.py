@@ -7,6 +7,8 @@ the two pages that state the rule and from the cases that those pages leave out.
 from __future__ import annotations
 
 import re
+from functools import cache
+from itertools import combinations, product
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -455,6 +457,18 @@ EDGES = [
         "refuse",
         {"two_species": [HUMAN, MOUSE]},
     ),
+    Case(
+        "E. coli with worm, Smart-seq3",
+        _facts("Smart-seq3", species=E_COLI, other_species=[WORM], reads=("smartseq3",)),
+        "refuse",
+        {"species_not_on_list": E_COLI},
+    ),
+    Case(
+        "worm in the library, and the sources name E. coli or human as its own species",
+        _facts("Smart-seq3", species=[E_COLI, HUMAN], other_species=[WORM], reads=("smartseq3",)),
+        "refuse",
+        {"two_species": [WORM, E_COLI, HUMAN]},
+    ),
     # Marks, parental copies, and several points at once.
     Case(
         "two marks in one library",
@@ -532,6 +546,40 @@ def test_the_reads_never_undo_a_refusal() -> None:
 
     assert refused
     assert [case.name for case in refused if _found(case.facts)["verdict"] != "refuse"] == []
+
+
+@pytest.mark.parametrize(("assay", "entry"), [("RNA-Seq", BULK), ("Smart-seq3", ("smartseq3",))])
+def test_the_species_is_asked_for_only_when_an_answer_leads_to_processing(
+    assay: str, entry: tuple[str, ...]
+) -> None:
+    """Every small set of names is tried, because an example shows only a case that someone thought of.
+
+    One species is not in the table, *E. coli* is only in a combined reference, and only the Smart-seq3
+    pipeline can use that reference.
+    """
+
+    @cache
+    def verdict(own: tuple[str, ...], others: tuple[str, ...]) -> str:
+        found = _found(_facts(assay, species=[*own], other_species=[*others], reads=entry))
+        return str(found["verdict"])
+
+    names = (HUMAN, WORM, E_COLI, "Danio kerri")
+    few = [some for size in range(3) for some in combinations(names, size)]
+    wrong = []
+    for own, others in product(few, few):
+        # One name settles the point. One other species and no own is asked about on purpose, because
+        # `two_species` needs both names.
+        if len(own) == 1 or (not own and len(others) == 1):
+            continue
+        answers = []
+        for one in own or names:
+            rest = tuple(name for name in others if name != one)
+            # An own species that is also listed as the other one leaves the second to another name.
+            seconds = [rest] if rest or not others else [(name,) for name in own if name != one]
+            answers += [verdict((one,), second) for second in seconds]
+        if verdict(own, others) != ("ask" if "process" in answers else "refuse"):
+            wrong.append((own, others, verdict(own, others)))
+    assert wrong == []
 
 
 def test_each_answer_is_an_entry_that_the_verdict_file_takes() -> None:
