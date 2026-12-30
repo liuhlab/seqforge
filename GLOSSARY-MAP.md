@@ -39,8 +39,9 @@ Nothing here redefines them.
 
 ## The verdict file's words
 
-`verdicts/` holds the verdict file's format and its check. **Verdict**, **Refusal** and **Reason** are
-in the shared kernel below. The file's other words come from two contexts: **Passage** from
+`verdicts/` holds the rule that gives a library its verdict, and the verdict file's format and its
+check. **Deciding fact**, **Verdict**, **Refusal** and **Reason** are in the shared kernel below. The
+file's other words come from two contexts: **Passage** from
 [Study](./src/seqforge/study/GLOSSARY.md), and **Technology** and **Support list** from
 [Knowledge base](./src/seqforge/kb/GLOSSARY.md).
 
@@ -60,7 +61,7 @@ in the shared kernel below. The file's other words come from two contexts: **Pas
 
 ## Shared kernel
 
-Sixteen words every context uses. Anything defined here is not redefined in a context file.
+Seventeen words every context uses. Anything defined here is not redefined in a context file.
 
 **Evidenced**:
 The envelope every *interpretive* field travels in — `{value, basis, evidence, confidence, rung}`,
@@ -124,6 +125,12 @@ An ambiguity code has already narrowed to a closed list of options, addressed to
 Asked only where the answers are exclusive — an ambiguity whose every answer we can afford to emit
 is dissolved, not asked.
 _Avoid_: prompt, query, clarification, ask
+
+**Deciding fact**:
+What the rule needs to know about a library to give its **Verdict**, such as its technology or its
+species. It comes from a reading, from the reads or from a person.
+_Avoid_: label, metadata, evidence; and never a **Claim**, which is one statement of a reading with
+its quotes
 
 **Verdict**:
 What seqforge concludes about one library: process, ask or refuse. It judges the library as it was
