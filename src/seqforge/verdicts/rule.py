@@ -172,8 +172,8 @@ def _species_reasons(facts: DecidingFacts, entries: set[str]) -> dict[str, Reaso
     elif len(names) != 1 or facts.other_species == "unknown":
         given["species_unclear"] = Reason()
     others = set() if isinstance(facts.other_species, str) else set(facts.other_species)
-    # The library's own species is one of these. When no source names it, two others are still two
-    # species. The reason needs both names, so one other alone gives only a question.
+    # `own` is what the library's own species can be. When no source names it, two others are still
+    # two species. The reason needs both names, so one other alone gives only a question.
     own = names or others
     held = [version for one in own if len(version := {one, *others}) > 1]
     references = [
@@ -181,9 +181,10 @@ def _species_reasons(facts: DecidingFacts, entries: set[str]) -> dict[str, Reaso
         for reference in support_list().combined_references
         if not entries.isdisjoint(reference.entries)
     ]
-    # A reference helps only a version whose own species can be one from the table.
-    possible = own & listed or own
-    if held and not any(version in references and version & possible for version in held):
+    # A reference helps only when the own species is in the table too. When none of them is, that has
+    # its own reason above, and here only the pair counts.
+    own_listed = own & listed or own
+    if held and not any(version in references and version & own_listed for version in held):
         given["two_species"] = Reason(species=sorted(names | others))
     return given
 
