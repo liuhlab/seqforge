@@ -206,7 +206,7 @@ REFUSAL_PAGE = [
     ),
 ]
 
-#: The examples of `docs/kb/index.md`. One row there names no study.
+#: The examples of `docs/kb/index.md`. One row there names no study, and two are on both pages.
 KB_PAGE = [
     Case("GSE234962", _facts("10x 3' v3", species=WORM, reads=TENX_3P_V3), "process"),
     Case("", _facts("RNA-Seq", reads=BULK), "process"),
@@ -224,18 +224,7 @@ KB_PAGE = [
         "refuse",
         {"technology_not_on_list": "sci-fate"},
     ),
-    Case(
-        "GSE126954",
-        _facts("10X Genomics v2 chemistry", species=WORM, reads=TENX_V2),
-        "ask",
-        {"technology_unclear": None},
-    ),
-    Case(
-        "GSE222638",
-        _facts("RiboTag", "RIP-Seq", rna_type="ribosome_bound", reads=BULK),
-        "ask",
-        {"technology_unclear": None},
-    ),
+    *(case for case in REFUSAL_PAGE if case.name in ("GSE126954", "GSE222638")),
 ]
 
 
@@ -452,6 +441,14 @@ EDGES = [
         "refuse",
         {"two_species": [WORM, E_COLI]},
     ),
+    Case(
+        "human with mouse, Smart-seq3, and the sources differ about which one is its own",
+        _facts(
+            "Smart-seq3", species=[HUMAN, MOUSE], other_species=[HUMAN, MOUSE], reads=("smartseq3",)
+        ),
+        "refuse",
+        {"two_species": [HUMAN, MOUSE]},
+    ),
     # Marks, parental copies, and several points at once.
     Case(
         "two marks in one library",
@@ -557,7 +554,7 @@ def test_each_answer_is_an_entry_that_the_verdict_file_takes() -> None:
 
 
 def test_every_mark_that_a_reading_can_name_refuses_the_library() -> None:
-    """A mark without a reason would be ignored, and its samples would be counted as one."""
+    """A mark without a reason is an error, so no library that a reading marks so could get a verdict."""
     marks = label_row("sample_mark").words
     assert marks
     for mark in marks:

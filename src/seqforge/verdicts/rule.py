@@ -91,8 +91,8 @@ def verdict_for(facts: DecidingFacts) -> Library:
     taking = [line for line in lines if _takes(line, facts.rna_type)]
     # Without a wording, the kind of RNA alone says which lines are left.
     said = [[line for line in one.lines if line in taking] for one in named] or [taking]
-    agreed = [line for line in lines if all(line in one for one in said)]
-    by_records = agreed or [line for line in lines if any(line in one for one in said)]
+    agreed = [line for line in lines if all(line in some for some in said)]
+    by_records = agreed or [line for line in lines if any(line in some for some in said)]
     # What the other reads fit says nothing once a read is missing.
     reads = None if facts.read_missing else facts.reads
     left = [line for line in by_records if _fits(line, reads)]
@@ -142,24 +142,24 @@ def _technologies(wordings: list[str]) -> list[Technology]:
     The archive files most libraries under that word, so it contradicts nothing.
     """
     found = [lookup_technology(wording) for wording in wordings]
-    return [one for one in found if not _names_nothing(one)] or found
+    return [technology for technology in found if _tells_lines_apart(technology)] or found
 
 
-def _names_nothing(found: Technology) -> bool:
-    """Whether the name fits every line that takes RNA, as RNA-Seq does, and so tells none apart."""
-    return all(line in found.lines for line in support_list().lines if line.takes_rna)
+def _tells_lines_apart(technology: Technology) -> bool:
+    """Whether the name says more than RNA-Seq does, which fits every line that takes RNA."""
+    return not all(line in technology.lines for line in support_list().lines if line.takes_rna)
 
 
 def _name_not_on_list(
     facts: DecidingFacts, named: list[Technology], by_records: list[SupportLine]
 ) -> str:
     """The name of what the support list lacks, as a refusal gives it."""
-    if off_list := [one.name for one in named if not one.lines]:
+    if off_list := [technology.name for technology in named if not technology.lines]:
         return off_list[0]
     # The words for the RNA name what is missing only when no line takes that RNA.
     if facts.rna and not by_records:
         return lookup_technology(facts.rna).name
-    return next((one.name for one in named if not _names_nothing(one)), "unknown")
+    return next((one.name for one in named if _tells_lines_apart(one)), "unknown")
 
 
 def _species_reasons(facts: DecidingFacts, entries: set[str]) -> dict[str, Reason]:
@@ -170,15 +170,15 @@ def _species_reasons(facts: DecidingFacts, entries: set[str]) -> dict[str, Reaso
         given["species_not_on_list"] = Reason(species=facts.species[0])
     elif len(names) != 1 or facts.other_species == "unknown":
         given["species_unclear"] = Reason()
-    others = set() if isinstance(facts.other_species, str) else {*facts.other_species} - names
-    # The reason has both names, so without the library's own species there is only the question.
-    if names and others:
-        together = [{own, *others} for own in names]
-        if not any(
-            set(reference.species) in together and not entries.isdisjoint(reference.entries)
-            for reference in support_list().combined_references
-        ):
-            given["two_species"] = Reason(species=sorted(names | others))
+    others = set() if isinstance(facts.other_species, str) else set(facts.other_species)
+    # What the library holds together, by each version of its own species. The reason has both
+    # names, so when no source names the library's own species there is only the question.
+    together = [{own, *others} for own in names if others - {own}]
+    if together and not any(
+        set(reference.species) in together and not entries.isdisjoint(reference.entries)
+        for reference in support_list().combined_references
+    ):
+        given["two_species"] = Reason(species=sorted(names | others))
     return given
 
 
