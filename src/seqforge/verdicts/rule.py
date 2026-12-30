@@ -171,9 +171,10 @@ def _species_reasons(facts: DecidingFacts, entries: set[str]) -> dict[str, Reaso
     elif len(names) != 1 or facts.other_species == "unknown":
         given["species_unclear"] = Reason()
     others = set() if isinstance(facts.other_species, str) else set(facts.other_species)
-    # What the library holds together, by each version of its own species. The reason has both
-    # names, so when no source names the library's own species there is only the question.
-    together = [{own, *others} for own in names if others - {own}]
+    # What the library holds, by each version of its own species. When no source names that one, two
+    # others are still two species. The reason needs both names, so one other gives only a question.
+    versions = [{own, *others} for own in names] or [others]
+    together = [held for held in versions if len(held) > 1]
     if together and not any(
         set(reference.species) in together and not entries.isdisjoint(reference.entries)
         for reference in support_list().combined_references

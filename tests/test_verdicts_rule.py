@@ -449,6 +449,12 @@ EDGES = [
         "refuse",
         {"two_species": [HUMAN, MOUSE]},
     ),
+    Case(
+        "human with mouse, bulk, and no source says which one is its own",
+        _facts("RNA-Seq", species=[], other_species=[HUMAN, MOUSE], reads=BULK),
+        "refuse",
+        {"two_species": [HUMAN, MOUSE]},
+    ),
     # Marks, parental copies, and several points at once.
     Case(
         "two marks in one library",
