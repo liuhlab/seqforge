@@ -119,6 +119,25 @@ def test_a_fingerprint_run_reproduces_the_full_dataset_hash(tmp_path: Path, link
     assert fp_hash == full_hash
 
 
+def test_two_links_to_one_file_are_two_files_of_the_package(tmp_path: Path) -> None:
+    """A file's identity includes its name, so a dataset counts two links to one file as two files.
+    With one path for both, the replay read back one of them and gave another dataset hash."""
+    paths, _ = _synth_dataset(tmp_path, n=100)
+    (tmp_path / "work").mkdir()
+    links = [tmp_path / "work" / name for name in ("a_R1.fastq.gz", "b_R1.fastq.gz")]
+    for link in links:
+        link.symlink_to(paths[0])
+
+    result = build_fingerprint(links, workspace=tmp_path, reads=100, name="ds")
+
+    loaded = load_fingerprint(result.staging)
+    assert len(probed_from_fingerprint(loaded)[0]) == 2
+    assert [pin.rel_path for pin in loaded.manifest.files] == [
+        "fastq/a_R1.fastq.gz",
+        "fastq/b_R1.fastq.gz",
+    ]
+
+
 def test_the_pin_carries_the_whole_file_identity_not_the_slice(tmp_path: Path) -> None:
     """Each pin's sha256/size_bytes equal a full-file probe's — never the (smaller) slice's own."""
     paths, _ = _synth_dataset(tmp_path, n=500)

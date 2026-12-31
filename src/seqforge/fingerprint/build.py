@@ -67,7 +67,7 @@ def _common_root(files: Sequence[Path]) -> Path | None:
 
 
 def _rel_paths(files: Sequence[Path]) -> dict[str, str]:
-    """Map each file (by resolved str) to its path relative to the dataset root — the tree to preserve.
+    """Map each file, by the path given for it, to its path relative to the dataset root — the tree to preserve.
 
     Structure-preserving when the files share a root (``SRX123/reads_1.fastq.gz`` stays nested); a flat
     basename when they do not, exactly as ``dataset_uris`` degrades. Preserving the tree is what makes
@@ -75,8 +75,8 @@ def _rel_paths(files: Sequence[Path]) -> dict[str, str]:
     """
     root = _common_root(files)
     if root is None:
-        return {str(f.resolve()): f.name for f in files}
-    return {str(f.resolve()): path_below(root, f) for f in files}
+        return {str(f): f.name for f in files}
+    return {str(f): path_below(root, f) for f in files}
 
 
 def _package_digest(pins: Sequence[FilePin], reads: int) -> str:
@@ -163,7 +163,7 @@ def build_fingerprint(
         # The slice: the first N complete records (bounded; never a whole-file read).
         sl = read_records(path, max_reads=reads, max_bytes=max_bytes)
         _refuse_an_empty_slice(path, sl)
-        rel = rels[str(path.resolve())]
+        rel = rels[str(path)]
         pkg_rel = str(Path("fastq") / rel)
         pins.append(
             FilePin(
