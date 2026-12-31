@@ -182,7 +182,8 @@ with only one of a pair, or with parts of both.
 - a list of record ids, when each of those records holds the quote in that field;
 - the word `each_sample`, when every sample record of the study holds the quote in that field.
 
-A record quote is exact: the field holds it character for character. A paper's text comes with
+A record quote is exact: the field holds it character for character, and the quote cuts no number. A
+record that says `donor bmi: 24.8` does not hold the quote `donor bmi: 24`. A paper's text comes with
 markup and broken lines. So a paper quote is exact after the markup is removed and each run of white
 space is collapsed to one space. A paper's `section` is where the quote was found: `title`,
 `abstract`, or a section of the full text.
