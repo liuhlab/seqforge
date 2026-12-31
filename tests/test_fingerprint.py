@@ -92,7 +92,8 @@ def _manifest_hash(
     return dataset_content_hash(manifest)
 
 
-def test_a_fingerprint_run_reproduces_the_full_dataset_hash(tmp_path: Path) -> None:
+@pytest.mark.parametrize("linked", [False, True], ids=["files", "links to another folder"])
+def test_a_fingerprint_run_reproduces_the_full_dataset_hash(tmp_path: Path, linked: bool) -> None:
     """The core invariant: a package cut at N ≥ the probe budget reproduces the full-FASTQ hash.
 
     The slice's own bytes differ from the originals' (different compressed size, different ISIZE, hence
@@ -101,6 +102,12 @@ def test_a_fingerprint_run_reproduces_the_full_dataset_hash(tmp_path: Path) -> N
     change the observation — here N ≥ the file's read count, so the observation is byte-identical.
     """
     paths, reg = _synth_dataset(tmp_path, n=800)
+    if linked:
+        (tmp_path / "work").mkdir()
+        links = [tmp_path / "work" / f"treated_{path.name}" for path in paths]
+        for link, path in zip(links, paths, strict=True):
+            link.symlink_to(path)
+        paths = links
     full_hash = _manifest_hash(paths, reg)
 
     result = build_fingerprint(paths, workspace=tmp_path, reads=200_000, name="ds")
@@ -110,6 +117,25 @@ def test_a_fingerprint_run_reproduces_the_full_dataset_hash(tmp_path: Path) -> N
     fp_hash = _manifest_hash(slice_paths, reg, probed=probed)
 
     assert fp_hash == full_hash
+
+
+def test_two_links_to_one_file_are_two_files_of_the_package(tmp_path: Path) -> None:
+    """A file's identity includes its name, so a dataset counts two links to one file as two files.
+    With one path for both, the replay read back one of them and gave another dataset hash."""
+    paths, _ = _synth_dataset(tmp_path, n=100)
+    (tmp_path / "work").mkdir()
+    links = [tmp_path / "work" / name for name in ("a_R1.fastq.gz", "b_R1.fastq.gz")]
+    for link in links:
+        link.symlink_to(paths[0])
+
+    result = build_fingerprint(links, workspace=tmp_path, reads=100, name="ds")
+
+    loaded = load_fingerprint(result.staging)
+    assert len(probed_from_fingerprint(loaded)[0]) == 2
+    assert [pin.rel_path for pin in loaded.manifest.files] == [
+        "fastq/a_R1.fastq.gz",
+        "fastq/b_R1.fastq.gz",
+    ]
 
 
 def test_the_pin_carries_the_whole_file_identity_not_the_slice(tmp_path: Path) -> None:

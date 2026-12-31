@@ -508,6 +508,19 @@ def _build_onlists(spec: Spec, winner: Candidate, registry: OnlistRegistry) -> l
     return out
 
 
+def path_below(root: Path, file: Path) -> str:
+    """The path of ``file`` relative to ``root``, the common root of its dataset.
+
+    A link to a file below ``root`` gives that file's path. A link to a file anywhere else gives the
+    link's own: that file has no path below ``root``, and where a link points is a fact about one
+    machine.
+    """
+    real = file.resolve()
+    if not real.is_relative_to(root):
+        real = file.parent.resolve() / file.name
+    return str(real.relative_to(root))
+
+
 def dataset_uris(observations: list[Observation]) -> dict[str, str]:
     """sha256 -> the file's URI: its path **relative to the dataset's own root**.
 
@@ -543,7 +556,7 @@ def dataset_uris(observations: list[Observation]) -> dict[str, str]:
         except ValueError:  # different drives / no common root
             root = None
         if root is not None:
-            return {sha: str(Path(p).resolve().relative_to(root)) for sha, p in locals_.items()}
+            return {sha: path_below(root, Path(p)) for sha, p in locals_.items()}
     return {o.file.sha256: o.file.basename for o in observations}
 
 
