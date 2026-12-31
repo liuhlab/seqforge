@@ -330,14 +330,31 @@ def _spaced(text: str) -> str:
     return " ".join(text.split())
 
 
+#: A number as a record writes it: ``24``, ``24.8`` or ``24,800``.
+_NUMBER = re.compile(r"\d+(?:,\d{3}(?!\d))*(?:\.\d+)*")
+
+
+def _holds(line: str, text: str) -> bool:
+    """Whether ``line`` holds ``text`` with no number cut in two: ``bmi: 24.8`` has no ``bmi: 24``."""
+    if text not in line:
+        return False
+    numbers = [number.span() for number in _NUMBER.finditer(line)]
+    return any(
+        not any(first < end < last for end in match.span(1) for first, last in numbers)
+        for match in re.finditer(f"(?=({re.escape(text)}))", line)
+    )
+
+
 def find_quote(quote: Mapping[str, Any] | None, sources: Mapping[str, Any]) -> Found | None:
     """Where ``quote`` is in its source, or ``None`` when it is not there.
 
     ``quote`` names its ``source`` (a record id, ``each_sample`` or ``pmid:<n>``), the ``field`` of
     a record and the ``text``. A record quote is found when the named field holds it character for
-    character: in the named record, or in every sample for ``each_sample``. The passage then lists
-    every sample record that holds it in that field. A paper quote is found anywhere in the named
-    paper once each run of white space is one space, and its section is where it was found.
+    character, with no number cut: in the named record, or in every sample for ``each_sample``. The
+    passage then lists every sample record that holds it in that field. A paper quote is found
+    anywhere in the named paper once each run of white space is one space, and its section is where
+    it was found. It may cut a number, because a citation mark joins the number before it: ``day 24``
+    with the mark 12 reads ``day 2412``.
     """
     if not quote:
         return None
@@ -348,7 +365,9 @@ def find_quote(quote: Mapping[str, Any] | None, sources: Mapping[str, Any]) -> F
     if source.startswith("pmid:"):
         return _in_paper(text, source, sources)
     samples = {s["id"]: s["fields"] for s in sources["samples"]}
-    holders = [g for g, fields in samples.items() if any(text in v for v in fields.get(field, []))]
+    holders = [
+        g for g, fields in samples.items() if any(_holds(v, text) for v in fields.get(field, []))
+    ]
     if source == EACH_SAMPLE:
         if samples and len(holders) == len(samples):
             return Found({"record": EACH_SAMPLE, "field": field, "quote": text})
@@ -361,7 +380,7 @@ def find_quote(quote: Mapping[str, Any] | None, sources: Mapping[str, Any]) -> F
         record: str | list[str] = holders if len(holders) > 1 else source
         return Found({"record": record, "field": field, "quote": text})
     for series in sources["series"]:
-        holds = series["held"] and any(text in v for v in series["fields"].get(field, []))
+        holds = series["held"] and any(_holds(v, text) for v in series["fields"].get(field, []))
         if series["id"] == source and holds:
             return Found({"record": source, "field": field, "quote": text})
     return None
