@@ -2344,7 +2344,8 @@ with only one of a pair, or with parts of both.</p>
 <li>a list of record ids, when each of those records holds the quote in that field;</li>
 <li>the word <code>each_sample</code>, when every sample record of the study holds the quote in that field.</li>
 </ul>
-<p>A record quote is exact: the field holds it character for character. A paper's text comes with
+<p>A record quote is exact: the field holds it character for character, and the quote cuts no number. A
+record that says <code>donor bmi: 24.8</code> does not hold the quote <code>donor bmi: 24</code>. A paper's text comes with
 markup and broken lines. So a paper quote is exact after the markup is removed and each run of white
 space is collapsed to one space. A paper's <code>section</code> is where the quote was found: <code>title</code>,
 <code>abstract</code>, or a section of the full text.</p>
