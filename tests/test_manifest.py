@@ -1184,21 +1184,37 @@ def test_fill_writes_a_draft_when_the_parts_of_the_manifest_disagree(
     assert any("the same uri as" in p["reason"] for p in said["problems"]), said["problems"]
 
 
+@pytest.mark.parametrize(
+    ("folder", "uris"),
+    [
+        pytest.param("work", ["SRR1_1.fastq.gz", "SRR1_2.fastq.gz"], id="files beside the links"),
+        pytest.param(
+            "store", ["treated_R1.fastq.gz", "treated_R2.fastq.gz"], id="files in another folder"
+        ),
+    ],
+)
 def test_fill_takes_links_whose_names_are_not_their_files_names(
-    synth_bulk_pe: SynthDataset, tmp_path: Path
+    synth_bulk_pe: SynthDataset, tmp_path: Path, folder: str, uris: list[str]
 ) -> None:
     """A person renames files by linking to them, and the sample takes the links' name. The manifest
-    then holds both names of a file, `uri` and `basename`, and no rule may ask them to agree."""
+    then holds both names of a file, `uri` and `basename`, and no rule may ask them to agree. A file
+    outside the links' folder has no path below it, so its `uri` names the link."""
+    work = tmp_path / "work"
     links = []
     for mate, path in enumerate(synth_bulk_pe.paths, start=1):
-        file = tmp_path / f"SRR1_{mate}.fastq.gz"
+        file = tmp_path / folder / f"SRR1_{mate}.fastq.gz"
+        file.parent.mkdir(exist_ok=True)
         file.write_bytes(path.read_bytes())
-        links.append(tmp_path / f"treated_R{mate}.fastq.gz")
+        links.append(work / f"treated_R{mate}.fastq.gz")
+        links[-1].parent.mkdir(exist_ok=True)
         links[-1].symlink_to(file)
 
     code, said, written = _fill(links, tmp_path)
 
     assert (code, said["problems"], written) == (0, [], ["manifest.yaml"]), said
+    manifest = yaml.safe_load((tmp_path / "seqforge" / "manifest.yaml").read_text())
+    assert sorted(file["uri"] for file in manifest["library"]["files"]) == uris
+    assert all((work / uri).is_file() for uri in uris)
 
 
 def _changed_after_fill(manifest: DatasetManifest, workspace: Path) -> Path:

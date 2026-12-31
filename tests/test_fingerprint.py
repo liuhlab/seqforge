@@ -92,7 +92,8 @@ def _manifest_hash(
     return dataset_content_hash(manifest)
 
 
-def test_a_fingerprint_run_reproduces_the_full_dataset_hash(tmp_path: Path) -> None:
+@pytest.mark.parametrize("linked", [False, True], ids=["files", "links to another folder"])
+def test_a_fingerprint_run_reproduces_the_full_dataset_hash(tmp_path: Path, linked: bool) -> None:
     """The core invariant: a package cut at N ≥ the probe budget reproduces the full-FASTQ hash.
 
     The slice's own bytes differ from the originals' (different compressed size, different ISIZE, hence
@@ -101,6 +102,12 @@ def test_a_fingerprint_run_reproduces_the_full_dataset_hash(tmp_path: Path) -> N
     change the observation — here N ≥ the file's read count, so the observation is byte-identical.
     """
     paths, reg = _synth_dataset(tmp_path, n=800)
+    if linked:
+        (tmp_path / "work").mkdir()
+        links = [tmp_path / "work" / f"treated_{path.name}" for path in paths]
+        for link, path in zip(links, paths, strict=True):
+            link.symlink_to(path)
+        paths = links
     full_hash = _manifest_hash(paths, reg)
 
     result = build_fingerprint(paths, workspace=tmp_path, reads=200_000, name="ds")

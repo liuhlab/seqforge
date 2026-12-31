@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..manifest.fill import path_below
 from ..models.fingerprint import FINGERPRINT_VERSION, FilePin, FingerprintManifest
 from ..models.observation import GzipIntegrity
 from ..probe import DEFAULT_MAX_BYTES, DEFAULT_MAX_READS, PROBE_VERSION, gzip_isize, probe_file
@@ -75,7 +76,7 @@ def _rel_paths(files: Sequence[Path]) -> dict[str, str]:
     root = _common_root(files)
     if root is None:
         return {str(f.resolve()): f.name for f in files}
-    return {str(f.resolve()): str(f.resolve().relative_to(root)) for f in files}
+    return {str(f.resolve()): path_below(root, f) for f in files}
 
 
 def _package_digest(pins: Sequence[FilePin], reads: int) -> str:

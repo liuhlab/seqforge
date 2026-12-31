@@ -135,7 +135,7 @@ Each entry of `files` has:
 | Field | Holds |
 | --- | --- |
 | `uri` | Where the file is, below the folder that all the files share. It is never an absolute path, so the manifest is the same on every computer. No two files share one. |
-| `basename` | The file's name, as `manifest fill` was given it. It is the last part of `uri`, unless you gave a link that has another name than its file: `uri` then names the file, and `basename` the link. |
+| `basename` | The file's name, as `manifest fill` was given it. It is the last part of `uri`, unless you gave a link that has another name than its file: `uri` then names the file, and `basename` the link. When that file is outside the folder that all the files share, `uri` names the link too. |
 | `sha256` | The file's identity, 64 characters. It is not a checksum of the whole file, because seqforge never reads a whole FASTQ file. seqforge computes it from the name, the size and the first reads, or from the checksum that the archive gives. No two files share one. |
 | `size_bytes` | The size of the file, compressed. |
 | `read_id` | Which read of `read_layout` the file holds, such as `R1`. `index` marks a file of sample index reads, which the pipeline does not use. In a draft it can be `null`: seqforge found no read that the file fits. |
