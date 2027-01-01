@@ -795,17 +795,20 @@ class Spec(_Forbid):
 
     @model_validator(mode="after")
     def _cell_axis_matches_the_module(self) -> Spec:
-        """``identity.sample_is_cell`` is true **iff** this spec's module fans in to one deliverable.
+        """``identity.sample_is_cell`` requires a fan-in module, and ``umi_tagged`` plates require it back.
 
-        A biconditional, not an implication, and both halves are live failures rather than tidiness:
+        Two checks, asymmetric because non-plate modules may also fan in across libraries:
 
         - **A cell is a sample, beside a per-sample module.** Every cell compiles to its own object
           and the deposit's answer is a directory of 1440 matrices nobody asked for, at exit 0. The
           declaration would be true and the pipeline would quietly disagree with it.
-        - **A fan-in module, beside a chemistry that says nothing.** The dataset reduction reads
-          ``sample_is_cell`` and nothing else to tell "a plate whose cells must not be split apart"
-          from "a project that genuinely mixes two assays". Undeclared, one cell scoring differently
-          partitions the deposit into two manifests — one of them bulk — and again at exit 0.
+        - **A ``umi_tagged`` plate module, beside a chemistry that says nothing.** The dataset
+          reduction reads ``sample_is_cell`` and nothing else to tell "a plate whose cells must not
+          be split apart" from "a project that genuinely mixes two assays". Undeclared, one cell
+          scoring differently partitions the deposit into two manifests — one of them bulk — and
+          again at exit 0. A non-plate module whose Sample is a whole library rather than a single
+          cell may declare a dataset-scoped ``fan_in_artifact`` while leaving ``sample_is_cell``
+          false, so dataset reduction still splits mixed projects.
 
         Same idiom as :meth:`Backend._only_parse_keys`: it fires in ``load_spec``, in ``kb lint``,
         and in every test that loads a spec, so the pairing is a property of the DSL rather than a
@@ -837,9 +840,10 @@ class Spec(_Forbid):
                 f"deliverable. One Sample is one cell only if something counts them together; "
                 f"otherwise a plate compiles to one matrix per cell at exit 0"
             )
-        if aggregates and not declared:
+        if module.read_layout_kind == "umi_tagged" and not declared:
             raise ValueError(
-                f"{self.identity.id!r} names module {module.name!r}, which fans in to "
+                f"{self.identity.id!r} names plate module {module.name!r} "
+                f"(read_layout_kind='umi_tagged'), which fans in to "
                 f"{module.fan_in_artifact!r} over the whole deposit, but does not declare "
                 f"identity.sample_is_cell. The dataset reduction reads that flag and nothing else "
                 f"to tell a plate from a project that mixes two assays, so without it one dissenting "

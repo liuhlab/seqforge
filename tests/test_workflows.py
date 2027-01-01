@@ -1834,7 +1834,13 @@ _SHARDED_PLATE_CELLS = 4
 
 
 @pytest.mark.parametrize(
-    "module", [m for m in list_modules() if get_module(m).fan_in_artifact is not None]
+    "module",
+    [
+        m
+        for m in list_modules()
+        if get_module(m).read_layout_kind == "umi_tagged"
+        and get_module(m).fan_in_artifact is not None
+    ],
 )
 @pytest.mark.slow
 def test_a_shard_naming_the_fan_ins_inputs_keeps_them_while_a_whole_plate_reclaims_them(
@@ -1861,8 +1867,9 @@ def test_a_shard_naming_the_fan_ins_inputs_keeps_them_while_a_whole_plate_reclai
     per Component. A test naming either would be right about one module and quietly wrong about the
     other, and a sixth module with a fan-in gets the case for free.
 
-    Parametrised over the modules that DECLARE a fan-in, which is the same registry field the header
-    note follows: a module with no plate-wide consumer has no shard procedure to prove.
+    Parametrised over the `umi_tagged` plate modules declaring a fan-in, which are the modules whose
+    headers carry this shard procedure: a non-plate module has no per-cell temporary alignment for a
+    shard to hold back.
     """
     tech, assembly = planning_route(module)
     manifest, reg = _build(tmp_path, tech)
@@ -3858,9 +3865,9 @@ def _reader_for_no_module(reg: Any, mp: pytest.MonkeyPatch) -> None:
     mp.setattr(reg, "_SPECS", {**reg._SPECS, "map/ghost": reg._SPECS["map/starsolo"]}, raising=True)
 
 
-def _spec(reg: Any, mp: pytest.MonkeyPatch, **kw: object) -> None:
+def _spec(reg: Any, mp: pytest.MonkeyPatch, *, module: str = "map/star", **kw: object) -> None:
     kw.setdefault("artifacts", (reg.SampleArtifact("x", _stub_reader),))
-    mp.setattr(reg, "_SPECS", {**reg._SPECS, "map/star": reg.StatsSpec(**kw)}, raising=True)
+    mp.setattr(reg, "_SPECS", {**reg._SPECS, module: reg.StatsSpec(**kw)}, raising=True)
 
 
 def _rules_forgotten(reg: Any, mp: pytest.MonkeyPatch) -> None:
@@ -3873,7 +3880,8 @@ def _rules_and_silence_both(reg: Any, mp: pytest.MonkeyPatch) -> None:
 
 
 def _fan_in_reader_pointed_nowhere(reg: Any, mp: pytest.MonkeyPatch) -> None:
-    _spec(reg, mp, read_fan_in=_plural_reader)
+    module = next(name for name, m in reg.MODULES.items() if m.fan_in_artifact is None)
+    _spec(reg, mp, module=module, checks=reg._SPECS[module].checks, read_fan_in=_plural_reader)
 
 
 def _spec_naming_no_artifact(reg: Any, mp: pytest.MonkeyPatch) -> None:
