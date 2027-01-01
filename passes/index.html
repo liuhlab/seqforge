@@ -1772,6 +1772,10 @@ must be a number of dollars, zero or more.</p>
 <td>The build of liulab-data's record store that the pass read, or <code>null</code> for a kind that reads no record store.</td>
 </tr>
 <tr>
+<td><code>paper_release</code></td>
+<td>The immutable release of liulab-paper's paper store that the pass read, or <code>null</code> when no paper store was opened.</td>
+</tr>
+<tr>
 <td><code>models</code></td>
 <td>Each role's full model.</td>
 </tr>
@@ -1917,7 +1921,7 @@ units, filter the list with <code>jq</code>, a tool that reads JSON:</p>
 list each of those, with each refused study's reason. Unlike <code>pass status</code>, they refuse to run
 while a pass holds the task: they exit 3 with <code>stopped: task_in_use</code>.</p>
 <p>Each item of <code>passes</code> gives the same fields as <code>pass start</code> prints for its pass: <code>pass_id</code>,
-<code>label</code>, <code>kind_version</code>, <code>models</code>, <code>store_build</code>, <code>counts</code>, <code>stopped</code>, <code>spent_usd</code>,
+<code>label</code>, <code>kind_version</code>, <code>models</code>, <code>store_build</code>, <code>paper_release</code>, <code>counts</code>, <code>stopped</code>, <code>spent_usd</code>,
 <code>first_cost_usd</code>, <code>requests</code> and <code>cache_hits</code>. It also gives:</p>
 <ul>
 <li><code>ceiling_usd</code>, the pass's ceiling;</li>
