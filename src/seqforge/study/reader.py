@@ -153,8 +153,8 @@ _NA_TOO = "na_too"
 _ITS_TITLE = "{its title}"
 #: The most characters of a title that a question quotes.
 _TITLE_CAP = 200
-#: The most remaining ungrouped libraries named in the follow-up donor question.
-_MOST_UNGROUPED_SHOWN = 10
+#: The most remaining ungrouped libraries whose titles are quoted in the follow-up donor question.
+_MOST_UNGROUPED_TITLED = 10
 #: The molecules that a record gives for any kind of library, one of tags included.
 _ANY_KIND = ("total RNA", "polyA RNA")
 
@@ -176,16 +176,14 @@ def _donor_choice(
         own_end = ""
     else:
         shown = ", ".join(
-            f'{g} ("{titles[g][:_TITLE_CAP]}")' for g in ungrouped[:_MOST_UNGROUPED_SHOWN]
-        )
-        more = (
-            f" and {len(ungrouped) - _MOST_UNGROUPED_SHOWN} more"
-            if len(ungrouped) > _MOST_UNGROUPED_SHOWN
-            else ""
+            [
+                *(f'{g} ("{titles[g][:_TITLE_CAP]}")' for g in ungrouped[:_MOST_UNGROUPED_TITLED]),
+                *ungrouped[_MOST_UNGROUPED_TITLED:],
+            ]
         )
         question = (
             "Where did each of these remaining sequenced libraries' material come from "
-            f"(the other libraries of the study are already grouped by individual): {shown}{more}?"
+            f"(the other libraries of the study are already grouped by individual): {shown}?"
         )
         each = "each of these remaining libraries"
         shared_text = (
@@ -1535,6 +1533,17 @@ def all_answered(inputs: Inputs, answer: Any) -> str | None:
     return f"Jev left unanswered {shown}"
 
 
+def _carried_how(g: str, touching: Sequence[_Link], direct_members: set[str]) -> str:
+    """Why ``g`` shares a donor through a shared-material link: name the opposite library."""
+    others = [
+        link.pair[1] if link.pair[0] == g else link.pair[0] for link in touching if link.carried
+    ]
+    if not others:
+        return ""
+    anchor = next((other for other in others if other in direct_members), others[0])
+    return f"made from the same material as {anchor}"
+
+
 def _shared_groups(
     samples: list[str],
     links: Sequence[_Link],
@@ -1575,8 +1584,12 @@ def _shared_groups(
             if (holders := _group_holders(passages.by_number[n], samples)) and holders <= member_set
         }
         covered: set[str] = set().union(*exclusive.values()) if exclusive else set()
-        group_how = next((link.how for link in in_group if link.how), "") or default_how
+        group_how = (
+            next((link.how for link in in_group if not link.carried and link.how), "")
+            or default_how
+        )
         direct_group = [link.p for link in in_group if not link.carried and link.p is not None]
+        direct_members = {x for link in in_group if not link.carried for x in link.pair}
         for g in members:
             touching = [link for link in in_group if g in link.pair]
             direct = [link.p for link in touching if not link.carried and link.p is not None]
@@ -1595,7 +1608,13 @@ def _shared_groups(
             if own:
                 claims[g] = {"quoted": own, "p": p}
             else:
-                how = next((link.how for link in touching if link.how), "") or group_how
+                direct_how = next(
+                    (link.how for link in touching if not link.carried and link.how), ""
+                )
+                carried_how = (
+                    _carried_how(g, touching, direct_members) if g not in direct_members else ""
+                )
+                how = direct_how or carried_how or group_how
                 claim: dict[str, Any] = {"inferred": how, "p": p}
                 if cited:
                     claim["see"] = cited
@@ -1644,13 +1663,7 @@ def _materials_and_donors(
     donor_links = [
         *said.donors,
         *(
-            _Link(
-                link.pair,
-                link.answer,
-                (),
-                f"made from the same material as {link.pair[0]}",
-                carried=True,
-            )
+            _Link(link.pair, link.answer, (), "", carried=True)
             for link in said.materials
             if link.kept and link.pair[0] in tied_to_donor
         ),

@@ -501,6 +501,12 @@ LISTS: dict[str, dict[str, Any]] = {
                 },
             },
         },
+        "donors": [
+            {
+                "samples": ["GSM103", "GSM104"],
+                "how": "same mouse sorted and whole cells",
+            }
+        ],
     },
     # Each value has one quote, from the record of GSM111, or from GSM112's for its diet.
     "GSE110": {
@@ -626,7 +632,7 @@ LISTS: dict[str, dict[str, Any]] = {
         "labels": {"tissue": _values({"text": "cortex"}, {"text": "brain"})},
         "materials": [
             {
-                "samples": ["GSM153", "GSM151", "GSM152"],
+                "samples": ["GSM153", "GSM152", "GSM151"],
                 "quote": [
                     _q("GSM153", "Sample_title", "donor 7 cortex"),
                     _q("GSM151", "Sample_title", "donor 7 cortex Multiome"),
@@ -1769,6 +1775,26 @@ def test_shared_materials_and_donors_are_checked_by_jev_and_marked_by_how_they_a
     set_dir, _, _ = read
 
     assert _backed(_reading(set_dir, study), sample, label) == claim
+
+
+def test_the_follow_up_donor_question_names_every_remaining_ungrouped_library(
+    read: tuple[Path, dict[str, Any], FakeGateway],
+) -> None:
+    """GSE100 pairs GSM103 and GSM104 as one donor, leaving twelve ungrouped libraries, two more
+    than carry quoted titles in the question. Jev still sees every remaining accession so the
+    residual set is never ambiguous."""
+    _, _, fake = read
+    asked = next(
+        form["questions"]["donor"]["instructions"]
+        for form in _sent(fake)
+        if "=== GEO Series GSE100 ===" in form.get("description", "")
+        and "donor" in form.get("questions", {})
+    )
+
+    for remaining in (*(f"GSM{n}" for n in (101, 102, *range(105, 111), *range(114, 118))),):
+        assert remaining in asked
+    assert "GSM103" not in asked
+    assert "GSM104" not in asked
 
 
 def _start(kind: str, studies: Path, *more: str) -> Any:
