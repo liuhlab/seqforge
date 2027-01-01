@@ -89,6 +89,7 @@ reads and tests itself.
 | Command | What it does | Needs |
 | --- | --- | --- |
 | `seqforge report` | Write one HTML page and its JSON data for a compile, a study, or both | `liulab-data` installed for a study |
+| `seqforge io compare-runs` | Check that two runs of a study gave the same count tables and alignment statistics | |
 | `seqforge eval report` | Write an HTML page from an `eval run` result | |
 
 `seqforge report --study <folder>/<ID>` alone makes a study's report in its folder. Without
