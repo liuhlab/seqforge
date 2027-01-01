@@ -206,9 +206,10 @@ Two models and code share the work.
 1. **A writing model lists the options.** DeepSeek Flash (`deepseek/deepseek-flash`), with
    thinking on, reads the records and the papers. It lists the **factors**, the labels that the
    study varied on purpose, with their levels and baseline. It lists every value that each label
-   takes, each with a quote, and names one library of each kind that a technology made. Apart from
-   those examples, it does not say which sample has which value. An answer that cannot be used is
-   asked for once more.
+   takes, each with a quote, names one library of each kind that a technology made, and lists the
+   groups of libraries that share a piece of material or an individual donor. Apart from those
+   examples and groups, it does not say which sample has which value. An answer that cannot be used
+   is asked for once more.
 2. **Jev answers every closed question.** It says whether each factor was varied on purpose,
    which level is the baseline, and whether the levels are in order. Then, for each sample, it
    picks the sample's level on each factor and its value on each label, from the writer's lists.
@@ -225,8 +226,9 @@ Two models and code share the work.
    Each sample's label values are asked once.
 4. **Code finds every quote.** A quote from a record must be in its named field, character for
    character. A quote from a paper must be in the paper once each run of spaces and line breaks is
-   one space. Jev then judges whether each found passage backs its claim, or speaks against it.
-   A claim is `quoted` only from a found passage that backs it. Otherwise it is `inferred`.
+   one space. Jev then judges whether each found passage backs its claim, or speaks against it, and
+   checks each listed group of libraries that share a material or a donor. A claim is `quoted` only
+   from a found passage that backs it. Otherwise it is `inferred`.
 5. **Each quoted claim gets a quote that covers its sample.** The writer gives each value one quote,
    which can come from the record of another sample. For such a claim, Jev picks the line of the
    sample's own record that says the value, and code quotes that line. When the record backs the
@@ -254,11 +256,11 @@ questions, for a study whose records name one kind of assay. One guide exists to
 assays: ChIP-seq, ChIP-exo, CUT&RUN and CUT&Tag. In these assays an antibody pulls down the
 chromatin bound by one protein or histone mark, and a control library measures the background.
 
-The guide says that the target is a label and never a factor. It asks the writer to tie each
-control library to the pull-down libraries made from the same material, by the words that tie
-them, such as a replicate number in the sample titles. Jev checks each tie. Libraries that are tied
-share one `biosample` id. That `biosample` label is an id the reader makes up, such as `B1`. It is
-not the BioSample accession.
+The guide says that the target is a label and never a factor. It asks the writer to group each
+control library with the pull-down libraries made from the same material, by the words that tie
+them, such as a replicate number in the sample titles. Jev checks each group. Libraries in a kept
+group share one `biosample` id. That `biosample` label is an id the reader makes up, such as `B1`.
+It is not the BioSample accession.
 
 ### Ontology ids
 
@@ -299,9 +301,9 @@ refuses while a pass holds the task.
 
 A question asked once is one of these: a sample's value on a label, a label with no listed value,
 whether another species is in a library, where the libraries' material came from, whether a factor's
-levels are in order, a passage check, a tie, a term pick, the line of a sample's record that backs a
-claim, or the library that holds another's tags. When Jev leaves one unanswered, its claim is
-`unknown` with no probability.
+levels are in order, a passage check, a shared-material or shared-donor check, a term pick, the line
+of a sample's record that backs a claim, or the library that holds another's tags. When Jev leaves
+one unanswered, its claim is `unknown` with no probability.
 
 ## 4. Check the reading
 

@@ -10,9 +10,10 @@ The chain, for one study:
 
 1. **The writer** (DeepSeek Flash, thinking on) reads the records and the papers and writes the
    open lists: the labels the study varied on purpose with their levels and baseline, every value
-   each label takes, each with a quote, and a short search name per value. A study whose records
-   name a pull-down library strategy also gets that assay's guide, and its writer lists which
-   control goes with which pull-down. An answer that cannot be used is asked for once more.
+   each label takes, each with a quote, a short search name per value, and the groups of libraries
+   that share one piece of material or one individual donor. A study whose records name a
+   pull-down library strategy also gets that assay's guide. An answer that cannot be used is asked
+   for once more.
 2. **Jev**, a model that answers closed questions with probabilities, answers every closed
    question, each asked as :mod:`.closed` asks one: whether each listed factor was varied on
    purpose (asked plain and negated), its baseline (the options in order and reversed), whether
@@ -24,7 +25,8 @@ The chain, for one study:
    record or the writer names beside a library's own is a question too. A question Jev leaves
    unanswered makes its claim ``unknown``, with no probability.
 3. **Code** finds every quote in its record or paper; Jev judges whether each found passage backs
-   its claim, or speaks against it, and checks each listed tie of a control to a pull-down.
+   its claim, or speaks against it, and checks each listed group of libraries that share a
+   material or a donor.
 4. **liulab-data's ontology search** gives candidates for each value's search name, and Jev picks
    one or none. Code maps the species from the record's taxonomy id and ``healthy`` to its PATO
    id, each named through the same store, so every id in the file comes from a snapshot it names.
@@ -49,7 +51,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeGuard
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard
 
 from labllm import Held, Inputs, Model, Outcome, Role, TaskReader, Unit, UnitKind
 
@@ -79,6 +81,7 @@ from .lists import (
     RETRY,
     FactorList,
     Gap,
+    Group,
     Label,
     Lists,
     Value,
@@ -99,7 +102,7 @@ if TYPE_CHECKING:
 KIND_NAME = name_of(__name__)
 #: Raise it when an instruction, a question, a guide, the answer's shape or a rule of writing the
 #: reading changes.
-KIND_VERSION = "2026.12.1"
+KIND_VERSION = "2027.1.0"
 #: The roles, and the models that fill them unless a pass names others: the writer, and
 #: :data:`.closed.JEV`.
 WRITER_ROLE, JEV_ROLE = "writer", "jev"
@@ -150,20 +153,59 @@ _NA_TOO = "na_too"
 _ITS_TITLE = "{its title}"
 #: The most characters of a title that a question quotes.
 _TITLE_CAP = 200
+#: The most remaining ungrouped libraries whose titles are quoted in the follow-up donor question.
+_MOST_UNGROUPED_TITLED = 10
 #: The molecules that a record gives for any kind of library, one of tags included.
 _ANY_KIND = ("total RNA", "polyA RNA")
-#: Where each library's material came from, asked once of every study.
-_DONOR = Choice(
-    "donor",
-    "Where did each sequenced library's material come from?",
-    (
-        Option("one_each", "each library from its own individual animal or person"),
-        Option("shared", "some libraries share one individual"),
-        Option("pool", "each library pools many individuals"),
-        Option("cell_line", "a cell line or a culture, no individual"),
-        Option("cannot_tell", "the text does not say"),
-    ),
-)
+
+
+def _sample_titles(sources: src.StudySources) -> dict[str, str]:
+    """Each sequenced sample's title, joined as one line."""
+    return {s.id: " ".join(s.fields["Sample_title"]) for s in sources.samples}
+
+
+def _donor_choice(
+    ungrouped: Sequence[str], samples: Sequence[str], titles: Mapping[str, str]
+) -> Choice:
+    """Where the material of each library not in a shared-donor group came from."""
+    whole = len(ungrouped) == len(samples)
+    if whole:
+        question = "Where did each sequenced library's material come from?"
+        each = "each library"
+        shared_text = "some libraries share one individual, and the text does not show which"
+        own_end = ""
+    else:
+        shown = ", ".join(
+            [
+                *(f'{g} ("{titles[g][:_TITLE_CAP]}")' for g in ungrouped[:_MOST_UNGROUPED_TITLED]),
+                *ungrouped[_MOST_UNGROUPED_TITLED:],
+            ]
+        )
+        question = (
+            "Where did each of these remaining sequenced libraries' material come from "
+            f"(the other libraries of the study are already grouped by individual): {shown}?"
+        )
+        each = "each of these remaining libraries"
+        shared_text = (
+            "some of these remaining libraries share an individual with another library of "
+            "the study, and the text does not show which"
+        )
+        own_end = ", shared with no other library"
+    return Choice(
+        "donor",
+        question,
+        (
+            Option(
+                "one_each",
+                f"{each} (or group of libraries made from one material) came from its own "
+                f"individual animal or person{own_end}",
+            ),
+            Option("shared", shared_text),
+            Option("pool", f"{each} pools many individuals"),
+            Option("cell_line", "a cell line or a culture, no single individual"),
+            Option("cannot_tell", "the text does not say"),
+        ),
+    )
 
 
 def _yes(answer: Answer | None) -> TypeGuard[Answer]:
@@ -245,11 +287,24 @@ class _Factor:
 
 @dataclass
 class _Lists:
-    """The writer's lists, made usable: factors by label, every label's values, its gap."""
+    """The writer's lists, made usable: factors by label, every label's values, shared groups."""
 
     factors: list[_Factor]
     labels: dict[str, Label]
-    ties: list[Any] = field(default_factory=list)
+    materials: list[Group] = field(default_factory=list)
+    donors: list[Group] = field(default_factory=list)
+
+
+def _usable_groups(groups: Iterable[Group], samples: set[str]) -> list[Group]:
+    """The groups that name at least two of ``samples`` and give a quote or a reason."""
+    out: list[Group] = []
+    for group in groups:
+        members = [g for g in dict.fromkeys(group.samples) if g in samples]
+        quotes = [q for q in group.quote if q.text.strip()]
+        how = group.how.strip()
+        if len(members) >= 2 and (quotes or how):
+            out.append(Group(samples=members, quote=quotes, how=how))
+    return out
 
 
 def _tidy(lists: Lists, samples: set[str]) -> _Lists:
@@ -258,8 +313,8 @@ def _tidy(lists: Lists, samples: set[str]) -> _Lists:
     A label whose row rules a factor out, such as ``target``, is none: its levels become values. A
     factor on a label with a default gets a level for the default when the writer lists none.
     A factor's label lists no values of its own, since its levels say them. A value that says
-    nothing is dropped, and so is one whose word is ``na`` and a tie that names a library outside
-    the study's samples.
+    nothing is dropped, and so is one whose word is ``na`` and a shared group without two samples
+    of the study and a quote or a reason.
     """
     labels: dict[str, Label] = {
         r.name: lists.labels.get(r.name) or Label() for r in LABELS if r.written_by == "writer"
@@ -289,12 +344,12 @@ def _tidy(lists: Lists, samples: set[str]) -> _Lists:
         labels.setdefault(name, Label())
     for factor in factors:
         labels[factor.label].values = []
-    ties = [
-        t
-        for t in lists.ties
-        if t.control in samples and all(p in samples for p in t.pulldowns) and t.quote
-    ]
-    return _Lists(factors, labels, ties)
+    return _Lists(
+        factors,
+        labels,
+        _usable_groups(lists.materials, samples),
+        _usable_groups(lists.donors, samples),
+    )
 
 
 def _usable(label: str, values: list[Value]) -> list[Value]:
@@ -425,7 +480,8 @@ def _ask_study(u: Unit, text: str, lists: _Lists) -> tuple[dict[str, Answer | No
                 Option("unknown", "it applies, but nothing in the text says it"),
             ),
         ).first
-    askings["donor"] = _DONOR.first
+    if not lists.donors:
+        askings["donor"] = _donor_choice((), (), {}).first
     answers = ask(u, JEV_ROLE, text, askings)
     for i, f in enumerate(lists.factors):
         f.varied = Askings(
@@ -784,16 +840,34 @@ class _Backing:
         return cls(see=see, against=against, how=bare[0].how)
 
 
-@dataclass(frozen=True)
-class _Tie:
-    """Jev's answer on whether a control and a pull-down share material, and the passage cited."""
+_GroupKind = Literal["material", "donor"]
 
+
+@dataclass(frozen=True)
+class _PendingLink:
+    """One pairwise shared-group check waiting for Jev's answer."""
+
+    name: str
+    pair: tuple[str, str]
+    passages: tuple[int, ...]
+    how: str
+    record_question: str | None = None
+
+
+@dataclass(frozen=True)
+class _Link:
+    """Jev's check of whether two libraries share one material or one donor, and its backing."""
+
+    pair: tuple[str, str]
     answer: Answer | None
-    passage: int
+    passages: tuple[int, ...]
+    how: str
+    stated_in_records: bool = False
+    carried: bool = False
 
     @property
     def p(self) -> float | None:
-        """Jev's p(yes) that the two share their material, or ``None`` for no answer."""
+        """Jev's p(yes) that the two share it, or ``None`` for no answer."""
         return None if self.answer is None else self.answer.p_yes
 
     @property
@@ -801,20 +875,133 @@ class _Tie:
         return _yes(self.answer)
 
 
+def _group_holders(passage: Mapping[str, Any], all_samples: Sequence[str]) -> set[str]:
+    """The samples whose own record holds ``passage``, or empty for a Series or paper quote."""
+    record = passage.get("record")
+    if record == src.EACH_SAMPLE:
+        return set(all_samples)
+    if isinstance(record, list):
+        return {r for r in record if r in all_samples}
+    if isinstance(record, str) and record in all_samples:
+        return {record}
+    return set()
+
+
+def _add_group_questions(
+    kind: _GroupKind,
+    groups: Sequence[Group],
+    sources: src.StudySources,
+    passages: _Passages,
+    counts: dict[str, int],
+    questions: dict[str, Asking],
+) -> list[_PendingLink]:
+    """Add Jev's pairwise checks for ``groups`` of ``kind`` (``material`` or ``donor``)."""
+    all_ids = [s.id for s in sources.samples]
+    titles = _sample_titles(sources)
+    pending: list[_PendingLink] = []
+    prefix = kind[0]
+    for group in groups:
+        cited: list[tuple[int, dict[str, Any]]] = []
+        for quote in group.quote:
+            counts["quotes"] += 1
+            where = src.find_quote(quote.model_dump(), sources)
+            if where is None:
+                counts["not_found"] += 1
+                continue
+            n = passages.number(where.passage)
+            if all(num != n for num, _ in cited):
+                cited.append((n, where.passage))
+        if not cited and not group.how:
+            continue
+        holders = {g for _, passage in cited for g in _group_holders(passage, all_ids)}
+        ordered = [
+            *(g for g in group.samples if g in holders),
+            *(g for g in group.samples if g not in holders),
+        ]
+        parts: list[str] = []
+        for _, passage in cited:
+            held = passage.get("record")
+            held_by = (
+                "every sample record"
+                if held == src.EACH_SAMPLE
+                else ", ".join(held)
+                if isinstance(held, list)
+                else str(held or passage.get("paper"))
+            )
+            place = passage.get("field") or passage.get("section")
+            parts.append(f'Cited from {place} of {held_by}: "{passage["quote"][:300]}".')
+        if group.how:
+            parts.append(f'Reason given: "{group.how}".')
+        evidence = " ".join(parts)
+        numbers = tuple(n for n, _ in cited)
+        record_question: str | None = None
+        if cited and all(bool(_group_holders(p, all_ids)) for _, p in cited):
+            record_question = f"{prefix}r{len(questions)}"
+            quoted_words = "; ".join(f'"{p["quote"][:200]}"' for _, p in cited)
+            if kind == "material":
+                record_text = (
+                    "Do the sample records themselves tie these libraries to one shared "
+                    f"preparation or lane in {quoted_words} (such as a shared sample, chromatin "
+                    "replicate, Multiome or lane name in the records themselves), without needing "
+                    "the paper or Series design to pair them?"
+                )
+            else:
+                record_text = (
+                    "Do the sample records themselves name one individual person or animal in "
+                    f"{quoted_words} (such as a donor, patient, subject or animal identifier), "
+                    "rather than only a condition, tissue or replicate label that needs the "
+                    "Series design or paper to pair them?"
+                )
+            questions[record_question] = YesNo(
+                f"{kind} named in records for {ordered[0]} and {ordered[1]}", record_text
+            ).first
+        for at, first in enumerate(ordered[:2]):
+            for other in ordered[at + 1 :]:
+                name = f"{prefix}{len(pending)}"
+                pending.append(
+                    _PendingLink(name, (first, other), numbers, group.how, record_question)
+                )
+                if kind == "material":
+                    text = (
+                        f'Were library {first} ("{titles[first]}") and library {other} '
+                        f'("{titles[other]}") made from the same piece of material, such as one '
+                        "suspension of cells or nuclei (as in 10x Multiome, or an expression "
+                        "library and its tag library from the same lane) or one chromatin or RNA "
+                        f"preparation (as in a pull-down and its control)? {evidence} Two "
+                        "separate preparations from the same donor or site, such as whole cells "
+                        "for CITE-seq and nuclei for Multiome, or two tissues of one individual, "
+                        "are two materials. Answer no unless the text says or clearly implies "
+                        "they share one preparation."
+                    )
+                else:
+                    text = (
+                        f'Did library {first} ("{titles[first]}") and library {other} '
+                        f'("{titles[other]}") come from the same individual person or animal? '
+                        f"{evidence} A pool of individuals, a cell line, a shared strain or "
+                        "genotype, a shared study or group prefix, or the same replicate number "
+                        "across separate conditions or independent cohorts is not one individual. "
+                        "Answer no unless the text says or clearly implies they came from one "
+                        "person or animal."
+                    )
+                questions[name] = YesNo(f"{kind} shared by {first} and {other}", text).first
+    return pending
+
+
 def _check_passages(
     u: Unit,
     text: str,
     sources: src.StudySources,
     claims: Mapping[str, tuple[str, Value | FactorList]],
-    ties: list[Any],
+    materials: Sequence[Group],
+    donors: Sequence[Group],
     unanswered: list[str],
-) -> tuple[dict[str, _Backing], dict[tuple[str, str], _Tie], _Passages, dict[str, int]]:
-    """Find each claim's quotes, and ask Jev whether each found passage backs or contradicts it.
+) -> tuple[dict[str, _Backing], list[_Link], list[_Link], _Passages, dict[str, int]]:
+    """Find each claim's quotes, and ask Jev about every found passage and shared group.
 
     ``claims`` maps a claim's key to what it says and the listed value or factor behind it. Returns
-    each claim's backing, each listed tie of a control to a pull-down whose quote was found with
-    Jev's p for it, the passages, and counts of what was not found. What each check Jev left
-    unanswered is about goes on ``unanswered``.
+    each claim's backing, the checked material links, the checked donor links, the passages, and
+    counts of what was not found. What each check Jev left unanswered is about goes on
+    ``unanswered``.
     """
     passages = _Passages()
     found: dict[str, list[tuple[str, int]]] = defaultdict(list)
@@ -848,34 +1035,10 @@ def _check_passages(
                 ),
             ).first
             roles[name] = role
-    tie_names: dict[tuple[str, str], tuple[str, int]] = {}
-    titles = {s.id: " ".join(s.fields["Sample_title"]) for s in sources.samples}
-    for tie in ties:
-        where = src.find_quote(tie.quote.model_dump(), sources)
-        counts["quotes"] += 1
-        if where is None:
-            counts["not_found"] += 1
-            continue
-        held = where.passage.get("record")
-        held_by = (
-            "every sample record"
-            if held == src.EACH_SAMPLE
-            else ", ".join(held)
-            if isinstance(held, list)
-            else str(held or where.passage.get("paper"))
-        )
-        place = where.passage.get("field") or where.passage.get("section")
-        for pulldown in tie.pulldowns:
-            name = f"t{len(tie_names)}"
-            tie_names[(tie.control, pulldown)] = (name, passages.number(where.passage))
-            questions[name] = YesNo(
-                f"tie of {tie.control} to {pulldown}",
-                f'Were control library {tie.control} ("{titles[tie.control]}") and pull-down '
-                f'library {pulldown} ("{titles[pulldown]}") made from the same material, such as '
-                f'one chromatin preparation? The words cited for the tie, "{where.passage["quote"][:300]}", '
-                f"are in the {place} of {held_by}. Answer no unless the text says or clearly "
-                "implies it.",
-            ).first
+    material_names = _add_group_questions(
+        "material", materials, sources, passages, counts, questions
+    )
+    donor_names = _add_group_questions("donor", donors, sources, passages, counts, questions)
     answers = ask(
         u,
         JEV_ROLE,
@@ -895,8 +1058,27 @@ def _check_passages(
         b.quoted, b.see, b.against = (list(dict.fromkeys(x)) for x in (b.quoted, b.see, b.against))
         b.see = [n for n in b.see if n not in b.quoted]
         backing[key] = b
-    tied = {pair: _Tie(answers[name], n) for pair, (name, n) in tie_names.items()}
-    return backing, tied, passages, counts
+    checked_materials = [
+        _Link(
+            item.pair,
+            answers[item.name],
+            item.passages,
+            item.how,
+            stated_in_records=bool(item.record_question and _yes(answers[item.record_question])),
+        )
+        for item in material_names
+    ]
+    checked_donors = [
+        _Link(
+            item.pair,
+            answers[item.name],
+            item.passages,
+            item.how,
+            stated_in_records=bool(item.record_question and _yes(answers[item.record_question])),
+        )
+        for item in donor_names
+    ]
+    return backing, checked_materials, checked_donors, passages, counts
 
 
 # ---------------------------------------------------------------- ontology terms
@@ -1028,11 +1210,18 @@ class _Claims:
     rows: dict[str, dict[str, Any]]
     factors: list[_Factor]
     backing: dict[str, _Backing]
-    tied: dict[tuple[str, str], _Tie]
+    materials: list[_Link]
+    donors: list[_Link]
     passages: _Passages
     terms: _Terms
     askings: list[dict[str, Any]]
     counts: dict[str, int]
+
+
+def _study_text(sources: src.StudySources, notes_text: str) -> str:
+    """The records, paper titles and abstracts, and assay notes Jev reads for the whole study."""
+    body = src.records_text(sources) + "\n\n" + src.papers_text(sources, full=False)
+    return body[:_STUDY_CAP] + notes_text
 
 
 def _read(u: Unit, context: _Context) -> dict[str, Any]:
@@ -1046,17 +1235,17 @@ def _read(u: Unit, context: _Context) -> dict[str, Any]:
     notes_text = "".join(f"\n\nNotes for this study's assay:\n{guide_text(g)}" for g in guides)
     listed, attempts = _write_lists(u, data["writer_text"], instructions(guides))
     lists = _tidy(listed, set(samples))
-    study_text = (src.records_text(sources) + "\n\n" + src.papers_text(sources, full=False))[
-        :_STUDY_CAP
-    ] + notes_text
+    study_text = _study_text(sources, notes_text)
     study, unanswered = _ask_study(u, study_text, lists)
     kept = _kept(lists)
     said = _claim_labels(u, context.ontology, sources, lists, kept, study, notes_text, unanswered)
     by_id = sources.sample_by_id()
-    groups = _biosamples(samples, said.tied)
+    materials_and_donors = _materials_and_donors(
+        u, sources, samples, study_text, study, said, unanswered
+    )
     rows = {
         g: {
-            **_material(g, groups, study["donor"]),
+            **materials_and_donors[g],
             "species": _species(sources, by_id[g], said.passages, context.ontology, said.terms),
             **said.rows[g],
         }
@@ -1112,9 +1301,10 @@ def _read(u: Unit, context: _Context) -> dict[str, Any]:
             "quotes": said.counts["quotes"],
             "quotes_not_found": said.counts["not_found"],
             **own,
-            "ties": [
-                {"control": c, "pulldown": d, "p": _r(t.p)} for (c, d), t in said.tied.items()
-            ],
+            "material_groups_listed": len(lists.materials),
+            "donor_groups_listed": len(lists.donors),
+            "materials": [{"samples": list(link.pair), "p": _r(link.p)} for link in said.materials],
+            "donors": [{"samples": list(link.pair), "p": _r(link.p)} for link in said.donors],
             "searches": said.terms.searched,
             "vocabularies_not_held": sorted(said.terms.not_held),
             "factors_listed": len(lists.factors),
@@ -1144,7 +1334,7 @@ def _claim_labels(
     samples = src.sample_ids(sources)
     by_id = sources.sample_by_id()
     glossary = _glossary(lists, kept)
-    titles = {g: " ".join(by_id[g].fields["Sample_title"]) for g in samples}
+    titles = _sample_titles(sources)
     levels, values = _sample_questions(kept, lists.labels, titles)
     questions = levels | values
     listed_species = lists.labels[_OTHER_SPECIES]
@@ -1219,9 +1409,14 @@ def _claim_labels(
                         listed_species.values[pick[0].value.listed],
                     ),
                 )
-    check_text = src.records_text(sources)[:40_000] + notes_text
-    backing, tied, passages, counts = _check_passages(
-        u, check_text, sources, claims, lists.ties, unanswered
+    backing, materials, donors, passages, counts = _check_passages(
+        u,
+        _study_text(sources, notes_text),
+        sources,
+        claims,
+        lists.materials,
+        lists.donors,
+        unanswered,
     )
     terms = _terms(u, ontology, used, glossary, unanswered)
 
@@ -1274,7 +1469,7 @@ def _claim_labels(
                 )
             else:
                 rows[g][label] = _gap(label, answer, listed.gap)
-    return _Claims(rows, covered, backing, tied, passages, terms, askings, counts)
+    return _Claims(rows, covered, backing, materials, donors, passages, terms, askings, counts)
 
 
 def _refuse_crowded(u: Unit, offered: Mapping[str, int]) -> None:
@@ -1325,11 +1520,11 @@ def all_answered(inputs: Inputs, answer: Any) -> str | None:
     """Fail a reading where Jev left unanswered a question it reads one asking of.
 
     Those are a label's value, a label with no listed value, whether another species is in a
-    library, the donors, whether a kept factor's levels are ordered, each passage check, each tie,
-    each term pick, the line of a sample's record that backs a claim, and the library that holds
-    another's tags. Each writes what it writes for no answer, such as an ``unknown`` claim with no
-    probability, and the study is unsettled, as it is when the two askings of a question asked
-    twice do not agree.
+    library, the donors, whether a kept factor's levels are ordered, each passage check, each
+    shared-material or shared-donor check, each term pick, the line of a sample's record that
+    backs a claim, and the library that holds another's tags. Each writes what it writes for no
+    answer, such as an ``unknown`` claim with no probability, and the study is unsettled, as it is
+    when the two askings of a question asked twice do not agree.
     """
     left = answer["unanswered"]
     if not left:
@@ -1338,10 +1533,25 @@ def all_answered(inputs: Inputs, answer: Any) -> str | None:
     return f"Jev left unanswered {shown}"
 
 
-def _biosamples(
-    samples: list[str], tied: Mapping[tuple[str, str], _Tie]
-) -> dict[str, tuple[str, list[str], float | None, list[int]]]:
-    """Each sample's biosample id, the samples that share it, the surest tie, and the ties' passages."""
+def _carried_how(g: str, touching: Sequence[_Link], direct_members: set[str]) -> str:
+    """Why ``g`` shares a donor through a shared-material link: name the opposite library."""
+    others = [
+        link.pair[1] if link.pair[0] == g else link.pair[0] for link in touching if link.carried
+    ]
+    if not others:
+        return ""
+    anchor = next((other for other in others if other in direct_members), others[0])
+    return f"made from the same material as {anchor}"
+
+
+def _shared_groups(
+    samples: list[str],
+    links: Sequence[_Link],
+    passages: _Passages,
+    *,
+    default_how: str,
+) -> tuple[list[list[str]], dict[str, dict[str, Any]]]:
+    """Connected components from kept ``links``, and each multi-library group's claim per sample."""
     parent = {g: g for g in samples}
 
     def root(g: str) -> str:
@@ -1350,63 +1560,173 @@ def _biosamples(
             g = parent[g]
         return g
 
-    for (a, b), tie in tied.items():
-        if tie.kept:
-            parent[root(a)] = root(b)
-    groups: dict[str, list[str]] = defaultdict(list)
+    kept = [link for link in links if link.kept]
+    for link in kept:
+        a, b = link.pair
+        parent[root(a)] = root(b)
+    by_root: dict[str, list[str]] = defaultdict(list)
     for g in samples:
-        groups[root(g)].append(g)
-    out = {}
-    for n, members in enumerate(sorted(groups.values(), key=lambda m: samples.index(m[0])), 1):
-        ties = [t for (a, _), t in tied.items() if t.kept and a in members]
-        ps = [t.p for t in ties if t.p is not None]
-        see = sorted({t.passage for t in ties})
+        by_root[root(g)].append(g)
+    components = sorted(by_root.values(), key=lambda m: samples.index(m[0]))
+    claims: dict[str, dict[str, Any]] = {}
+    for members in components:
+        if len(members) < 2:
+            continue
+        member_set = set(members)
+        in_group = [link for link in kept if link.pair[0] in member_set]
+        cited = list(dict.fromkeys(n for link in in_group for n in link.passages))
+        record_passages = list(
+            dict.fromkeys(n for link in in_group if link.stated_in_records for n in link.passages)
+        )
+        exclusive = {
+            n: holders
+            for n in record_passages
+            if (holders := _group_holders(passages.by_number[n], samples)) and holders <= member_set
+        }
+        covered: set[str] = set().union(*exclusive.values()) if exclusive else set()
+        group_how = (
+            next((link.how for link in in_group if not link.carried and link.how), "")
+            or default_how
+        )
+        direct_group = [link.p for link in in_group if not link.carried and link.p is not None]
+        direct_members = {x for link in in_group if not link.carried for x in link.pair}
         for g in members:
-            out[g] = (f"B{n}", members, max(ps) if ps else None, see)
-    return out
+            touching = [link for link in in_group if g in link.pair]
+            direct = [link.p for link in touching if not link.carried and link.p is not None]
+            if direct:
+                p = _r(max(direct))
+            else:
+                carried_ps = [link.p for link in touching if link.p is not None]
+                p = (
+                    _r(min(max(carried_ps), max(direct_group)))
+                    if carried_ps and direct_group
+                    else None
+                )
+            own = (
+                [n for n, holders in exclusive.items() if g in holders] if len(covered) >= 2 else []
+            )
+            if own:
+                claims[g] = {"quoted": own, "p": p}
+            else:
+                direct_how = next(
+                    (link.how for link in touching if not link.carried and link.how), ""
+                )
+                carried_how = (
+                    _carried_how(g, touching, direct_members) if g not in direct_members else ""
+                )
+                how = direct_how or carried_how or group_how
+                claim: dict[str, Any] = {"inferred": how, "p": p}
+                if cited:
+                    claim["see"] = cited
+                claims[g] = claim
+    return components, claims
 
 
-def _material(
-    g: str,
-    groups: Mapping[str, tuple[str, list[str], float | None, list[int]]],
-    said: Answer | None,
-) -> dict[str, Any]:
-    """A sample's biosample and donor claims.
+def _materials_and_donors(
+    u: Unit,
+    sources: src.StudySources,
+    samples: list[str],
+    study_text: str,
+    study: Mapping[str, Answer | None],
+    said: _Claims,
+    unanswered: list[str],
+) -> dict[str, dict[str, Any]]:
+    """Every sample's ``biosample`` and ``donor`` claims, from Jev's checks of the shared groups."""
+    material_groups, material_claims = _shared_groups(
+        samples,
+        said.materials,
+        said.passages,
+        default_how="Jev judged the shared material the writer listed",
+    )
+    biosamples: dict[str, dict[str, Any]] = {}
+    biosample_of: dict[str, str] = {}
+    for n, members in enumerate(material_groups, 1):
+        bid = f"B{n}"
+        for g in members:
+            biosample_of[g] = bid
+            if g in material_claims:
+                biosamples[g] = {"id": bid, **material_claims[g]}
+            else:
+                biosamples[g] = {
+                    "id": bid,
+                    "inferred": "no text read ties this library's material to another's",
+                    "p": None,
+                }
 
-    ``said`` is Jev's answer on where the material of the study's libraries came from.
-    """
-    donor_kind = said.option.key if said and said.option else None
-    p_donor = said.p if said else None
-    bid, members, p_tie, see = groups[g]
-    if len(members) > 1:
-        biosample: dict[str, Any] = {
-            "id": bid,
-            "inferred": "Jev judged the tie the writer listed between this library and another",
-            "see": see,
-            "p": _r(p_tie),
-        }
-    else:
-        biosample = {
-            "id": bid,
-            "inferred": "no text read ties this library's material to another's",
-            "p": None,
-        }
+    in_donor = {g for link in said.donors if link.kept for g in link.pair}
+    tied_to_donor = {
+        g
+        for members in material_groups
+        if len(members) >= 2 and in_donor & set(members)
+        for g in members
+    }
+    donor_links = [
+        *said.donors,
+        *(
+            _Link(link.pair, link.answer, (), "", carried=True)
+            for link in said.materials
+            if link.kept and link.pair[0] in tied_to_donor
+        ),
+    ]
+    donor_components, donor_claims = _shared_groups(
+        samples,
+        donor_links,
+        said.passages,
+        default_how="Jev judged the shared donor the writer listed",
+    )
+    ungrouped = [g for g in samples if g not in donor_claims]
+    donor_said = study.get("donor")
+    if ungrouped and "donor" not in study:
+        titles = _sample_titles(sources)
+        asking = {"donor": _donor_choice(ungrouped, samples, titles).first}
+        answered = ask(u, JEV_ROLE, study_text, asking)
+        unanswered += _left(asking, answered)
+        donor_said = answered["donor"]
+
+    donor_kind = donor_said.option.key if donor_said and donor_said.option else None
+    p_donor = _r(donor_said.p) if donor_said else None
+    confirmed_donors = [m for m in donor_components if len(m) >= 2]
+    donors: dict[str, dict[str, Any]] = {}
     if donor_kind == "one_each":
-        donor: dict[str, Any] = {
-            "id": f"D{bid[1:]}",
-            "inferred": "Jev judged each library to come from its own individual",
-            "p": _r(p_donor),
-        }
-    elif donor_kind == "pool":
-        donor = {"na": "the library pools many individuals", "p": _r(p_donor)}
-    elif donor_kind == "cell_line":
-        donor = {"na": "a cell line or a culture, no single individual", "p": _r(p_donor)}
+        by_material: dict[str, list[str]] = defaultdict(list)
+        for g in ungrouped:
+            by_material[biosample_of[g]].append(g)
+        all_donors = sorted(
+            [*confirmed_donors, *by_material.values()], key=lambda m: samples.index(m[0])
+        )
+        for n, members in enumerate(all_donors, 1):
+            did = f"D{n}"
+            for g in members:
+                if g in donor_claims:
+                    donors[g] = {"id": did, **donor_claims[g]}
+                else:
+                    donors[g] = {
+                        "id": did,
+                        "inferred": "Jev judged each library to come from its own individual",
+                        "p": p_donor,
+                    }
     else:
-        donor = {
-            "unknown": "nothing read says which individual a library came from",
-            "p": _r(p_donor),
-        }
-    return {"biosample": biosample, "donor": donor}
+        for n, members in enumerate(confirmed_donors, 1):
+            did = f"D{n}"
+            for g in members:
+                donors[g] = {"id": did, **donor_claims[g]}
+        if donor_kind == "pool":
+            fallback: dict[str, Any] = {"na": "the library pools many individuals", "p": p_donor}
+        elif donor_kind == "cell_line":
+            fallback = {"na": "a cell line or a culture, no single individual", "p": p_donor}
+        elif donor_kind == "shared":
+            fallback = {
+                "unknown": "some libraries share a donor, and nothing read shows which",
+                "p": p_donor,
+            }
+        else:
+            fallback = {
+                "unknown": "nothing read says which individual a library came from",
+                "p": p_donor,
+            }
+        for g in ungrouped:
+            donors[g] = dict(fallback)
+    return {g: {"biosample": biosamples[g], "donor": donors[g]} for g in samples}
 
 
 def _species(

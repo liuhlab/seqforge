@@ -397,8 +397,8 @@ Once the shared claims are applied, every sample must have all 22 labels below. 
 
 Tissue, cell type and cell line are three labels, and a sample can have a value in each.
 
-In the reading job, code writes three labels and the model writes none of them: `biosample`,
-`donor` and `species`. Code takes the species from the record's taxonomy id. Code also maps the text
+In the reading job, code writes `biosample` and `donor` from the groups of libraries that the model
+lists and Jev checks, and it takes `species` from the record's taxonomy id. Code also maps the text
 `healthy` to `PATO:0000461`.
 
 A row or `shared` may hold more labels than the 22. Such a label is an attribute of the study's own,
