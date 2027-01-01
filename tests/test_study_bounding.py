@@ -1,7 +1,8 @@
 """The bounding job: a pass of ``study-bounds`` over a store, then ``seqforge study write-bounds``.
 
-Jev is played by liulab-llms's fake gateway, and liulab-data's store by a few links held in memory,
-read from either end as the real store reads them. No test reads a real store or calls a model.
+Jev is played by liulab-llms's fake gateway, liulab-data's record store by a few links held in
+memory, and liulab-paper's paper store by a real tiny store built with :func:`labpaper.build_tiny_store`.
+No test reads a real store or calls a model.
 """
 
 from __future__ import annotations
@@ -10,7 +11,6 @@ import datetime as dt
 import json
 import re
 import threading
-import types
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any, ClassVar
@@ -19,6 +19,7 @@ import pytest
 import yaml
 from labdata.store.model import RELATIONS, Link, Record
 from labllm.testing import Price
+from labpaper import TinyPaper, build_tiny_store
 from typer.testing import CliRunner
 
 import gateway_kit
@@ -29,6 +30,10 @@ from seqforge.study.bounds import check_bounds
 runner = CliRunner()
 #: The module shares one pass, so its tests run on one worker.
 pytestmark = pytest.mark.xdist_group("study-bounding")
+
+#: A DOI-only preprint (no PMID) linked by GSE95.
+PREPRINT_DOI = "10.1101/2024.01.15.575678"
+PREPRINT_ID = f"doi:{PREPRINT_DOI}"
 
 #: Every link of the store, as it is stored: from, to, relation, and who stated it.
 LINKS = [
@@ -59,6 +64,8 @@ LINKS = [
     ("GSE91", "PMID:910", "PubMed", "SOFT"),
     ("GSE92", "PMID:920", "PubMed", "SOFT"),
     ("GSE92", "PMID:921", "PubMed", "SOFT"),
+    # GSE95: linked to a DOI-only preprint (mixed-case DOI in SOFT normalized to lower case).
+    ("GSE95", f"DOI:{PREPRINT_DOI.upper()}", "DOI", "SOFT"),
 ]
 
 #: Jev's p(yes) for each record, to the question as written and to it reversed; ``None`` leaves
@@ -76,9 +83,10 @@ JEV: dict[str, tuple[float | None, float | None]] = {
     "pmid:910": (0.2, 0.5),  # neither reversed
     "pmid:920": (0.9, None),  # no answer reversed
     "pmid:921": (0.9, 0.1),
+    PREPRINT_ID: (0.92, 0.08),
 }
 #: A record as a question names it.
-RECORD = re.compile(r"GSE\d+|pmid:\d+")
+RECORD = re.compile(r"GSE\d+|pmid:\d+|doi:10\.[^\s/]+/[^\s]+")
 
 
 class Store:
@@ -110,15 +118,20 @@ def _title(accession: str) -> tuple[tuple[str, str], ...]:
     return () if accession == "GSE12" else (("Series_title", f"series {accession}"),)
 
 
-class Papers:
-    """liulab-data's paper reader: every paper is held, with an abstract."""
-
-    def papers(self, pmids: Iterable[str]) -> dict[str, Any]:
-        info = {"journal": "J", "published": None, "publication_type": (), "abstract": "Text."}
-        return {
-            p: types.SimpleNamespace(info=types.SimpleNamespace(title=f"paper {p}", **info))
-            for p in pmids
-        }
+def _tiny_papers(root: Path) -> Path:
+    """Real ``labpaper`` store holding all PMID papers plus one DOI-only preprint."""
+    pmids = ("100", "200", "400", "401", "500", "900", "910", "920", "921")
+    papers = [
+        TinyPaper(key=p, title=f"paper {p}", journal="J", abstract="Text.") for p in pmids
+    ] + [
+        TinyPaper(
+            key=PREPRINT_DOI,
+            title="Preprint on bioRxiv",
+            journal="bioRxiv",
+            abstract="Preprint abstract.",
+        )
+    ]
+    return build_tiny_store(root, papers, release_id="papers-r1")
 
 
 def _jev() -> Callable[[dict[str, Any]], dict[str, Any]]:
@@ -143,11 +156,10 @@ def _jev() -> Callable[[dict[str, Any]], dict[str, Any]]:
 
 @pytest.fixture(scope="module")
 def drawn(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Path, dict[str, Any], Any]]:
-    """One pass over six studies, written twice beside the standard set's own files.
+    """One pass over seven studies, written twice beside the standard set's own files.
 
     The record store can be opened once: a second open, by the pass or by a unit, fails the pass."""
     import labdata
-    import labdata.papers
 
     opened: list[Store] = []
 
@@ -157,24 +169,22 @@ def drawn(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Path, dict
         return opened[-1]
 
     here = tmp_path_factory.mktemp("bounding")
+    paper_root = _tiny_papers(here / "paper-store")
     with pytest.MonkeyPatch.context() as monkeypatch:
         monkeypatch.setattr(labdata, "open_store", open_once)
-        monkeypatch.setattr(
-            labdata.papers,
-            "open_paper_store",
-            lambda root=None: types.SimpleNamespace(reader=Papers()),
-        )
+        monkeypatch.setenv("LABPAPER_ROOT", str(paper_root))
         gateway_kit.install(monkeypatch, _jev(), prices={closed.JEV.name: Price(0.0, 0.0)})
         monkeypatch.chdir(here)
-        (here / "keys.txt").write_text("GSE10\nGSE20\nGSE30\nGSE90\nGSE91\nGSE92\n")
+        (here / "keys.txt").write_text("GSE10\nGSE20\nGSE30\nGSE90\nGSE91\nGSE92\nGSE95\n")
         started = runner.invoke(
             app, ["pass", "start", bounding.KIND_NAME, "--ceiling-usd", "1", "--keys", "keys.txt"]
         )
         assert started.exit_code == 0, started.output
         ran = json.loads(started.stdout)
         counts = ran["counts"]
-        assert (counts["settled"], counts["unsettled"], counts["refused"]) == (1, 3, 2)
+        assert (counts["settled"], counts["unsettled"], counts["refused"]) == (2, 3, 2)
         assert ran["store_build"] == "b1"
+        assert ran["paper_release"] == "papers-r1"
 
         set_dir = here / "set"
         (set_dir / "GSE10").mkdir(parents=True)
@@ -231,8 +241,21 @@ def test_a_study_is_its_series_and_every_record_one_link_away_each_placed_by_jev
     refused = runner.invoke(app, ["study", "write-bounds", "--out", str(other)])
     assert (refused.exit_code, sorted(p.parent.name for p in other.glob("*/*"))) == (
         3,
-        ["GSE20", "GSE90", "GSE91"],
+        ["GSE20", "GSE90", "GSE91", "GSE95"],
     ), refused.output
+
+
+def test_a_doi_only_paper_is_bounded_and_carried_through_with_its_title(
+    drawn: tuple[Path, dict[str, Any], Any],
+) -> None:
+    """A Series linked only by DOI keeps its preprint as ``doi:<lower_doi>`` with its title."""
+    set_dir, said, _ = drawn
+    bounds = yaml.safe_load((set_dir / "GSE95" / "job-bounds.yaml").read_text())
+
+    assert said["studies"]["GSE95"] == {"ending": "settled", "file": "written"}
+    assert check_bounds(bounds) == []
+    assert bounds["papers"] == [PREPRINT_ID]
+    assert bounds["titles"][PREPRINT_ID] == "Preprint on bioRxiv"
 
 
 def test_each_placed_record_carries_its_title_copied_from_its_record(
@@ -270,18 +293,21 @@ def test_a_study_whose_two_answers_disagree_on_a_record_is_unsettled_and_still_w
 def test_a_pass_reads_one_build_of_the_record_store_and_status_names_it_with_no_store(
     drawn: tuple[Path, dict[str, Any], Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The kind opened the record store once, when the pass built it, so every unit read one build.
-    The pass keeps that build, and status reads it back without opening the store."""
+    """The kind opened the stores once, when the pass built it, so every unit read one revision.
+    The pass keeps both store_build and paper_release, and status reads them back with no store."""
     import labdata
+    import labpaper
 
-    def no_store(root: Any = None) -> Any:
-        raise AssertionError("pass status opened the record store")
+    def no_store(root: Any = None, **_kwargs: Any) -> Any:
+        raise AssertionError("pass status opened a store")
 
     monkeypatch.setattr(labdata, "open_store", no_store)
+    monkeypatch.setattr(labpaper, "open_paper_store", no_store)
     status = runner.invoke(app, ["pass", "status", bounding.KIND_NAME])
 
     assert status.exit_code == 0, status.output
-    assert [p["store_build"] for p in json.loads(status.stdout)["passes"]] == ["b1"]
+    passes = json.loads(status.stdout)["passes"]
+    assert [(p["store_build"], p["paper_release"]) for p in passes] == [("b1", "papers-r1")]
 
 
 def test_a_group_of_more_than_fifty_series_is_refused_and_written_nowhere(

@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 
 import typer
 
-from ..liulab_data import LiulabDataMissing
+from ..store_session import StorePackageMissing
 from ..study import bounds, reading
 from ..study.folder import BOUNDS, JOB_BOUNDS, JOB_READING, READING
 from ..study.relations import relations
@@ -40,7 +40,7 @@ def _needs_liulab_data() -> Iterator[None]:
     """
     try:
         yield
-    except LiulabDataMissing as exc:
+    except StorePackageMissing as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(2) from exc
 
@@ -67,7 +67,7 @@ def _write(
                 if (holder := opened.holder) is not None:
                     raise TaskInUse(_held(setup.folder, holder))
                 done = setup.kind.write(opened, kind_name, out, name, keys)
-        except (ValueError, LiulabDataMissing) as e:
+        except (ValueError, StorePackageMissing) as e:
             return _StageOut({"error": str(e)}, 2)
         said: dict[str, object] = {"kind": kind_name, "task": str(setup.folder), "out": str(out)}
         rejected = any("problems" in study for study in done.values())

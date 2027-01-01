@@ -26,7 +26,7 @@ from .labels import LABELS, label_row
 #: :func:`_strategy` folds them.
 GUIDES = {"pull-down.txt": ("chipseq", "chipexo", "cutrun", "cuttag")}
 
-_QUOTE = """Q = {"source": "a GSE or GSM id, or each_sample, or pmid:<number>",
+_QUOTE = """Q = {"source": "a GSE or GSM id, or each_sample, or pmid:<number>, or doi:<doi>",
      "field": "for a record: the field name exactly as written before the colon, such as
                Sample_characteristics_ch1; for a paper: title, abstract or the section heading
                shown in square brackets",

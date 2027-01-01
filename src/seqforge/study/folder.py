@@ -143,7 +143,7 @@ def open_study_folder(folder: Path) -> StudyFolder:
     beside the set's own: the reader opens the set's own and never the jobs'. Refuses the folder,
     naming each file and its problems, when it has no bounds file or when a file it holds fails its
     check. The reading check judges ontology ids by liulab-data, so without liulab-data a folder
-    with a reading raises :class:`~seqforge.liulab_data.LiulabDataMissing`.
+    with a reading raises :class:`~seqforge.store_session.StorePackageMissing`.
     """
     problems: dict[str, list[dict[str, str]]] = {}
     study = bounds = reading = None

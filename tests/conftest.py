@@ -455,20 +455,23 @@ def no_wiring_gate() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def _no_labdata_store(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every test sees no labdata store unless it installs one.
+def _no_labdata_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Every test sees no labdata or labpaper store unless it installs one.
 
-    ``fetch_records`` reads the store first, and ``labdata.open_store`` finds one through
-    ``LABDATA_STORE`` or a per-user pointer file. On a machine that has configured one, a live-path
-    test would read real records instead of its own fixture.
+    ``fetch_records`` reads the store first, and ``labdata.open_store`` / ``labpaper.open_paper_store``
+    find stores through environment variables or per-user pointer files. On a machine that has
+    configured either, a test would read real stores instead of its own fixture.
     """
     import labdata
+    import labpaper.paths
     from labdata.exceptions import StoreNotConfiguredError
 
     def unconfigured(root: object = None) -> object:
         raise StoreNotConfiguredError("store not configured (stubbed by `_no_labdata_store`)")
 
     monkeypatch.setattr(labdata, "open_store", unconfigured)
+    monkeypatch.delenv("LABPAPER_ROOT", raising=False)
+    monkeypatch.setattr(labpaper.paths, "pointer_path", lambda: tmp_path / "no-labpaper.toml")
 
 
 @dataclass
@@ -903,6 +906,10 @@ def pytest_collection_finish(session: pytest.Session) -> None:
         return
     for name in _COLD_IMPORTS:
         importlib.import_module(name)
+    # PyArrow lazily imports pandas on its first ``Table.from_pylist`` call; pre-import it only
+    # when a collected test module actually uses ``labpaper``.
+    if "labpaper" in sys.modules:
+        importlib.import_module("pandas")
     if any(_NEEDS_SNAKEMAKE & set(getattr(item, "fixturenames", ())) for item in session.items):
         importlib.import_module("snakemake.cli")
 

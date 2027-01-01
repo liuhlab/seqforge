@@ -133,17 +133,16 @@ class RemoteError(RuntimeError):
 def import_labdata() -> Any:
     """liulab-data, or a refusal that says how to get it.
 
-    Every verb that reaches NCBI through it refuses with :mod:`seqforge.liulab_data`'s remedy
+    Every verb that reaches NCBI through it refuses with :mod:`seqforge.store_session`'s remedy
     instead of a traceback.
     """
-    from ..liulab_data import LiulabDataMissing, needed
+    from ..store_session import StorePackageMissing
+    from ..store_session import import_labdata as _import_labdata
 
     try:
-        with needed():
-            import labdata
-    except LiulabDataMissing as exc:
+        return _import_labdata()
+    except StorePackageMissing as exc:
         raise RemoteError(str(exc)) from exc
-    return labdata
 
 
 def classify_accession(accession: str) -> str:

@@ -35,6 +35,7 @@ from typing import Any
 
 from labllm import ENDINGS, Meter, Model, Outcome, TaskReader
 
+from ..passes.kinds import decode_store_note
 from .closed import NO, YES, YesNo
 from .labels import LABELS, label_row
 from .reader import KIND_NAME, file_form
@@ -211,7 +212,8 @@ class Arm:
                         "label": p.label,
                         "meter": p.meter,
                         "kind_version": p.kind_version,
-                        "store_build": p.note,
+                        "store_build": decode_store_note(p.note)[0],
+                        "paper_release": decode_store_note(p.note)[1],
                     }
                     for p in passes
                 ]

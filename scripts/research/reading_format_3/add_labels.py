@@ -32,9 +32,9 @@ from labllm import Inputs, TaskReader, Unit, UnitKind
 
 from seqforge.cli import app
 from seqforge.passes.kinds import KIND_MODULES, Built
+from seqforge.store_session import StoreSession
 from seqforge.study import reader
 from seqforge.study import sources as src
-from seqforge.study.group import paper_reader, record_store
 from seqforge.study.labels import LABELS, label_row
 from seqforge.study.lists import Label, instructions, snake
 from seqforge.study.reading import BIOSAMPLE_ACCESSION, FORMAT
@@ -141,9 +141,10 @@ def _find_snapshots(
 
 def _build(folder: Path) -> Built:
     """The reading job over the same stores, with each study's old reading beside its sources."""
-    store, build = record_store()
-    ontology = reader.Ontology()
-    job = reader.reading_kind(store, paper_reader(), folder=folder, ontology=ontology)
+    session = StoreSession.open(papers=True, ontology=True, kind_name=NAME)
+    assert session.ontology is not None
+    ontology = session.ontology
+    job = reader.reading_kind(session.store, session.papers, folder=folder, ontology=ontology)
 
     def load(key: str) -> Inputs:
         inputs = job.load(key)
@@ -161,7 +162,12 @@ def _build(folder: Path) -> Built:
         answer_schema=reader.ANSWER_SCHEMA,
         answer_checks=(reader.all_answered,),
     )
-    return Built(kind, store_build=build, close=ontology.close)
+    return Built(
+        kind,
+        store_build=session.store_build,
+        paper_release=session.paper_release,
+        close=session.close,
+    )
 
 
 KIND = replace(reader.KIND, name=NAME, build=_build)

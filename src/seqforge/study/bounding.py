@@ -22,7 +22,6 @@ file.
 from __future__ import annotations
 
 import hashlib
-import threading
 from collections.abc import Collection
 from pathlib import Path
 from typing import Any
@@ -30,10 +29,11 @@ from typing import Any
 from labllm import Held, Inputs, Outcome, Role, TaskReader, Unit, UnitKind
 
 from ..passes.kinds import Built, Kind, name_of
-from .bounds import FORMAT, check_bounds
+from ..store_session import StoreSession
+from .bounds import FORMAT, SERIES, check_bounds
 from .closed import ASKINGS_SCHEMA, JEV, YES, Answer, Asking, Askings, YesNo, ask, disagreeing
 from .folder import model_name, picked_studies, write_files
-from .group import SERIES, group_text, linked_series, paper_reader, read_group, record_store
+from .group import group_text, linked_series, read_group
 
 KIND_NAME = name_of(__name__)
 #: Raise it when a question, the answer's shape or a rule of placing changes.
@@ -76,7 +76,11 @@ def _question(record: str, target: str) -> YesNo:
 
 def _name(record: str) -> str:
     """The name a record's question goes under in a request to Jev."""
-    return f"s_{record}" if record.startswith("GSE") else f"p_{record.removeprefix('pmid:')}"
+    if record.startswith("GSE"):
+        return f"s_{record}"
+    if record.startswith("pmid:"):
+        return f"p_{record.removeprefix('pmid:')}"
+    return f"p_doi_{hashlib.sha256(record.encode()).hexdigest()[:12]}"
 
 
 def _ask(u: Unit, text: str, askings: dict[str, Asking]) -> dict[str, Answer]:
@@ -165,21 +169,16 @@ def answers_agree(inputs: Inputs, answer: Any) -> str | None:
 
 
 def bounds_kind(store: Any, papers: Any | None) -> UnitKind:
-    """The liulab-llms kind, over liulab-data's record store and its paper reader, or ``None``."""
-    # A pass loads several units at once, and the stores' readers are not made for two threads.
-    one_at_a_time = threading.Lock()
+    """The liulab-llms kind, over liulab-data's record store and liulab-paper's reader, or ``None``."""
 
     def load(key: str) -> Inputs:
         if not SERIES.fullmatch(key):
             raise Held(f"{key} is not a GEO Series")
-        with one_at_a_time:
-            series = linked_series(store, key)
-            too_large = len(series) > MOST_SERIES
-            group = (
-                None
-                if too_large
-                else read_group(store, papers, {"id": key, "linked_series": series})
-            )
+        series = linked_series(store, key)
+        too_large = len(series) > MOST_SERIES
+        group = (
+            None if too_large else read_group(store, papers, {"id": key, "linked_series": series})
+        )
         if group is None:
             return Inputs({"series": series, "group": None}, tag=_tag(" ".join(series)))
         if not group["series"][series.index(key)]["held"]:
@@ -210,12 +209,17 @@ def _tag(text: str) -> str:
 
 
 def _build(folder: Path) -> Built:
-    """The kind over liulab-data's record store and paper store, each opened once for the pass.
+    """The kind over liulab-data's record store and liulab-paper's reader, each opened once.
 
     A study is drawn from the stores alone, so the kind reads nothing in ``folder``.
     """
-    store, build = record_store()
-    return Built(bounds_kind(store, paper_reader()), store_build=build)
+    session = StoreSession.open(papers=True, ontology=False, kind_name=KIND_NAME)
+    return Built(
+        bounds_kind(session.store, session.papers),
+        store_build=session.store_build,
+        paper_release=session.paper_release,
+        close=session.close,
+    )
 
 
 def bounds_file(outcome: Outcome) -> dict[str, Any]:

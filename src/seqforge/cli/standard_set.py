@@ -11,7 +11,7 @@ from pathlib import Path
 
 import typer
 
-from ..liulab_data import LiulabDataMissing
+from ..store_session import StorePackageMissing
 from ..study.folder import StudyFolderRefused, default_set_dir, open_study_folder, pick_entries
 from .root import standard_set_app
 
@@ -32,7 +32,7 @@ def standard_set_list(set_dir: Path | None = _DIR) -> None:
     for key in pick_entries(root):
         try:
             opened = open_study_folder(root / key)
-        except (StudyFolderRefused, LiulabDataMissing) as exc:
+        except (StudyFolderRefused, StorePackageMissing) as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(2) from exc
         study = opened.study or {}

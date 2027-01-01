@@ -10,6 +10,7 @@ its own kind in the table.
 from __future__ import annotations
 
 import importlib
+import json
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,14 +30,41 @@ def _nothing() -> None:
 class Built:
     """A kind built for one pass, and what the pass needs of the stores it opened.
 
-    ``store_build`` is the build of liulab-data's record store the kind reads, ``None`` for a kind
-    that reads no record store. ``close`` releases what the build opened; the pass calls it once it
-    is over.
+    ``store_build`` is the build of liulab-data's record store the kind reads, ``paper_release`` is
+    the immutable release of liulab-paper's paper store, and either is ``None`` when no such store
+    was opened. ``close`` releases every handle the build opened; the pass calls it once it is over.
     """
 
     unit_kind: UnitKind
     store_build: str | None = None
+    paper_release: str | None = None
     close: Callable[[], None] = _nothing
+
+
+def encode_store_note(store_build: str | None, paper_release: str | None) -> str | None:
+    """Encode ``(store_build, paper_release)`` into the one pass note string liulab-llms stores.
+
+    A pass with no paper release writes ``store_build`` bare, matching historical task records.
+    """
+    if paper_release is None:
+        return store_build
+    return json.dumps({"store_build": store_build, "paper_release": paper_release})
+
+
+def decode_store_note(note: str | None) -> tuple[str | None, str | None]:
+    """Decode a pass note back into ``(store_build, paper_release)``."""
+    if note is None:
+        return None, None
+    if note.startswith("{"):
+        try:
+            data = json.loads(note)
+        except ValueError:
+            return note, None
+        if isinstance(data, dict) and ("store_build" in data or "paper_release" in data):
+            sb = data.get("store_build")
+            pr = data.get("paper_release")
+            return (None if sb is None else str(sb), None if pr is None else str(pr))
+    return note, None
 
 
 @dataclass(frozen=True)
