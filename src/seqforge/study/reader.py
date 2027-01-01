@@ -45,19 +45,19 @@ from __future__ import annotations
 
 import datetime
 import hashlib
-import threading
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeGuard, TypeVar
+from typing import TYPE_CHECKING, Any, TypeGuard
 
 from labllm import Held, Inputs, Model, Outcome, Role, TaskReader, Unit, UnitKind
 
-from ..passes import SetupRefused
 from ..passes.kinds import Built, Kind, name_of
+from ..store_session import Ontology as Ontology
+from ..store_session import StoreSession
 from . import sources as src
+from .bounds import SERIES, is_paper_id
 from .claims import Passage, covers
 from .closed import (
     ASKINGS_SCHEMA,
@@ -74,7 +74,6 @@ from .closed import (
     disagreeing,
 )
 from .folder import bounds_in, file_text, model_name, picked_studies, text_problems, write_files
-from .group import SERIES, paper_reader, record_store
 from .labels import LABELS, LabelRow, label_row, vocabulary
 from .lists import (
     RETRY,
@@ -92,7 +91,10 @@ from .lists import (
 from .reading import BIOSAMPLE_ACCESSION, FORMAT, check_reading
 
 if TYPE_CHECKING:
-    from labdata.ontology import Candidate, OntologyStore, Term
+    from labpaper import PaperReader
+
+    from ..store_session import OntologyCandidate as Candidate
+    from ..store_session import OntologyTerm as Term
 
 KIND_NAME = name_of(__name__)
 #: Raise it when an instruction, a question, a guide, the answer's shape or a rule of writing the
@@ -550,7 +552,7 @@ def _said_in(value: Value, titles: Mapping[str, str]) -> str:
         return f', from {source}, "{titles[source][:_TITLE_CAP]}"'
     if source == src.EACH_SAMPLE:
         return ", from a field that every sample carries"
-    return ", from the paper" if source.startswith("pmid:") else ", from the study's description"
+    return ", from the paper" if is_paper_id(source) else ", from the study's description"
 
 
 def _word_choice(
@@ -666,7 +668,7 @@ _ANOTHER = _Species("another species")
 
 
 def _species_beside(
-    ontology: Ontology, sample: Mapping[str, Any], listed: list[Value]
+    ontology: Ontology, sample: src.SampleSource, listed: list[Value]
 ) -> list[_Species]:
     """The species named beside a sample's own, by its own record first and then by the writer."""
     # The first species that a record lists is the sample's own.
@@ -802,7 +804,7 @@ class _Tie:
 def _check_passages(
     u: Unit,
     text: str,
-    sources: Mapping[str, Any],
+    sources: src.StudySources,
     claims: Mapping[str, tuple[str, Value | FactorList]],
     ties: list[Any],
     unanswered: list[str],
@@ -847,7 +849,7 @@ def _check_passages(
             ).first
             roles[name] = role
     tie_names: dict[tuple[str, str], tuple[str, int]] = {}
-    titles = {s["id"]: " ".join(s["fields"]["Sample_title"]) for s in sources["samples"]}
+    titles = {s.id: " ".join(s.fields["Sample_title"]) for s in sources.samples}
     for tie in ties:
         where = src.find_quote(tie.quote.model_dump(), sources)
         counts["quotes"] += 1
@@ -998,55 +1000,15 @@ def _whole_name(ontology: Ontology, vocab: str, names: tuple[str, ...]) -> Candi
 
 # ---------------------------------------------------------------- the ontology store
 
-_T = TypeVar("_T")
-
-
-class Ontology:
-    """liulab-data's ontology store, opened once and pinned until :meth:`close`.
-
-    The store is found through ``LABDATA_ONTOLOGIES`` or its per-user pointer; liulab-data's own
-    error, which names the variable, is raised when none can be opened. ``date`` is the UTC day it
-    was opened, because the store names its snapshots by UTC day, and ``snapshots`` maps each
-    vocabulary it holds to its pinned snapshot.
-
-    An open store answers only on the thread that opened it, and a pass reads several units at
-    once on threads of its own, so one thread of this object's opens the store and asks it every
-    question. Each search takes milliseconds, so the units queueing for it cost little.
-    """
-
-    def __init__(self) -> None:
-        from labdata.ontology import open_ontology_store
-
-        self.date = datetime.datetime.now(datetime.UTC).date()
-        self._owner = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ontology-store")
-        try:
-            self._store: OntologyStore = self._owner.submit(open_ontology_store).result()
-        except BaseException:
-            self._owner.shutdown()
-            raise
-        self.snapshots = self._store.snapshots
-
-    def on_its_thread(self, ask: Callable[[OntologyStore], _T]) -> _T:
-        """What ``ask`` returns when it asks the store, on the thread that opened it."""
-        return self._owner.submit(ask, self._store).result()
-
-    def close(self) -> None:
-        """Release the snapshots and the thread that read them."""
-        self.on_its_thread(lambda store: store.close())
-        self._owner.shutdown()
-
 
 def _search(ontology: Ontology, text: str, vocab: str) -> list[Candidate]:
     """The store's candidates for ``text``, whole-text matches first; none for an unheld vocabulary."""
-    if vocab not in ontology.snapshots:
-        return []
-    return ontology.on_its_thread(lambda store: store.search(text, vocab, limit=MOST_CANDIDATES))
+    return ontology.search(text, vocab, limit=MOST_CANDIDATES)
 
 
 def _live(ontology: Ontology, id: str) -> Term | None:
     """The live term ``id`` names; ``None`` for an id no snapshot holds or one retired."""
-    term = ontology.on_its_thread(lambda store: store.lookup(id))
-    return None if term is None or term.name is None or term.obsolete else term
+    return ontology.lookup(id)
 
 
 # ---------------------------------------------------------------- the reading
@@ -1076,7 +1038,8 @@ class _Claims:
 def _read(u: Unit, context: _Context) -> dict[str, Any]:
     """The unit's answer: the reading, both answers of every question asked twice, and notes."""
     data = u.inputs.data
-    sources, guides = data["sources"], data["guides"]
+    sources: src.StudySources = data["sources"]
+    guides: list[str] = data["guides"]
     samples = src.sample_ids(sources)
     if not samples:
         u.refuse("no_samples", "the study has no sequenced sample in the store")
@@ -1089,7 +1052,7 @@ def _read(u: Unit, context: _Context) -> dict[str, Any]:
     study, unanswered = _ask_study(u, study_text, lists)
     kept = _kept(lists)
     said = _claim_labels(u, context.ontology, sources, lists, kept, study, notes_text, unanswered)
-    by_id = {s["id"]: s for s in sources["samples"]}
+    by_id = sources.sample_by_id()
     groups = _biosamples(samples, said.tied)
     rows = {
         g: {
@@ -1118,7 +1081,7 @@ def _read(u: Unit, context: _Context) -> dict[str, Any]:
     shared = _share(rows)
     reading: dict[str, Any] = {
         "format": FORMAT,
-        "study": sources["id"],
+        "study": sources.id,
         "models": {"reading": WRITER_ROLE, "probabilities": JEV_ROLE},
         "read": _read_what(sources),
         "read_detail": _read_detail(sources),
@@ -1156,7 +1119,7 @@ def _read(u: Unit, context: _Context) -> dict[str, Any]:
             "vocabularies_not_held": sorted(said.terms.not_held),
             "factors_listed": len(lists.factors),
             "factors_kept": len(factors),
-            "samples_left_out": len(sources["left_out"]),
+            "samples_left_out": len(sources.left_out),
         },
     }
 
@@ -1164,7 +1127,7 @@ def _read(u: Unit, context: _Context) -> dict[str, Any]:
 def _claim_labels(
     u: Unit,
     ontology: Ontology,
-    sources: Mapping[str, Any],
+    sources: src.StudySources,
     lists: _Lists,
     kept: list[_Factor],
     study: Mapping[str, Answer | None],
@@ -1179,9 +1142,9 @@ def _claim_labels(
     """
     _refuse_crowded(u, {label: len(listed.values) for label, listed in lists.labels.items()})
     samples = src.sample_ids(sources)
-    by_id = {s["id"]: s for s in sources["samples"]}
+    by_id = sources.sample_by_id()
     glossary = _glossary(lists, kept)
-    titles = {g: " ".join(by_id[g]["fields"]["Sample_title"]) for g in samples}
+    titles = {g: " ".join(by_id[g].fields["Sample_title"]) for g in samples}
     levels, values = _sample_questions(kept, lists.labels, titles)
     questions = levels | values
     listed_species = lists.labels[_OTHER_SPECIES]
@@ -1447,8 +1410,8 @@ def _material(
 
 
 def _species(
-    sources: Mapping[str, Any],
-    sample: Mapping[str, Any],
+    sources: src.StudySources,
+    sample: src.SampleSource,
     passages: _Passages,
     ontology: Ontology,
     terms: _Terms,
@@ -1472,7 +1435,7 @@ def _species(
         claim["p"] = None
         return claim
     where = src.find_quote(
-        {"source": sample["id"], "field": "Sample_organism_ch1", "text": name}, sources
+        {"source": sample.id, "field": "Sample_organism_ch1", "text": name}, sources
     )
     claim = {"text": name}
     if named:
@@ -1533,7 +1496,7 @@ def _word_claim(label: str, word: str, p: float | None, *, level: str = "") -> d
 
 
 def _other_species(
-    sources: Mapping[str, Any],
+    sources: src.StudySources,
     g: str,
     beside: list[_Species],
     answers: list[Answer | None],
@@ -1670,23 +1633,23 @@ def _terms_of(claim: Mapping[str, Any]) -> list[str]:
     return term if isinstance(term, list) else [term]
 
 
-def _read_what(sources: Mapping[str, Any]) -> list[str]:
+def _read_what(sources: src.StudySources) -> list[str]:
     read = ["records"]
-    if any(p["abstract"] or p["full_text"] for p in sources["papers"]):
+    if any(p.abstract or p.sections for p in sources.papers):
         read.append("abstract")
     if src.read_full_text(sources):
         read.append("full_text")
     return read
 
 
-def _read_detail(sources: Mapping[str, Any]) -> str:
-    series = ", ".join(s["id"] for s in sources["series"])
+def _read_detail(sources: src.StudySources) -> str:
+    series = ", ".join(s.id for s in sources.series)
     papers = [
-        f"the full text of {p['id']}" if p["full_text"] else f"the abstract of {p['id']}"
-        for p in sources["papers"]
-        if p["full_text"] or p["abstract"]
+        f"the full text of {p.id}" if p.sections else f"the abstract of {p.id}"
+        for p in sources.papers
+        if p.sections or p.abstract
     ]
-    said = f"The records of {series} and their {len(sources['samples'])} sequenced samples"
+    said = f"The records of {series} and their {len(sources.samples)} sequenced samples"
     return said + (f"; {', '.join(papers)}." if papers else "; no paper.")
 
 
@@ -1714,7 +1677,7 @@ def reading_problems(reading: Mapping[str, Any]) -> list[dict[str, str]]:
 
 def _quote_own_records(
     u: Unit,
-    sources: Mapping[str, Any],
+    sources: src.StudySources,
     rows: Mapping[str, dict[str, Any]],
     passages: _Passages,
     unanswered: list[str],
@@ -1754,7 +1717,7 @@ def _quote_own_records(
 
 def _pick_own_lines(
     u: Unit,
-    sources: Mapping[str, Any],
+    sources: src.StudySources,
     rows: Mapping[str, dict[str, Any]],
     passages: _Passages,
     lacking: Mapping[str, list[str]],
@@ -1770,7 +1733,7 @@ def _pick_own_lines(
     ``p`` is the probability of that answer. A default that the record says nothing of stands,
     because silence is what it rests on. Returns whether each claim still says a value.
     """
-    by_id = {s["id"]: s for s in sources["samples"]}
+    by_id = sources.sample_by_id()
 
     def ask_own(g: str) -> tuple[dict[str, Asking], dict[str, Answer | None]]:
         askings = {}
@@ -1805,7 +1768,7 @@ def _pick_own_lines(
     return stand
 
 
-def _own_line(sample: Mapping[str, Any], label: str, said: str) -> Choice:
+def _own_line(sample: src.SampleSource, label: str, said: str) -> Choice:
     """The choice of the line of a sample's own record that says that its ``label`` is ``said``.
 
     A label with words of its own comes with what it means. The kind of RNA comes with the title too,
@@ -1815,11 +1778,11 @@ def _own_line(sample: Mapping[str, Any], label: str, said: str) -> Choice:
     meaning = f"The {words} of a library says {rules.holds}. " if rules.words else ""
     implied = "clearly implies it"
     if label == _RNA_TYPE:
-        meaning += _by_title(label, " ".join(sample["fields"]["Sample_title"])[:_TITLE_CAP])
+        meaning += _by_title(label, " ".join(sample.fields["Sample_title"])[:_TITLE_CAP])
         implied += ", as a title that names the kind of library does"
         lines = [line for line in lines if line.value[1] not in _ANY_KIND]
     return Choice(
-        f"{sample['id']}: the line of its record that says its {words}",
+        f"{sample.id}: the line of its record that says its {words}",
         f"{meaning}Claim: the {words} of `sample` is: {said}. Which line of its own record says so, in "
         f"the same or in other words, or {implied}?",
         (
@@ -1833,7 +1796,7 @@ def _own_line(sample: Mapping[str, Any], label: str, said: str) -> Choice:
     )
 
 
-def _line_options(sample: Mapping[str, Any]) -> list[Option]:
+def _line_options(sample: src.SampleSource) -> list[Option]:
     """The lines of a sample's own record as answers, each with its field and its words."""
     return [
         Option(f"L{j}", f"{name}: {piece[: src.LINE_CAP]}", value=(name, piece))
@@ -1842,7 +1805,7 @@ def _line_options(sample: Mapping[str, Any]) -> list[Option]:
 
 
 def _line_number(
-    sources: Mapping[str, Any], passages: _Passages, g: str, line: tuple[str, str]
+    sources: src.StudySources, passages: _Passages, g: str, line: tuple[str, str]
 ) -> int:
     """The number of the passage that quotes ``line``, a field and its words, of a sample's record."""
     name, piece = line
@@ -1869,7 +1832,7 @@ def _dropped(label: str, claim: Mapping[str, Any], answer: Answer | None) -> dic
 
 def _name_tag_libraries(
     u: Unit,
-    sources: Mapping[str, Any],
+    sources: src.StudySources,
     rows: Mapping[str, dict[str, Any]],
     passages: _Passages,
     tagged: list[str],
@@ -1891,7 +1854,7 @@ def _name_tag_libraries(
     every library with no mark too. A tag library that is likelier than not gives it the mark. When
     Jev is not that sure, of one tag library or that there is none, the mark is ``unknown``.
     """
-    by_id = {s["id"]: s for s in sources["samples"]}
+    by_id = sources.sample_by_id()
     tags = [g for g in tagged if _TAGS in _terms_of(rows[g][_RNA_TYPE])]
     for g in tags:
         rows[g][_SAMPLE_MARK] = {
@@ -1903,7 +1866,7 @@ def _name_tag_libraries(
     asked_about = pooled + [g for g in unmarked if tagged and g not in tagged]
     if asked_about:
         _refuse_crowded(u, {"tag libraries": len(tagged)})
-    titles = {t: "".join(by_id[t]["fields"]["Sample_title"][:1]) for t in tagged}
+    titles = {t: "".join(by_id[t].fields["Sample_title"][:1]) for t in tagged}
     others = "\n".join(
         f"{t}, {name}: {value[: src.LINE_CAP]}"
         for t in tagged
@@ -1995,18 +1958,16 @@ def _name_tag_libraries(
 
 def reading_kind(
     store: Any,
-    papers: Any | None,
+    papers: PaperReader | None,
     *,
     folder: Path,
     ontology: Ontology,
 ) -> UnitKind:
-    """The liulab-llms kind over liulab-data's record store, paper reader and ontology store.
+    """The liulab-llms kind over liulab-data's record store, liulab-paper's reader, and ontology.
 
-    The paper reader may be ``None``. One open ontology store serves the whole pass. Each study is read
-    from its bounds file in ``folder``, and held when the file is missing or fails its check.
+    The paper reader may be ``None``. One open ontology store serves the whole pass. Each study is
+    read from its bounds file in ``folder``, and held when the file is missing or fails its check.
     """
-    # A pass loads several units at once, and the stores' readers are not made for two threads.
-    one_at_a_time = threading.Lock()
     context = _Context(ontology)
 
     def load_unit(key: str) -> Inputs:
@@ -2015,9 +1976,8 @@ def reading_kind(
         bounds = bounds_in(folder, key)
         if papers is None and bounds.papers:
             raise Held("no paper store is configured, so the papers cannot be read")
-        with one_at_a_time:
-            sources = src.read_sources(store, papers, bounds)
-        if missing := [s["id"] for s in sources["series"] if not s["held"]]:
+        sources = src.read_sources(store, papers, bounds)
+        if missing := [s.id for s in sources.series if not s.held]:
             raise Held(f"the store does not hold {', '.join(missing)}")
         guides = guides_for(src.library_strategies(sources))
         text = src.records_text(sources) + "\n\n" + src.papers_text(sources, full=True)
@@ -2046,26 +2006,20 @@ def reading_kind(
 
 
 def _build(folder: Path) -> Built:
-    """The kind over liulab-data's record store, paper store and ontology store, reading ``folder``.
+    """The kind over liulab-data's record store, liulab-paper's reader, and ontology store.
 
-    Each store is opened once for the pass, and the ontology store is closed when the pass is over.
-    Refuses the setup when one cannot be opened, the ontology store included, rather than read
-    with no search.
+    Each store is opened once for the pass through :class:`StoreSession`, and every handle is
+    closed when the pass ends. Refuses the setup when any required store cannot be opened.
     """
-    from labdata.exceptions import NotAStoreError, OntologyError, StoreNotConfiguredError
-
-    store, build = record_store()
-    papers = paper_reader()
-    try:
-        ontology = Ontology()
-    except (StoreNotConfiguredError, NotAStoreError, OntologyError) as exc:
-        raise SetupRefused(
-            f"kind {KIND_NAME!r} searches liulab-data's ontology store: {exc}"
-        ) from exc
-    kind = reading_kind(store, papers, folder=folder, ontology=ontology)
-    # The ontology store stays open for the life of the pass, so every unit reads the snapshots
-    # it pinned; the pass closes it when it ends.
-    return Built(kind, store_build=build, close=ontology.close)
+    session = StoreSession.open(papers=True, ontology=True, kind_name=KIND_NAME)
+    assert session.ontology is not None
+    kind = reading_kind(session.store, session.papers, folder=folder, ontology=session.ontology)
+    return Built(
+        kind,
+        store_build=session.store_build,
+        paper_release=session.paper_release,
+        close=session.close,
+    )
 
 
 def reading_file(outcome: Outcome) -> dict[str, Any]:

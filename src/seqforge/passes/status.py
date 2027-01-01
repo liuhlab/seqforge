@@ -20,6 +20,8 @@ from typing import Any
 
 from labllm import ENDINGS, NOT_ENDINGS, Pass, TaskReader, UnitCost
 
+from .kinds import decode_store_note
+
 #: Each per-unit figure of a pass, and how it is read from one unit's cost.
 FIGURES: dict[str, Callable[[UnitCost], float]] = {
     "spent_usd": lambda c: c.spent_usd,
@@ -78,12 +80,14 @@ def task_status(task: TaskReader, kind: str) -> dict[str, Any]:
 
 def pass_json(p: Pass) -> dict[str, Any]:
     """What ``pass start`` and ``pass status`` both say of one pass, from the task's record of it."""
+    store_build, paper_release = decode_store_note(p.note)
     return {
         "pass_id": p.pass_id,
         "label": p.label,
         "kind_version": p.kind_version,
         "models": {role: dataclasses.asdict(m) for role, m in sorted(p.models.items())},
-        "store_build": p.note,
+        "store_build": store_build,
+        "paper_release": paper_release,
         "counts": p.counts,
         "stopped": p.stopped,
         "spent_usd": p.spent_usd,

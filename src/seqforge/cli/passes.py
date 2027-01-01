@@ -130,6 +130,7 @@ def _pass_start(
     from labllm import Rejected, Task
 
     from ..gateway import check_ceiling, make_gateway
+    from ..passes.kinds import encode_store_note
     from ..passes.model_text import parse_models
     from ..passes.progress import run_with_progress
     from ..passes.replicate import ReplicateGateway
@@ -183,7 +184,7 @@ def _pass_start(
                     label=named_label,
                     off_peak_only=off_peak_only,
                     units_at_once=units_at_once,
-                    note=built.store_build,
+                    note=encode_store_note(built.store_build, built.paper_release),
                 )
                 (record,) = [p for p in opened.passes(unit_kind) if p.pass_id == result.pass_id]
         if result.stopped == Rejected.reason:

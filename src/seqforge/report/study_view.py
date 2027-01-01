@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from ..study.bounds import is_paper_id
 from .model import (
     CROSS_COLUMNS_CAP,
     GRAPH_KEPT_CAP,
@@ -59,7 +60,7 @@ def collect_study(
         cites = [] if claim is None else (claim.quoted or claim.see or [])
         return BoundsRecord(
             id=id_,
-            kind="paper" if id_.startswith("pmid:") else "series",
+            kind="paper" if is_paper_id(id_) else "series",
             kept=kept,
             title=bounds.titles.get(id_),
             backing=backing,

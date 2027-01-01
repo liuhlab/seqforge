@@ -64,8 +64,11 @@ def _with(value: Any, *path: str | int) -> Any:
 
 
 def test_a_bounds_file_in_the_current_format_is_accepted(tmp_path: Path) -> None:
-    """A claim of each backing, a passage from a record and one from a paper, a null probability."""
-    code, said = _check(tmp_path, VALID)
+    """A claim of each backing, a passage from a record and one from a paper, a null probability,
+    and both PMID and lowercase DOI paper ids."""
+    bounds = copy.deepcopy(VALID)
+    bounds["papers"].append("doi:10.1101/2024.01.15.575678")
+    code, said = _check(tmp_path, bounds)
 
     assert (code, said["valid"], said["problems"]) == (0, True, [])
 
@@ -143,6 +146,12 @@ def test_a_bounds_file_in_the_current_format_is_accepted(tmp_path: Path) -> None
         ),
         pytest.param(
             _with(["GSE5"], "papers"), "papers[0]", "pmid:<number>", id="a Series among the papers"
+        ),
+        pytest.param(
+            _with(["doi:10.1101/UPPER"], "papers"),
+            "papers[0]",
+            "doi:<doi>",
+            id="an uppercase DOI among the papers",
         ),
         pytest.param(_with(" ", "reason"), "reason", "blank", id="a blank reason"),
         pytest.param(

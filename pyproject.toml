@@ -43,11 +43,12 @@ dependencies = [
     # `harvest extract` makes every model call through it. On PyPI, so unlike the two lab packages
     # below it can be a plain range here.
     "liulab-llms>=2026.11.10",
-    # liulab-genome and liulab-data are absent on purpose: PyPI rejects metadata carrying a
-    # `git+https` reference. They are declared in the pixi tables, which never fold into the wheel.
-    # A PyPI user who wants those features installs them from git:
+    # liulab-genome, liulab-data, and liulab-paper are absent on purpose: PyPI rejects metadata
+    # carrying a `git+https` reference. They are declared in the pixi tables, which never fold into
+    # the wheel. A PyPI user who wants those features installs them from git:
     #     pip install "liulab-genome @ git+https://github.com/liuhlab/liulab-genome.git" \
-    #                  "liulab-data   @ git+https://github.com/liuhlab/liulab-data.git"
+    #                  "liulab-data   @ git+https://github.com/liuhlab/liulab-data.git" \
+    #                  "liulab-paper  @ git+https://github.com/liuhlab/liulab-paper.git"
 ]
 
 [project.urls]
@@ -91,10 +92,12 @@ platforms = ["osx-arm64", "linux-64", "osx-64"]
 
 [tool.pixi.pypi-dependencies]
 seqforge = { path = ".", editable = true }
-# Consumed, never redefined: every mapping module resolves its index through it, and `io/archive.py` calls
-# labdata's `experiments_for`. Both ship in liulab-runtime's `lab` feature.
+# Consumed, never redefined: every mapping module resolves its index through it, `io/archive.py`
+# calls labdata's `experiments_for`, and `study/` reads papers through labpaper. All three ship in
+# liulab-runtime's `lab` feature.
 liulab-genome = { git = "https://github.com/liuhlab/liulab-genome.git" }
 liulab-data = { git = "https://github.com/liuhlab/liulab-data.git" }
+liulab-paper = { git = "https://github.com/liuhlab/liulab-paper.git" }
 # Not on conda-forge, so it is a PyPI dependency here as in the wheel. Its one runtime need,
 # fastjsonschema, comes from PyPI with it.
 liulab-llms = ">=2026.11.10"

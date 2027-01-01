@@ -71,14 +71,14 @@ def _open_study(folder: Path | None) -> StudyFolder | None:
     """
     if folder is None:
         return None
-    from ..liulab_data import LiulabDataMissing
+    from ..store_session import StorePackageMissing
     from ..study.folder import StudyFolderRefused, open_study_folder
 
     try:
         return open_study_folder(folder)
     except StudyFolderRefused as exc:
         said: dict[str, object] = {"error": "study_refused", "problems": exc.problems}
-    except LiulabDataMissing as exc:
+    except StorePackageMissing as exc:
         said = {"error": "study_unchecked", "detail": str(exc)}
     typer.echo(json.dumps({**said, "folder": str(folder)}, indent=2), err=True)
     raise typer.Exit(2)

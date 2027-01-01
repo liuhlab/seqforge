@@ -30,7 +30,6 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import yaml
 
-from ..liulab_data import LiulabDataMissing, needed
 from ..manifest import load_manifest
 from ..models.blocker import BlockerSubject, ValidationWarning
 from ..models.dataset import DatasetManifest, LibrarySection
@@ -39,6 +38,7 @@ from ..models.records import ArchiveRecordSet
 from ..pipeline import CONFIG_NAME, SNAKEFILE_NAME, UNITS_TSV_NAME, CompiledPipeline
 from ..project import discover_assays
 from ..recordset import saved_record_set
+from ..store_session import lookup_ontology_names
 from ..workflows.metrics import Alert, Decision, DecisionRef, PipelineStats, gather_alerts
 from ..workspace import report_html_path, state_dir
 from .model import (
@@ -300,27 +300,7 @@ def _assay_names(curies: set[str]) -> dict[str, str]:
     a courtesy to the reader and never a reason not to render. An id the store does not hold, or
     holds as retired, gets no name either.
     """
-    if not curies:
-        return {}
-    try:
-        with needed():
-            from labdata.exceptions import NotAStoreError, OntologyError, StoreNotConfiguredError
-            from labdata.ontology import open_ontology_store
-    except LiulabDataMissing:
-        return {}
-    try:
-        store = open_ontology_store()
-    except (StoreNotConfiguredError, NotAStoreError, OntologyError):
-        return {}
-    try:
-        names: dict[str, str] = {}
-        for curie in sorted(curies):
-            term = store.lookup(curie)
-            if term is not None and term.name is not None and not term.obsolete:
-                names[curie] = term.name
-        return names
-    finally:
-        store.close()
+    return lookup_ontology_names(curies)
 
 
 def _reads(library: LibrarySection) -> list[ReadView]:

@@ -26,7 +26,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StrictBool, ValidationError
 
-from ..liulab_data import needed
+from ..store_session import ontology_prefixes
 from .claims import (
     MARKS,
     Claim,
@@ -223,12 +223,10 @@ def _label_problems(
 def _prefixes() -> Mapping[str, tuple[str, ...]]:
     """The id prefixes of each vocabulary's own terms, as liulab-data keeps them.
 
-    Raises :class:`.liulab_data.LiulabDataMissing` without liulab-data: an id it cannot judge is
-    no reason to call the file invalid, so the check cannot run.
+    Raises :class:`~seqforge.store_session.StorePackageMissing` without liulab-data: an id it
+    cannot judge is no reason to call the file invalid, so the check cannot run.
     """
-    with needed():
-        from labdata.ontology.vocabularies import VOCABULARIES
-    return {v.name: v.prefixes for v in VOCABULARIES}
+    return ontology_prefixes()
 
 
 def _term_problem(rules: LabelRow, term: str, taxid: str | None) -> str | None:

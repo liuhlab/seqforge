@@ -1,22 +1,20 @@
 """The reading job: a pass of ``study-reading`` over a store, then ``seqforge study write-reading``.
 
-The writer and Jev are played by liulab-llms's fake gateway, liulab-data's stores by a few records
-held in memory, and its ontology store by a tiny one built with liulab-data's own writer. No test
-reads a real store, calls a model or searches a real ontology.
+The writer and Jev are played by liulab-llms's fake gateway, liulab-data's record store by a few
+records held in memory, liulab-paper's paper store by :func:`labpaper.build_tiny_store`, and its
+ontology store by a tiny one built with liulab-data's own writer. No test reads a real store, calls
+a model or searches a real ontology.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import datetime as dt
 import gc
-import io
 import json
 import os
 import re
 import socket
 import time
-import types
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any, ClassVar
@@ -27,6 +25,8 @@ from labdata.ontology import SnapshotData, SourceTerm, build_tiny_store
 from labdata.store.model import Link, Record
 from labllm import Task
 from labllm.testing import FakeGateway, Price
+from labpaper import TinyFile, TinyPaper
+from labpaper import build_tiny_store as build_tiny_paper_store
 from typer.testing import CliRunner
 
 import gateway_kit
@@ -84,6 +84,10 @@ SERIES = {
     "GSE110": {"Series_title": "Brain of fed, fasted and refed mice"},
     "GSE120": {"Series_title": "Mouse brain with human cells"},
     "GSE130": {"Series_title": "Cells and nuclei of one brain, and the tags of the cells"},
+    "GSE140": {
+        "Series_title": "Liver of female mice from a preprint",
+        "Series_overall_design": "RNA-seq of mouse liver reported in a DOI-only preprint",
+    },
 }
 SAMPLES = {
     "GSE10": {
@@ -170,6 +174,10 @@ SAMPLES = {
         "GSM137": _sample("brain with human and maybe rat cells, lane 6", "brain", "RNA-Seq"),
         "GSM138": _sample("brain with chicken cells, lane 7", "brain", "RNA-Seq"),
     },
+    "GSE140": {
+        "GSM141": _sample("liver female 1", "liver", "RNA-Seq"),
+        "GSM142": _sample("liver female 2", "liver", "RNA-Seq"),
+    },
 }
 #: The one paper: an abstract, and a full text whose white space differs from the writer's quote.
 ARTICLE = (
@@ -177,8 +185,16 @@ ARTICLE = (
     b"</body></article>"
 )
 ABSTRACT = "Livers of young and old mice. The old mice were 22 months of age."
-#: The papers each Series links: GSE10 links the one paper.
-PAPER_OF = {"GSE10": ["PMID:100"]}
+#: A DOI-only preprint (no PMID) with its own JATS XML full text.
+PREPRINT_DOI = "10.1101/2024.01.15.575678"
+PREPRINT_ID = f"doi:{PREPRINT_DOI}"
+PREPRINT_ARTICLE = (
+    b"<article><body><sec><title>Methods</title><p>All liver samples came from female "
+    b"BALB/c mice.</p></sec></body></article>"
+)
+PREPRINT_ABSTRACT = "Single-tissue liver RNA-seq from a preprint."
+#: The papers each Series links: GSE10 links a PMID, GSE140 links a DOI-only preprint.
+PAPER_OF = {"GSE10": ["PMID:100"], "GSE140": [f"DOI:{PREPRINT_DOI}"]}
 #: The BioSample each sample record links: GSM11 links one, and GSM12 none.
 BIOSAMPLE_OF = {"GSM11": "SAMN00000011"}
 
@@ -196,13 +212,15 @@ class Store:
 
     def _links(self, accession: str) -> list[Link]:
         if accession in SERIES:
-            paper = [Link("PubMed", p, "SOFT", True) for p in PAPER_OF.get(accession, [])]
+            paper = [
+                Link("DOI" if p.startswith("DOI:") else "PubMed", p, "SOFT", True)
+                for p in PAPER_OF.get(accession, [])
+            ]
             return [*(Link("sample", s, "SOFT", True) for s in SAMPLES[accession]), *paper]
         if accession in BIOSAMPLE_OF:
             return [Link("BioSample", BIOSAMPLE_OF[accession], "SOFT", True)]
-        return [
-            Link("PubMed of", s, "SOFT", False) for s, ps in PAPER_OF.items() if accession in ps
-        ]
+        rev_rel = "DOI of" if accession.startswith("DOI:") else "PubMed of"
+        return [Link(rev_rel, s, "SOFT", False) for s, ps in PAPER_OF.items() if accession in ps]
 
     def open_many(self, accessions: Iterable[str]) -> dict[str, Record]:
         day = dt.date(2026, 1, 1)
@@ -218,38 +236,16 @@ class Store:
         return out
 
 
-@dataclasses.dataclass(frozen=True)
-class _File:
-    kind: str
-    path: Path | None
-
-    def open(self) -> io.BytesIO:
-        return io.BytesIO(ARTICLE)
-
-
-class Papers:
-    """liulab-data's paper reader: one paper, with its abstract and its article XML."""
-
-    def papers(self, pmids: Iterable[str]) -> dict[str, Any]:
-        made = dataclasses.make_dataclass("Info", ["title", "abstract", "published"])
-        info = made("Aging liver", ABSTRACT, None)
-        paper = dataclasses.make_dataclass("Paper", ["info", "files"])
-        return {p: paper(info, (_File("xml", Path("article.xml")),)) for p in pmids}
-
-
 #: The UTC day the module's pass started, the day its ontology search pins the store's snapshots.
 PINNED_ON: list[dt.date] = []
 
 
-def _stores(monkeypatch: pytest.MonkeyPatch) -> None:
-    """liulab-data's record store and paper store, as the kind opens them, played by the two above."""
+def _stores(monkeypatch: pytest.MonkeyPatch, papers_root: Path) -> None:
+    """liulab-data's record store and liulab-paper's tiny paper store behind the kind."""
     import labdata
-    import labdata.papers
 
     monkeypatch.setattr(labdata, "open_store", lambda root=None: Store())
-    monkeypatch.setattr(
-        labdata.papers, "open_paper_store", lambda root=None: types.SimpleNamespace(reader=Papers())
-    )
+    monkeypatch.setenv("LABPAPER_ROOT", str(papers_root))
 
 
 #: The ontology store: a few terms of each vocabulary the studies need. ChEBI is not held.
@@ -589,6 +585,30 @@ LISTS: dict[str, dict[str, Any]] = {
             ),
         },
     },
+    "GSE140": {
+        "factors": [],
+        "labels": {
+            "assay": _values(
+                {
+                    "text": "RNA-Seq",
+                    "quote": _q("each_sample", "Sample_library_strategy", "RNA-Seq"),
+                }
+            ),
+            "tissue": _values(
+                {
+                    "text": "liver",
+                    "search": "liver",
+                    "quote": _q("each_sample", "Sample_source_name_ch1", "liver"),
+                }
+            ),
+            "sex": _values(
+                {"text": "female", "quote": _q(PREPRINT_ID, "Methods", "female BALB/c mice")}
+            ),
+            "strain": _values(
+                {"text": "BALB/c", "quote": _q(PREPRINT_ID, "Methods", "female BALB/c mice")}
+            ),
+        },
+    },
 }
 
 #: Each sample's value texts, as Jev picks them; a label it has none of is na.
@@ -616,6 +636,8 @@ TRUTH = {
     "GSM111": frozenset({"fed", "whole brain"}),
     "GSM112": frozenset({"fasted", "whole brain"}),
     "GSM113": frozenset({"refed", "whole brain"}),
+    "GSM141": frozenset({"RNA-Seq", "liver", "female", "BALB/c"}),
+    "GSM142": frozenset({"RNA-Seq", "liver", "female", "BALB/c"}),
     **{
         f"GSM{n}": frozenset()
         for n in (*range(101, 111), *range(114, 118), *range(121, 125), *range(131, 139))
@@ -785,9 +807,34 @@ def ontologies(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build_tiny_store(tmp_path_factory.mktemp("ontologies"), VOCABULARIES)
 
 
-def _serve(monkeypatch: pytest.MonkeyPatch, here: Path, ontologies: Path) -> FakeGateway:
+@pytest.fixture(scope="module")
+def paper_store(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The tiny ``labpaper`` store, built once per module with a PMID paper and a DOI preprint."""
+    return build_tiny_paper_store(
+        tmp_path_factory.mktemp("papers"),
+        [
+            TinyPaper(
+                key="100",
+                title="Aging liver",
+                abstract=ABSTRACT,
+                files=(TinyFile(kind="xml", name="100.xml", content=ARTICLE),),
+            ),
+            TinyPaper(
+                key=PREPRINT_DOI,
+                title="Preprint liver study",
+                abstract=PREPRINT_ABSTRACT,
+                files=(TinyFile(kind="xml", name="preprint.xml", content=PREPRINT_ARTICLE),),
+            ),
+        ],
+        release_id="reader-papers-1",
+    )
+
+
+def _serve(
+    monkeypatch: pytest.MonkeyPatch, here: Path, ontologies: Path, paper_store: Path
+) -> FakeGateway:
     """The stores, the ontology store and the fake gateway behind the commands, run from ``here``."""
-    _stores(monkeypatch)
+    _stores(monkeypatch, paper_store)
     fake = gateway_kit.install(
         monkeypatch,
         lambda form: _writer(form) if form["route"] == "chat" else _jev(form),
@@ -815,7 +862,7 @@ def _bounds(key: str) -> str:
 
 @pytest.fixture(scope="module")
 def read(
-    tmp_path_factory: pytest.TempPathFactory, ontologies: Path
+    tmp_path_factory: pytest.TempPathFactory, ontologies: Path, paper_store: Path
 ) -> Iterator[tuple[Path, dict[str, Any], FakeGateway]]:
     """One pass over every study of the store, written beside the folder's own files."""
     here = tmp_path_factory.mktemp("reader")
@@ -825,7 +872,7 @@ def read(
         (set_dir / key / "bounds.yaml").write_text(_bounds(key))
     (set_dir / "GSE10" / "reading.yaml").write_text("the standard set's own\n")
     with pytest.MonkeyPatch.context() as monkeypatch:
-        fake = _serve(monkeypatch, here, ontologies)
+        fake = _serve(monkeypatch, here, ontologies, paper_store)
         (here / "keys.txt").write_text("\n".join(SERIES) + "\n")
         PINNED_ON.append(dt.datetime.now(dt.UTC).date())
         started = runner.invoke(
@@ -1532,8 +1579,27 @@ def _start(kind: str, studies: Path, *more: str) -> Any:
     return runner.invoke(app, argv)
 
 
+def test_a_doi_only_paper_is_read_in_full_and_quoted_by_section(
+    read: tuple[Path, dict[str, Any], FakeGateway],
+) -> None:
+    """GSE140 links only a DOI preprint: its JATS XML is read via labpaper and quoted by section."""
+    set_dir, said, _ = read
+    reading = _reading(set_dir, "GSE140")
+    passages = reading["passages"]
+
+    assert said["GSE140"] == {"ending": "settled", "file": "written"}
+    assert reading["read"] == ["records", "abstract", "full_text"]
+    sex = _claim(reading, "GSM141", "sex")
+    assert sex["term"] == "female"
+    assert passages[sex["quoted"][0]] == {
+        "paper": PREPRINT_ID,
+        "section": "Methods",
+        "quote": "female BALB/c mice",
+    }
+
+
 def test_both_jobs_run_on_a_folder_that_is_not_the_standard_set_and_join_through_its_bounds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ontologies: Path
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ontologies: Path, paper_store: Path
 ) -> None:
     """A fresh folder holds no pick, so a pass that names no units refuses and says how to name
     them. Then the four commands run in order with the default file names, and the reading job
@@ -1542,8 +1608,8 @@ def test_both_jobs_run_on_a_folder_that_is_not_the_standard_set_and_join_through
     file once written is never replaced, so it would keep an earlier pass's answer."""
     studies = tmp_path / "studies"
     studies.mkdir()
-    fake = _serve(monkeypatch, tmp_path, ontologies)
-    (tmp_path / "keys.txt").write_text("GSE10\n")
+    fake = _serve(monkeypatch, tmp_path, ontologies, paper_store)
+    (tmp_path / "keys.txt").write_text("GSE10\nGSE140\n")
 
     unnamed = _start(bounding.KIND_NAME, studies)
     assert unnamed.exit_code == 2
@@ -1554,6 +1620,7 @@ def test_both_jobs_run_on_a_folder_that_is_not_the_standard_set_and_join_through
     ):
         started = _start(kind, studies, "--keys", "keys.txt")
         assert started.exit_code == 0, started.output
+        assert json.loads(started.stdout)["paper_release"] == "reader-papers-1"
         argv = ["study", write, "--out", str(studies)]
         task = Path("seqforge", "passes", kind)
         with Task(task, gateway=fake.client(), reviews=task / "reviews"):
@@ -1566,21 +1633,25 @@ def test_both_jobs_run_on_a_folder_that_is_not_the_standard_set_and_join_through
         assert done.exit_code == 0, done.output
     bounds = yaml.safe_load((studies / "GSE10" / "bounds.yaml").read_text())
     reading = yaml.safe_load((studies / "GSE10" / "reading.yaml").read_text())
+    doi_bounds = yaml.safe_load((studies / "GSE140" / "bounds.yaml").read_text())
+    doi_reading = yaml.safe_load((studies / "GSE140" / "reading.yaml").read_text())
 
     assert bounds["papers"] == ["pmid:100"]
     assert check_reading(reading) == []
     assert reading["read"] == ["records", "abstract", "full_text"]
+    assert doi_bounds["papers"] == [PREPRINT_ID]
+    assert check_reading(doi_reading) == []
+    assert doi_reading["read"] == ["records", "abstract", "full_text"]
 
 
 def test_a_study_held_for_its_bounds_or_its_paper_store_is_named_with_the_reason_by_pass_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ontologies: Path
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ontologies: Path, paper_store: Path
 ) -> None:
     """GSE10's bounds file names its paper, and no paper store is set up; GSE20 has no bounds file;
     GSE30's has three fields and no format number, which the format check rejects. Each study is
     held before a model is asked. `pass status` names each with the reason, reading the task alone:
     no store opens and no gateway client is built."""
     import labdata
-    import labdata.papers
     from labdata.exceptions import StoreNotConfiguredError
 
     studies = tmp_path / "studies"
@@ -1589,12 +1660,12 @@ def test_a_study_held_for_its_bounds_or_its_paper_store_is_named_with_the_reason
     (studies / "GSE10" / "bounds.yaml").write_text(_bounds("GSE10"))
     three = {"study": "GSE30", "series": [{"id": "GSE30"}], "papers": []}
     (studies / "GSE30" / "bounds.yaml").write_text(yaml.safe_dump(three))
-    fake = _serve(monkeypatch, tmp_path, ontologies)
+    fake = _serve(monkeypatch, tmp_path, ontologies, paper_store)
 
     def no_store(root: Any = None) -> Any:
         raise StoreNotConfiguredError("no store is set up")
 
-    monkeypatch.setattr(labdata.papers, "open_paper_store", no_store)
+    monkeypatch.delenv("LABPAPER_ROOT", raising=False)
     (tmp_path / "keys.txt").write_text("GSE10\nGSE20\nGSE30\n")
 
     started = _start(reader.KIND_NAME, studies, "--keys", "keys.txt")
@@ -1618,14 +1689,18 @@ def test_a_study_held_for_its_bounds_or_its_paper_store_is_named_with_the_reason
     ("unopened", "said"),
     [
         ("record", "liulab-data's record store"),
-        ("paper", "liulab-data's paper store"),
+        ("paper", "liulab-paper's paper store"),
         ("ontology", "LABDATA_ONTOLOGIES"),
         # Every store opens, and the setup is refused after: what the build opened is closed.
         (None, "no role reader"),
     ],
 )
 def test_the_reading_pass_refuses_to_start_without_a_store_it_reads(
-    unopened: str | None, said: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    unopened: str | None,
+    said: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    paper_store: Path,
 ) -> None:
     """A store the kind reads cannot be opened: no record store is set up, the paper store set up
     is not a store, or the ontology store's variable names a folder that is no store. The pass
@@ -1633,21 +1708,13 @@ def test_the_reading_pass_refuses_to_start_without_a_store_it_reads(
     open, such as a model for a role the kind lacks, leaves no store open: the suite fails a test
     on the warning an unclosed one raises."""
     import labdata
-    import labdata.papers
-    from labdata.exceptions import NotAStoreError
 
-    def no_paper_store(root: Any = None) -> Any:
-        raise NotAStoreError(f"{tmp_path / 'empty'} is not a paper store")
-
-    papers = types.SimpleNamespace(reader=Papers())
     fake = gateway_kit.install(monkeypatch, lambda form: "{}", prices={})
     (tmp_path / "empty").mkdir()
     if unopened != "record":  # the suite's own stub leaves no record store set up
         monkeypatch.setattr(labdata, "open_store", lambda root=None: Store())
-    monkeypatch.setattr(
-        labdata.papers,
-        "open_paper_store",
-        no_paper_store if unopened == "paper" else lambda root=None: papers,
+    monkeypatch.setenv(
+        "LABPAPER_ROOT", str(tmp_path / "empty" if unopened == "paper" else paper_store)
     )
     ontologies = tmp_path / "empty"
     if unopened is None:

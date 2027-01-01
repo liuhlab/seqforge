@@ -381,8 +381,10 @@ def experiments_under(accession: str) -> list[Any]:
     record with no SRA data; both become a loud :class:`RemoteError` here, because an accession that
     was *given* and resolves to nothing is a refusal, not a silent omission from a permanent manifest.
     """
+    from ..store_session import labdata_exceptions
+
     labdata = import_labdata()
-    from labdata.exceptions import LabdataError
+    labdata_error = labdata_exceptions().LabdataError
 
     # Retry a TRANSIENT labdata failure (intermittent eutils 5xx/429) with backoff, exactly as
     # `_get` does for seqforge's own eutils calls — otherwise a momentary NCBI blip aborts the whole
@@ -393,7 +395,7 @@ def experiments_under(accession: str) -> list[Any]:
         try:
             experiments = labdata.experiments_for(accession)
             break
-        except LabdataError as exc:
+        except labdata_error as exc:
             if _TRANSIENT_LABDATA.search(str(exc)) and attempt < _MAX_RETRIES:
                 time.sleep(retry_delay(None, attempt))
                 attempt += 1
@@ -498,22 +500,18 @@ def stored_records(accession: str) -> ArchiveRecordSet:
     :class:`RemoteError` when the configured root is not a store, since that is a broken setup a live
     fetch would hide.
     """
+    from ..store_session import labdata_exceptions
+
     labdata = import_labdata()
-    from labdata.exceptions import (
-        LabdataError,
-        NotAStoreError,
-        NotFound,
-        NotMirrored,
-        StoreNotConfiguredError,
-    )
+    exc_mod = labdata_exceptions()
 
     try:
         store = labdata.open_store()
-    except StoreNotConfiguredError as exc:
+    except exc_mod.StoreNotConfiguredError as exc:
         raise NotStored(
             f"{accession}: no labdata store is configured ({exc}){_OFFLINE_REMEDY}"
         ) from exc
-    except NotAStoreError as exc:
+    except exc_mod.NotAStoreError as exc:
         raise RemoteError(f"the configured labdata store root is not a store: {exc}") from exc
     try:
         experiments = sorted({e.accession for e in store.experiments_for(accession)})
@@ -526,9 +524,9 @@ def stored_records(accession: str) -> ArchiveRecordSet:
         )
         projects = _ids(packages, "project", "PRJ")
         facts = parse_bioproject_set(_joined("RecordSet", store.raw(projects))) if projects else {}
-    except (NotMirrored, NotFound) as exc:
+    except (exc_mod.NotMirrored, exc_mod.NotFound) as exc:
         raise NotStored(f"{accession}: the labdata store lacks it: {exc}{_OFFLINE_REMEDY}") from exc
-    except LabdataError as exc:
+    except exc_mod.LabdataError as exc:
         raise RemoteError(f"{accession}: the labdata store could not read it: {exc}") from exc
     return _record_set(accession, packages, facts)
 

@@ -92,6 +92,7 @@ def test_a_pass_that_reaches_the_end_of_its_keys_exits_0_and_counts_every_ending
         "pass_id": 1,
         "label": "echo",
         "store_build": None,
+        "paper_release": None,
         "models": {
             "writer": {
                 "provider": ECHO_WEAK.provider,

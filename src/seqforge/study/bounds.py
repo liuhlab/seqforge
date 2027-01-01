@@ -30,9 +30,14 @@ from .claims import (
 #: The one format the check accepts. A change to the file's shape raises it, and rewrites every file.
 FORMAT = 1
 
-#: How a kept record is written. Every paper of the standard set is a PubMed id; no other form occurs.
-_SERIES = re.compile(r"GSE[0-9]+")
-_PAPER = re.compile(r"pmid:[0-9]+")
+#: How a kept record is written: a GEO Series, a PubMed paper, or a DOI-only paper.
+SERIES = re.compile(r"GSE[0-9]+")
+PAPER = re.compile(r"pmid:[0-9]+|doi:10\.[^A-Z\s/]+/[^A-Z\s]+")
+
+
+def is_paper_id(value: str) -> bool:
+    """Whether ``value`` is a canonical study paper id (``pmid:<number>`` or ``doi:<lower_doi>``)."""
+    return bool(PAPER.fullmatch(value))
 
 
 class Placed(Claim):
@@ -70,11 +75,11 @@ def _between_fields(bounds: Bounds) -> Iterator[tuple[str, str]]:
     claims += [(f"left_out[{at}]", claim) for at, claim in enumerate(bounds.left_out)]
     # A kept record is written in the one form of its kind, so a sample is never kept as a Series.
     for at, claim in enumerate(bounds.series):
-        if not _SERIES.fullmatch(claim.id):
+        if not SERIES.fullmatch(claim.id):
             yield f"series[{at}].id", "a Series is written GSE<number>"
     for at, paper in enumerate(bounds.papers):
-        if not _PAPER.fullmatch(paper):
-            yield f"papers[{at}]", "a paper is written pmid:<number>"
+        if not PAPER.fullmatch(paper):
+            yield f"papers[{at}]", "a paper is written pmid:<number> or doi:<doi>"
     for at, claim in enumerate(bounds.left_out):
         if not claim.id.strip():
             yield f"left_out[{at}].id", "blank: a left-out record is named"

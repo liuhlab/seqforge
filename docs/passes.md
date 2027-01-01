@@ -112,6 +112,7 @@ stdout carries one JSON object and nothing else:
 | `task` | The task folder. |
 | `pass_id`, `label` | The pass's number in the task, and its label. |
 | `store_build` | The build of liulab-data's record store that the pass read, or `null` for a kind that reads no record store. |
+| `paper_release` | The immutable release of liulab-paper's paper store that the pass read, or `null` when no paper store was opened. |
 | `models` | Each role's full model. |
 | `keys` | How many units the pass was given. |
 | `counts` | How many units ended each way: settled, unsettled, refused, unfinished and held, zeros included. |
@@ -189,7 +190,7 @@ list each of those, with each refused study's reason. Unlike `pass status`, they
 while a pass holds the task: they exit 3 with `stopped: task_in_use`.
 
 Each item of `passes` gives the same fields as `pass start` prints for its pass: `pass_id`,
-`label`, `kind_version`, `models`, `store_build`, `counts`, `stopped`, `spent_usd`,
+`label`, `kind_version`, `models`, `store_build`, `paper_release`, `counts`, `stopped`, `spent_usd`,
 `first_cost_usd`, `requests` and `cache_hits`. It also gives:
 
 - `ceiling_usd`, the pass's ceiling;

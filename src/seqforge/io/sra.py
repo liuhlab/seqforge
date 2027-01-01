@@ -164,14 +164,16 @@ def _stream_run(run_accession: str, *, n_spots: int) -> Any:
     the SRA path, and a transient failure is retried with backoff before becoming a loud
     :class:`RemoteError`. Technical reads are kept — a chemistry fingerprint needs the barcode read.
     """
+    from ..store_session import labdata_exceptions
+
     labdata = import_labdata()
-    from labdata.exceptions import LabdataError
+    labdata_error = labdata_exceptions().LabdataError
 
     attempt = 0
     while True:
         try:
             return labdata.stream_run_reads(run_accession, n_spots=n_spots, include_technical=True)
-        except LabdataError as exc:
+        except labdata_error as exc:
             if _TRANSIENT_LABDATA.search(str(exc)) and attempt < _MAX_RETRIES:
                 time.sleep(retry_delay(None, attempt))
                 attempt += 1
