@@ -88,6 +88,10 @@ SERIES = {
         "Series_title": "Liver of female mice from a preprint",
         "Series_overall_design": "RNA-seq of mouse liver reported in a DOI-only preprint",
     },
+    "GSE150": {
+        "Series_title": "Multiome, CITE-seq and two cohorts of mouse brain",
+        "Series_overall_design": "Cohort 1 mice were sequenced on Illumina and ONT; cohort 2 is independent",
+    },
 }
 SAMPLES = {
     "GSE10": {
@@ -177,6 +181,16 @@ SAMPLES = {
     "GSE140": {
         "GSM141": _sample("liver female 1", "liver", "RNA-Seq"),
         "GSM142": _sample("liver female 2", "liver", "RNA-Seq"),
+    },
+    "GSE150": {
+        "GSM151": _sample("donor 7 cortex Multiome GEX", "cortex", "RNA-Seq", "donor id: 7"),
+        "GSM152": _sample("donor 7 cortex Multiome ATAC", "cortex", "ATAC-seq"),
+        "GSM153": _sample("donor 7 cortex CITE-seq", "cortex", "RNA-Seq", "donor id: 7"),
+        "GSM154": _sample("8m rep 2 Illumina", "brain", "RNA-Seq"),
+        "GSM155": _sample("8m rep 2 ONT", "brain", "RNA-Seq"),
+        "GSM156": _sample("6m rep 1 cohort 2", "brain", "RNA-Seq"),
+        "GSM157": _sample("12m rep 3 Illumina", "brain", "RNA-Seq"),
+        "GSM158": _sample("12m rep 3 ONT", "brain", "RNA-Seq"),
     },
 }
 #: The one paper: an abstract, and a full text whose white space differs from the writer's quote.
@@ -387,15 +401,13 @@ LISTS: dict[str, dict[str, Any]] = {
                 }
             ),
         },
-        "ties": [
+        "materials": [
             {
-                "control": "GSM21",
-                "pulldowns": ["GSM22"],
+                "samples": ["GSM21", "GSM22"],
                 "quote": _q("GSM21", "Sample_title", "liver rep1"),
             },
             {
-                "control": "GSM23",
-                "pulldowns": ["GSM24"],
+                "samples": ["GSM23", "GSM24"],
                 "quote": _q("GSM23", "Sample_title", "liver rep2"),
             },
         ],
@@ -609,6 +621,47 @@ LISTS: dict[str, dict[str, Any]] = {
             ),
         },
     },
+    "GSE150": {
+        "factors": [],
+        "labels": {"tissue": _values({"text": "cortex"}, {"text": "brain"})},
+        "materials": [
+            {
+                "samples": ["GSM153", "GSM151", "GSM152"],
+                "quote": [
+                    _q("GSM153", "Sample_title", "donor 7 cortex"),
+                    _q("GSM151", "Sample_title", "donor 7 cortex Multiome"),
+                ],
+                "how": "same donor and cortex",
+            },
+        ],
+        "donors": [
+            {
+                "samples": ["GSM151", "GSM153"],
+                "quote": _q("GSM151", "Sample_characteristics_ch1", "donor id: 7"),
+            },
+            {
+                "samples": ["GSM154", "GSM155"],
+                "quote": [
+                    _q(
+                        "GSE150",
+                        "Series_overall_design",
+                        "Cohort 1 mice were sequenced on Illumina and ONT",
+                    ),
+                    _q("GSM154", "Sample_title", "8m rep 2"),
+                ],
+                "how": "cohort 1 rep 2 sequenced on Illumina and ONT",
+            },
+            {
+                "samples": ["GSM157", "GSM158"],
+                "quote": _q("GSM157", "Sample_title", "12m rep 3"),
+                "how": "cohort 1 rep 3 across platforms",
+            },
+            {
+                "samples": ["GSM154", "GSM156"],
+                "how": "same study",
+            },
+        ],
+    },
 }
 
 #: Each sample's value texts, as Jev picks them; a label it has none of is na.
@@ -638,6 +691,14 @@ TRUTH = {
     "GSM113": frozenset({"refed", "whole brain"}),
     "GSM141": frozenset({"RNA-Seq", "liver", "female", "BALB/c"}),
     "GSM142": frozenset({"RNA-Seq", "liver", "female", "BALB/c"}),
+    "GSM151": frozenset({"cortex"}),
+    "GSM152": frozenset({"cortex"}),
+    "GSM153": frozenset({"cortex"}),
+    "GSM154": frozenset({"brain"}),
+    "GSM155": frozenset({"brain"}),
+    "GSM156": frozenset({"brain"}),
+    "GSM157": frozenset({"brain"}),
+    "GSM158": frozenset({"brain"}),
     **{
         f"GSM{n}": frozenset()
         for n in (*range(101, 111), *range(114, 118), *range(121, 125), *range(131, 139))
@@ -694,6 +755,7 @@ PICKS = {
     ("GSM137", "Is Rattus norvegicus in"): "leaves open",
     ("GSM138", "Is Gallus gallus in"): "yes",
     ("GSM138", "Is Sus scrofa in"): "yes",
+    ("GSM152", "The rna type"): "library of DNA",
 }
 #: Where Jev spreads its probability, by the sample and how the question starts: the share of each
 #: option, the one that Jev picks first.
@@ -744,16 +806,26 @@ def _p_yes(asked: str) -> float | None:
         return {"age": 0.9, "diet": None}.get(ordered.group(1), 0.1)
     if "sample mark is hashed lanes" in asked or "RNA of Sus scrofa are in" in asked:
         return 0.1
+    if 'GSM153 ("donor 7 cortex CITE-seq")' in asked and "same piece of material" in asked:
+        return 0.1
+    if 'GSM156 ("6m rep 1 cohort 2")' in asked and "same individual" in asked:
+        return 0.1
+    if '"12m rep 3"' in asked and "sample records themselves name one individual" in asked:
+        return 0.1
     return 0.9
 
 
-def _choose(asked: str, options: dict[str, str], sample: str | None) -> tuple[str, float] | None:
+def _choose(
+    asked: str, options: dict[str, str], sample: str | None, description: str = ""
+) -> tuple[str, float] | None:
     """Jev's pick and its probability, by what the question is about; ``None`` leaves it out."""
     if "is the reference" in asked:
         return next(k for k, v in options.items() if v in BASELINES), 0.9
     if " what about their " in asked:
         return "na", 0.9
     if asked.startswith("Where did each"):
+        if "=== GEO Series GSE40 ===" in description:
+            return "shared", 0.75
         return "one_each", 0.8
     if asked.startswith("Which ontology term"):
         first = next(iter(options))
@@ -796,7 +868,7 @@ def _jev(form: dict[str, Any]) -> dict[str, Any]:
             None,
         ):
             out[name] = {"choice": next(iter(shares)), "probabilities": shares}
-        elif picked := _choose(asked, question["criteria"], sample):
+        elif picked := _choose(asked, question["criteria"], sample, form["description"]):
             out[name] = {"choice": picked[0], "probabilities": {picked[0]: picked[1]}}
     return out
 
@@ -1571,6 +1643,132 @@ def test_a_rows_biosample_accession_is_copied_from_its_record_and_absent_when_it
 
     assert row.get("biosample_accession") == accession
     assert "biosample_accession" not in reading["shared"]
+
+
+@pytest.mark.parametrize(
+    ("study", "sample", "label", "claim"),
+    [
+        pytest.param(
+            "GSE150",
+            "GSM151",
+            "biosample",
+            {
+                "id": "B1",
+                "quoted": [(["GSM151", "GSM152"], "donor 7 cortex Multiome")],
+                "p": 0.9,
+            },
+            id="two Multiome libraries share a material, quoted from their own records",
+        ),
+        pytest.param(
+            "GSE150",
+            "GSM152",
+            "biosample",
+            {
+                "id": "B1",
+                "quoted": [(["GSM151", "GSM152"], "donor 7 cortex Multiome")],
+                "p": 0.9,
+            },
+            id="the second Multiome library gets the same biosample id",
+        ),
+        pytest.param(
+            "GSE150",
+            "GSM153",
+            "biosample",
+            {
+                "id": "B2",
+                "inferred": "no text read ties this library's material to another's",
+                "p": None,
+            },
+            id="a CITE-seq library from the same donor and site is kept as a separate material",
+        ),
+        pytest.param(
+            "GSE150",
+            "GSM153",
+            "donor",
+            {
+                "id": "D1",
+                "quoted": [(["GSM151", "GSM153"], "donor id: 7")],
+                "p": 0.9,
+            },
+            id="libraries whose own records name one donor share a donor id, marked quoted",
+        ),
+        pytest.param(
+            "GSE150",
+            "GSM152",
+            "donor",
+            {
+                "id": "D1",
+                "inferred": "made from the same material as GSM151",
+                "see": [(["GSM151", "GSM153"], "donor id: 7")],
+                "p": 0.9,
+            },
+            id="a library sharing a material with a grouped donor library shares its donor id too",
+        ),
+        pytest.param(
+            "GSE150",
+            "GSM155",
+            "donor",
+            {
+                "id": "D2",
+                "inferred": "cohort 1 rep 2 sequenced on Illumina and ONT",
+                "see": [
+                    ("GSE150", "Cohort 1 mice were sequenced on Illumina and ONT"),
+                    (["GSM154", "GSM155"], "8m rep 2"),
+                ],
+                "p": 0.9,
+            },
+            id="a donor pair combining the Series design with an exclusive replicate quote stays inferred",
+        ),
+        pytest.param(
+            "GSE150",
+            "GSM158",
+            "donor",
+            {
+                "id": "D4",
+                "inferred": "cohort 1 rep 3 across platforms",
+                "see": [(["GSM157", "GSM158"], "12m rep 3")],
+                "p": 0.9,
+            },
+            id="a donor pair citing only a replicate label that Jev says is no individual id stays inferred",
+        ),
+        pytest.param(
+            "GSE150",
+            "GSM156",
+            "donor",
+            {
+                "id": "D3",
+                "inferred": "Jev judged each library to come from its own individual",
+                "p": 0.8,
+            },
+            id="a remaining library whose false pair Jev rejected gets its own donor id",
+        ),
+        pytest.param(
+            "GSE40",
+            "GSM41",
+            "donor",
+            {
+                "unknown": "some libraries share a donor, and nothing read shows which",
+                "p": 0.75,
+            },
+            id="when some libraries share a donor and nothing shows which, the claim says so",
+        ),
+    ],
+)
+def test_shared_materials_and_donors_are_checked_by_jev_and_marked_by_how_they_are_backed(
+    read: tuple[Path, dict[str, Any], FakeGateway],
+    study: str,
+    sample: str,
+    label: str,
+    claim: dict[str, Any],
+) -> None:
+    """The writer lists which libraries share a piece of material and which share an individual
+    donor, and Jev checks each group. A group whose own sample records name it alone is quoted; one
+    worked out from the Series or paper, or citing words that another sample outside the group also
+    holds, is inferred; a false group Jev rejects leaves the other library to get its own id; and a
+    study where libraries share a donor with nothing showing which says just that."""
+    set_dir, _, _ = read
+
+    assert _backed(_reading(set_dir, study), sample, label) == claim
 
 
 def _start(kind: str, studies: Path, *more: str) -> Any:

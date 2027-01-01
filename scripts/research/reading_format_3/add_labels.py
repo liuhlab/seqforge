@@ -47,7 +47,7 @@ ONLY_FIVE = f"""
 This study has a reading already, and only these labels are missing from it: {", ".join(FIVE)}.
 Give "labels" these five keys and no other, and list every value of each label there. That holds for a
 label that the study varied on purpose too: no list of levels says its values here. Leave "factors",
-"extra_labels" and "ties" empty.
+"extra_labels", "materials" and "donors" empty.
 """
 
 
@@ -60,7 +60,7 @@ def _merged(u: Unit, ontology: reader.Ontology) -> dict[str, Any]:
     for factor in listed.factors:
         if (name := snake(factor.label)) in FIVE:
             listed.labels.setdefault(name, Label()).values += factor.levels
-    listed.factors, listed.extra_labels, listed.ties = [], {}, []
+    listed.factors, listed.extra_labels, listed.materials, listed.donors = [], {}, [], []
     lists = reader._tidy(listed, set(old["samples"]))
     lists.labels = {name: lists.labels[name] for name in FIVE}
     if not lists.labels["assay"].values:

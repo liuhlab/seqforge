@@ -1,8 +1,10 @@
 """The open lists a writing model drafts for a study reading: what it is told, and what it answers.
 
 The writer reads a study's records and papers and lists, for every label, the distinct values the
-sequenced samples take, each with a quote, and the labels the study varied on purpose, each with
-its levels. Apart from example libraries of a technology, it never says which sample has which value:
+sequenced samples take, each with a quote, the labels the study varied on purpose, each with its
+levels, and the groups of libraries that share one piece of material or one individual donor.
+Apart from example libraries of a technology and those shared groups, it never says which sample
+has which value:
 Jev, a model that answers closed questions with probabilities, picks that from these lists.
 :data:`INSTRUCTIONS` is what the writer is told, plus the text of each assay guide that applies;
 :func:`parse_lists` reads its answer, or says why the answer cannot be used.
@@ -16,6 +18,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from importlib.resources import files
+from typing import Any
 
 from labllm import ReplyNotJson, reply_json
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -44,9 +47,9 @@ def _and(names: Iterable[str]) -> str:
 
 INSTRUCTIONS = (
     """You read the GEO records of one study, and its paper, and write the open lists that a later
-step uses to describe every sequenced sample. You do not say which sample has which value, apart
-from an example library of each technology: a later step decides that from your lists. Write only
-what the text supports.
+step uses to describe every sequenced sample. Apart from an example library of each technology and
+groups of libraries that share a material or a donor, you do not say which sample has which value:
+a later step decides that from your lists. Write only what the text supports.
 
 Every sequenced sample gets these labels:
 """
@@ -118,7 +121,8 @@ Answer with ONE JSON object:
                            "quote": Q or null, "against": [Q], "how": "at most 15 words"}],
                "gap": null or {"kind": "na" or "unknown", "why": "at most 15 words"}}},
  "extra_labels": { "<snake_case name>": same shape as a label },  // labels of the study's own
- "ties": [{"control": "GSM...", "pulldowns": ["GSM..."], "quote": Q, "how": "at most 15 words"}]
+ "materials": [{"samples": ["GSM...", "GSM..."], "quote": Q or [Q] or null, "how": "at most 15 words"}],
+ "donors": [{"samples": ["GSM...", "GSM..."], "quote": Q or [Q] or null, "how": "at most 15 words"}]
 }
 """
     + _QUOTE
@@ -140,7 +144,32 @@ Rules:
   holds the words in that field.
 - "against" lists the passages that say otherwise, when the sources disagree, such as an age the
   paper gives differently from the records. A passage that is merely not used is not against.
-- "ties" stays empty unless the notes for an assay below ask for it.
+- "materials" lists each group of two or more sequenced libraries made from the same piece of
+  material: one preparation of cells, nuclei, chromatin or extract. Examples are the gene
+  expression and ATAC libraries of one 10x Multiome run, an expression library and its library of
+  tags (such as CMO, HTO, ADT or guides) or receptors from the same cells or lane, and a
+  pull-down library and its control from the same chromatin. Two separate preparations are two
+  materials, also from the same donor and site. For example, CITE-seq takes whole cells and
+  Multiome takes nuclei, so a CITE-seq library and a Multiome pair from the same person and site
+  are probably two materials unless the text says they shared one preparation. Two tissues of one
+  individual are two materials too. Leave "materials" empty when no two libraries share a
+  material.
+- "donors" lists each group of two or more sequenced libraries whose material came from the same
+  individual person or animal, such as two tissues, sites, time points or assays of one person or
+  mouse, including libraries that also share a material. Never group libraries of a cell line or
+  culture, or libraries that pool several individuals. Never group libraries only because their
+  records share a study or run number, a group or batch prefix, a strain or genotype, or a
+  replicate number across separate conditions or independent cohorts: "WT-1" in two housing
+  conditions is two mice, and "Whole brain, 6m, rep 1" in a second independent cohort is not the
+  mouse of the first cohort, whereas an Illumina library and an ONT library that the paper says
+  came from the same cohort's mice can share a donor by replicate number. When some libraries
+  share an individual and nothing shows which ones, leave them out of "donors".
+- Give each group in "materials" and "donors" a quote, a reason in "how", or both. Quote a sample
+  record when the record itself names the shared preparation or individual, such as a donor or
+  animal id in an attribute, title or description, or a Multiome sample or lane name that those
+  records share in one field (or a list of quotes when the records spell or place it
+  differently). When you worked the group out by combining the Series or paper with sample labels
+  or replicate numbers, quote the Series or paper passage (or null) and say how in "how".
 - Only sequenced samples count. GEO supplementary files are not available: a value found only
   there is unknown.
 """
@@ -192,6 +221,11 @@ class Quote(_Loose):
     text: str
 
 
+def _as_list(items: object) -> list[Any]:
+    """One item, several or none, as a list."""
+    return [] if items is None else items if isinstance(items, list) else [items]
+
+
 class Value(_Loose):
     """One value a label takes, or one level of a factor."""
 
@@ -212,14 +246,12 @@ class Value(_Loose):
     @classmethod
     def _words(cls, word: object) -> object:
         """One word, several or none, as a list of words written as the format writes them."""
-        said = [] if word is None else word if isinstance(word, list) else [word]
-        return [w.strip().lower() if isinstance(w, str) else w for w in said]
+        return [w.strip().lower() if isinstance(w, str) else w for w in _as_list(word)]
 
     @field_validator("samples", mode="before")
     @classmethod
     def _several(cls, samples: object) -> object:
-        """One sample, several or none, as a list."""
-        return [] if samples is None else samples if isinstance(samples, list) else [samples]
+        return _as_list(samples)
 
     @field_validator("value")
     @classmethod
@@ -255,13 +287,17 @@ class FactorList(_Loose):
     how: str = ""
 
 
-class Tie(_Loose):
-    """A control library and the pull-downs made from its material, with the words that say so."""
+class Group(_Loose):
+    """Libraries that share one piece of material or one individual donor, and what shows it."""
 
-    control: str
-    pulldowns: list[str] = Field(min_length=1)
-    quote: Quote | None = None
+    samples: list[str] = Field(default_factory=list)
+    quote: list[Quote] = Field(default_factory=list)
     how: str = ""
+
+    @field_validator("samples", "quote", mode="before")
+    @classmethod
+    def _several(cls, items: object) -> object:
+        return _as_list(items)
 
 
 class Lists(_Loose):
@@ -270,7 +306,8 @@ class Lists(_Loose):
     factors: list[FactorList] = Field(default_factory=list)
     labels: dict[str, Label]
     extra_labels: dict[str, Label] = Field(default_factory=dict)
-    ties: list[Tie] = Field(default_factory=list)
+    materials: list[Group] = Field(default_factory=list)
+    donors: list[Group] = Field(default_factory=list)
 
 
 def snake(name: str) -> str:
