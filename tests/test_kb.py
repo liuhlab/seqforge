@@ -1823,20 +1823,29 @@ def test_only_the_plate_entry_says_a_sample_is_a_cell_and_it_is_the_one_that_set
     )
 
 
-def test_a_cell_is_a_sample_only_beside_a_module_that_counts_them_together() -> None:
-    """The biconditional, fired in both directions on a spec built to violate it.
+def test_a_cell_is_a_sample_only_beside_a_module_that_counts_them_together(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cell-axis pairing, fired at load across plate, per-sample, and non-plate fan-in modules.
 
-    `identity.sample_is_cell` is true **iff** the spec's module declares a dataset-scoped fan-in
-    artifact, and both halves are live wrong answers rather than tidiness. A cell-is-a-sample
-    chemistry beside a per-sample module compiles a 1440-well plate to 1440 separate objects at exit
-    0. A fan-in module beside a chemistry that stays silent leaves the dataset reduction with nothing
-    to tell "a plate whose cells must not be split apart" from "a project that mixes two assays", so
-    one dissenting well partitions the deposit into two manifests — again at exit 0.
+    `identity.sample_is_cell` requires a module declaring a dataset-scoped fan-in artifact, and in
+    reverse a `umi_tagged` plate module requires `identity.sample_is_cell`, while a non-plate module
+    whose Sample is a library rather than a cell may declare a fan-in artifact without claiming the
+    cell axis. A cell-is-a-sample chemistry beside a per-sample module compiles a 1440-well plate to
+    1440 separate objects at exit 0. A `umi_tagged` plate module beside a chemistry that stays silent
+    leaves the dataset reduction with nothing to tell "a plate whose cells must not be split apart"
+    from "a project that mixes two assays", so one dissenting well partitions the deposit into two
+    manifests — again at exit 0. Conversely, a bulk deposit where one Sample is a whole library must
+    stay `sample_is_cell: False` even when its module fans in to one combined matrix, or dataset
+    reduction would refuse to split genuinely mixed projects.
 
     It fires where every other DSL mistake in this file dies: at LOAD, which is `load_spec`, `kb
-    lint`, and every test that touches a spec. Driven through `Spec.model_validate` over a real
-    shipped entry with one field changed, so what is under test is the rule and not a fixture.
+    lint`, and every test that touches a spec. Driven through `Spec.model_validate` over real shipped
+    entries, so what is under test is the rule and not a synthetic fixture.
     """
+    from dataclasses import replace
+
+    from seqforge import workflows
     from seqforge.kb.loader import SPECS_DIR
 
     raw = yaml.safe_load((SPECS_DIR / "10x-3p-gex-v3" / "spec.yaml").read_text())
@@ -1845,18 +1854,30 @@ def test_a_cell_is_a_sample_only_beside_a_module_that_counts_them_together() -> 
     with pytest.raises(ValidationError, match="is per-sample end to end"):
         Spec.model_validate({**raw, "identity": {**raw["identity"], "sample_is_cell": True}})
 
-    # ...and the other way round: the aggregating module, with the chemistry saying nothing. The
+    # ...and the reverse half on a `umi_tagged` plate module, with the chemistry saying nothing. The
     # backend's params have to go with it — this module parses nothing, because its whole geometry is
     # derived — which is the second half of "parse keys are empty" arriving as a load-time refusal.
     plate = {**raw, "backend": {"module": "map/star-umi", "params": {}}}
     with pytest.raises(ValidationError, match=r"does not declare identity.sample_is_cell"):
         Spec.model_validate(plate)
 
-    # Both together is the legal pairing, and asserting it is what stops the rule from being one that
-    # merely refuses everything.
+    # Both together is the legal plate pairing, and asserting it is what stops the rule from being
+    # one that merely refuses everything.
     ok = Spec.model_validate({**plate, "identity": {**raw["identity"], "sample_is_cell": True}})
     assert ok.identity.sample_is_cell
     assert ok.require_backend().module == "map/star-umi"
+
+    # A non-plate module (`read_layout_kind != "umi_tagged"`) declaring a dataset-scoped fan-in
+    # artifact still represents one library per Sample, so `sample_is_cell: False` loads cleanly.
+    bulk_fan_in = replace(workflows.MODULES["map/star"], fan_in_artifact=workflows.PLATE_H5AD)
+    assert bulk_fan_in.read_layout_kind != "umi_tagged"
+    monkeypatch.setattr(
+        workflows, "MODULES", {**workflows.MODULES, "map/star": bulk_fan_in}, raising=True
+    )
+    bulk_raw = yaml.safe_load((SPECS_DIR / "bulk-rnaseq" / "spec.yaml").read_text())
+    bulk = Spec.model_validate(bulk_raw)
+    assert not bulk.identity.sample_is_cell
+    assert bulk.require_backend().module == "map/star"
 
 
 def test_no_spec_may_name_a_chimeric_twin_and_the_guard_set_is_derived_from_the_registry() -> None:
