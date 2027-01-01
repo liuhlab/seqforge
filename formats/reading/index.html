@@ -2668,8 +2668,8 @@ accession that the sample's GEO record links, such as <code>SAMN08742201</code>.
 </tbody>
 </table>
 <p>Tissue, cell type and cell line are three labels, and a sample can have a value in each.</p>
-<p>In the reading job, code writes three labels and the model writes none of them: <code>biosample</code>,
-<code>donor</code> and <code>species</code>. Code takes the species from the record's taxonomy id. Code also maps the text
+<p>In the reading job, code writes <code>biosample</code> and <code>donor</code> from the groups of libraries that the model
+lists and Jev checks, and it takes <code>species</code> from the record's taxonomy id. Code also maps the text
 <code>healthy</code> to <code>PATO:0000461</code>.</p>
 <p>A row or <code>shared</code> may hold more labels than the 22. Such a label is an attribute of the study's own,
 such as <code>time_point</code> in GSE112068 or a harvest time. Its claim has the same form.</p>
