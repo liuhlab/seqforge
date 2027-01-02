@@ -41,6 +41,7 @@ from seqforge.workflows.h5ad import (
 )
 from seqforge.workflows.memory import BULK_RETRIES, bam_sort_ram, bulk_mem_mb, index_mem_mb
 from seqforge.workflows.qc import QC_SUFFIX
+from seqforge.workflows.reference import attach_release_hooks
 from seqforge.workflows.splice_args import splice_shell_args
 from seqforge.workflows.threads import QC_BUNDLE_THREADS
 from seqforge.workflows.units import ordered_fastqs
@@ -445,9 +446,12 @@ def release_genome_segment():
     land in a directory a user is already reading.
 
     The segment is named by the SAME lookup every rule makes -- `star_index` -- and not by a path
-    under `results/`, which is where this used to point and which no longer exists. It is a cached
-    call by the time a handler runs, so the release costs no second genome open.
+    under `results/`, which is where this used to point and which no longer exists. When no planned
+    job resolved `star_index`, no mapping or load rule ran, so skipping the release avoids failing a
+    genome-free target on an unregistered machine.
     """
+    if not star_index.cache_info().currsize:
+        return
     shell(
         "scratch=$(mktemp -d); trap 'rm -rf \"$scratch\"' EXIT; "
         f"STAR --genomeDir {star_index()} --genomeLoad Remove "
@@ -464,3 +468,6 @@ onerror:
     # partway through is exactly the run that leaves a ~30 GB segment resident on a machine with
     # nothing left to detach from it.
     release_genome_segment()
+
+
+attach_release_hooks(workflow, release_genome_segment)
