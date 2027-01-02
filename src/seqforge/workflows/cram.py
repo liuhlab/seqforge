@@ -155,6 +155,13 @@ _RENAME_QNAME = (
     r'END{if(!stamped && caveat!="") print "@CO", caveat}'
 )
 
+_STAMP_CAVEAT = (
+    r'BEGIN{FS=OFS="\t"} /^@/{print; next} '
+    r'!stamped{if(caveat!="") print "@CO", caveat; stamped=1} '
+    r"{print} "
+    r'END{if(!stamped && caveat!="") print "@CO", caveat}'
+)
+
 
 def bam_to_cram(
     bam: Path,
@@ -162,6 +169,8 @@ def bam_to_cram(
     out: Path,
     threads: int = 1,
     selection: RecordSelection = RecordSelection.primary,
+    *,
+    keep_qname: bool = False,
 ) -> Path:
     """STAR's coordinate-sorted BAM -> ``out`` (CRAM) + ``out.crai``. Returns ``out``.
 
@@ -209,19 +218,26 @@ def bam_to_cram(
     # why there is a `with` at all. See `_ensure_fai`.
     with tempfile.TemporaryDirectory(prefix="seqforge-cram-") as tmp:
         ref = _ensure_fai(fasta, Path(tmp))
-        _encode(bam, ref, out, threads, selection)
+        _encode(bam, ref, out, threads, selection, keep_qname=keep_qname)
     _run(["samtools", "index", "-@", str(threads), str(out)])
     return out
 
 
-def _encode(bam: Path, ref: Path, out: Path, threads: int, selection: RecordSelection) -> None:
-    """The three-stage pipe of :func:`bam_to_cram`, waited on and checked stage by stage."""
+def _encode(
+    bam: Path,
+    ref: Path,
+    out: Path,
+    threads: int,
+    selection: RecordSelection,
+    *,
+    keep_qname: bool = False,
+) -> None:
+    """The streaming pipe of :func:`bam_to_cram`, waited on and checked stage by stage."""
     # `-h` keeps the header: the encoder needs the @SQ lines to match sequences to the reference.
     # `-T` names that reference; no embed_ref -> smallest CRAM.
     nthreads = str(threads)
     select = ["samtools", "view", "-h", *_SELECT_ARGS[selection], "--threads", nthreads, str(bam)]
     caveat = _SELECT_CAVEAT.get(selection)
-    rename = ["awk", *(["-v", f"caveat={caveat}"] if caveat else []), _RENAME_QNAME]
     encode = ["samtools", "view", "-C", "-T", str(ref), "--threads", nthreads, "-o", str(out), "-"]
     try:
         # Each stage hands its read end to the next and then drops this process's copy. Holding one
@@ -230,25 +246,35 @@ def _encode(bam: Path, ref: Path, out: Path, threads: int, selection: RecordSele
         # status cannot report. Both handoffs need it, not just the first: an encoder that dies on a
         # full disk mid-file would otherwise leave awk writing into a pipe nobody drains, and the
         # `with` block waiting on awk.
-        with subprocess.Popen(select, stdout=subprocess.PIPE) as filt:
-            assert filt.stdout is not None
-            with subprocess.Popen(rename, stdin=filt.stdout, stdout=subprocess.PIPE) as renamer:
-                filt.stdout.close()
-                assert renamer.stdout is not None
-                with subprocess.Popen(encode, stdin=renamer.stdout) as encoder:
-                    renamer.stdout.close()
+        if keep_qname and not caveat:
+            with subprocess.Popen(select, stdout=subprocess.PIPE) as filt:
+                assert filt.stdout is not None
+                with subprocess.Popen(encode, stdin=filt.stdout) as encoder:
+                    filt.stdout.close()
+            stages: list[tuple[str, int | None]] = [
+                (f"samtools view ({selection} records)", filt.returncode),
+                ("samtools view (CRAM encode)", encoder.returncode),
+            ]
+        else:
+            program = _STAMP_CAVEAT if keep_qname else _RENAME_QNAME
+            stage_label = "awk (caveat header)" if keep_qname else "awk (read-name rewrite)"
+            middle = ["awk", *(["-v", f"caveat={caveat}"] if caveat else []), program]
+            with subprocess.Popen(select, stdout=subprocess.PIPE) as filt:
+                assert filt.stdout is not None
+                with subprocess.Popen(middle, stdin=filt.stdout, stdout=subprocess.PIPE) as renamer:
+                    filt.stdout.close()
+                    assert renamer.stdout is not None
+                    with subprocess.Popen(encode, stdin=renamer.stdout) as encoder:
+                        renamer.stdout.close()
+            stages = [
+                (f"samtools view ({selection} records)", filt.returncode),
+                (stage_label, renamer.returncode),
+                ("samtools view (CRAM encode)", encoder.returncode),
+            ]
         # Reported together, in pipeline order. A stage that fails kills the ones upstream of it with
         # SIGPIPE (they show as -13), so naming only one of them would have to guess which nonzero
         # was the cause; listing them all says what happened without pretending to know.
-        failures = [
-            f"{name} exited {code}"
-            for name, code in (
-                (f"samtools view ({selection} records)", filt.returncode),
-                ("awk (read-name rewrite)", renamer.returncode),
-                ("samtools view (CRAM encode)", encoder.returncode),
-            )
-            if code
-        ]
+        failures = [f"{name} exited {code}" for name, code in stages if code]
         if failures:
             raise CramError(f"{bam} -> CRAM failed: " + "; ".join(failures))
     except FileNotFoundError as exc:

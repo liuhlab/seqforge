@@ -117,6 +117,7 @@ The Snakefile calls these after alignment. Each needs the cluster.
 | --- | --- |
 | `seqforge io h5ad` | Package the aligner's count tables as an `.h5ad` file, the format single-cell tools read |
 | `seqforge io h5ad-labels` | Add the sample table's labels to one sample's `.h5ad` file |
+| `seqforge io bulk-h5ad` | Package every bulk sample's gene counts and any sample-table labels into one `.h5ad` file |
 | `seqforge io qc-bundle` | Bundle one sample's statistics and logs into one file |
 | `seqforge io fragments` | Sort, compress and index the fragments file of an ATAC library (open chromatin) |
 | `seqforge io fragments-qc` | Summarize a fragments file |

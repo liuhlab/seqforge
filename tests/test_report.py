@@ -1681,7 +1681,7 @@ def test_a_failed_run_reaches_the_page_and_the_machine_summary_and_still_exits_z
 
 
 def _finish_a_bulk_pipeline(ws: Path, *, outdir: str) -> list[str]:
-    """Land one bulk QC record per contracted sample under ``<pipeline>/<outdir>/``.
+    """Land one bulk QC record per contracted sample and ``combined.h5ad`` under ``<pipeline>/<outdir>/``.
 
     The record carries the aligner's end-of-run summary and nothing else, which is the whole of a
     bulk bundle. Built by hand rather than by the writer, like every other fixture on this page: what
@@ -1691,6 +1691,7 @@ def _finish_a_bulk_pipeline(ws: Path, *, outdir: str) -> list[str]:
     import gzip
 
     from seqforge.pipeline import CompiledPipeline
+    from seqforge.workflows import PLATE_H5AD
     from seqforge.workflows.qc import QC_SUFFIX
 
     pipeline = CompiledPipeline.discover(ws)
@@ -1702,6 +1703,7 @@ def _finish_a_bulk_pipeline(ws: Path, *, outdir: str) -> list[str]:
         out.parent.mkdir(parents=True, exist_ok=True)
         with gzip.open(out, "wt", encoding="utf-8") as fh:
             json.dump({"sample": sample, "log_final": _STAR_FINAL_LOG}, fh)
+    (pipeline.directory / outdir / PLATE_H5AD).write_bytes(b"")
     return samples
 
 
@@ -1741,6 +1743,7 @@ def test_the_run_verb_carries_the_results_flag_so_a_relocated_pipeline_reads_as_
     assert stats is not None
     assert stats.module == "map/star"
     assert stats.n_found == len(samples) == stats.n_expected
+    assert stats.state == "finished"
 
 
 def test_the_page_keeps_its_standing_guarantees_with_results_rendered(own_workspace: Path) -> None:

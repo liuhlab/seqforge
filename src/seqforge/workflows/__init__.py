@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 
 #: CalVer YYYY.M.PATCH; bump when any shipped module's rules/params change.
 #: History: `docs/research/workflows-version-history-2026-11-25.md`.
-WORKFLOW_VERSION = "2026.12.0"
+WORKFLOW_VERSION = "2027.1.0"
 
 MODULES: dict[str, WorkflowModule] = {
     "map/starsolo": WorkflowModule(
@@ -67,6 +67,7 @@ MODULES: dict[str, WorkflowModule] = {
         env="align-rna",
         snakefile=_MODULE_DIR / "map" / "star.smk",
         read_layout_kind="mates",
+        fan_in_artifact=PLATE_H5AD,
     ),
     "map/chromap": WorkflowModule(
         name="map/chromap",

@@ -9,6 +9,7 @@ drift from them) and **deterministic** (sorted rows and columns), so regeneratin
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -260,6 +261,36 @@ def sample_labels(table: Path, sample_id: str) -> tuple[dict[str, str], str | No
     return {c: row[c] for c in header if c not in _COLUMNS and c != READING_HASH}, digest
 
 
+def table_labels(
+    table: Path | None, sample_ids: Sequence[str]
+) -> tuple[dict[str, list[str | None]], str | None]:
+    """Ordered per-sample study label columns for ``sample_ids``, and the joined reading's hash.
+
+    When ``table`` is absent or carries no joined reading hash, returns ``({}, None)``. Empty cell
+    values and samples not reached by the study join become ``None`` so categorical ``obs`` columns
+    record missing values rather than an empty-string category.
+    """
+    if table is None:
+        return {}, None
+    header, rows = _read_table(table)
+    by_id = {r["sample_id"]: r for r in rows if "sample_id" in r}
+    digest = next(
+        (d for sid in sample_ids if (d := by_id.get(sid, {}).get(READING_HASH))),
+        None,
+    ) or next((d for r in rows if (d := r.get(READING_HASH))), None)
+    if digest is None:
+        return {}, None
+    label_cols = [c for c in header if c not in _COLUMNS and c != READING_HASH]
+    columns = {
+        col: [
+            (row.get(col) or None) if (row := by_id.get(sid)) and row.get(READING_HASH) else None
+            for sid in sample_ids
+        ]
+        for col in label_cols
+    }
+    return columns, digest
+
+
 def joined_reading_hash(workspace: str | Path) -> str | None:
     """The hash of the reading a workspace's sample table joined, or ``None`` when it joined none.
 
@@ -282,5 +313,6 @@ __all__ = [
     "project_index",
     "sample_labels",
     "sample_metadata_table",
+    "table_labels",
     "write_project_views",
 ]

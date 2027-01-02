@@ -1,9 +1,10 @@
 """`seqforge io`, the half that fronts the ``workflows`` package: the steps a compiled pipeline runs.
 
-A rule file's ``shell:`` calls these after alignment: ``h5ad``, ``h5ad-labels``, ``qc-bundle``,
-``fragments``, ``fragments-qc``, ``cram``, ``umi-extract``, ``umi-count`` and ``split-chimera``.
-They touch no network. They register on the ``io`` group, beside the network verbs in :mod:`seqforge.cli.io`,
-because every pipeline directory already compiled calls them as ``seqforge io <verb>``.
+A rule file's ``shell:`` calls these after alignment: ``h5ad``, ``h5ad-labels``, ``bulk-h5ad``,
+``qc-bundle``, ``fragments``, ``fragments-qc``, ``cram``, ``umi-extract``, ``umi-count`` and
+``split-chimera``. They touch no network. They register on the ``io`` group, beside the network verbs
+in :mod:`seqforge.cli.io`, because every pipeline directory already compiled calls them as
+``seqforge io <verb>``.
 """
 
 from __future__ import annotations
@@ -87,6 +88,54 @@ def io_h5ad_labels(
     labels, digest = sample_labels(table, sample)
     uns = {READING_HASH: digest} if digest is not None else {}
     written = label_h5ad(source, out, labels, uns)
+    said = {"written": str(written), "labels": list(labels), READING_HASH: digest}
+    typer.echo(json.dumps(said, indent=2))
+
+
+@io_app.command("bulk-h5ad")
+def io_bulk_h5ad(
+    samples: list[str] = typer.Argument(
+        ...,
+        help="One `sample_id=/path/to/ReadsPerGene.out.tab` per bulk sample.",
+    ),
+    out: Path = typer.Option(
+        ...,
+        "--out",
+        help="Output .h5ad path — one dataset-scoped matrix across all bulk samples.",
+    ),
+    table: Path | None = typer.Option(
+        None,
+        "--table",
+        help="The workspace's sample_metadata.tsv. Absent or unjoined means no study labels.",
+    ),
+) -> None:
+    """Package bulk STAR ReadsPerGene.out.tab tables into one combined.h5ad.
+
+    Stacks every sample in sorted sample order with unstranded counts in `X`, `forward` and `reverse`
+    strand counts in `layers`, the twelve STAR summary counts in `obs`, and `uns["primary_strand"] =
+    "unstranded"`. When `--table` exists and carries a joined `reading_hash`, study label columns are
+    added as categorical `obs` columns and `uns["reading_hash"]` records the digest.
+
+    Exit 2 on malformed `sample_id=path` arguments; exit 3 when any sample is missing, lacks one of
+    the four `N_*` summary rows, or disagrees on gene identifiers.
+    """
+    from ..project import table_labels
+    from ..study.join import READING_HASH
+    from ..workflows.bulk_h5ad import BulkH5adError, parse_samples, write_bulk_h5ad
+
+    try:
+        ordered = parse_samples(samples)
+    except ValueError as exc:
+        typer.echo(json.dumps({"error": str(exc)}), err=True)
+        raise typer.Exit(2) from exc
+
+    sample_ids = [sid for sid, _ in ordered]
+    labels, digest = table_labels(table, sample_ids)
+    try:
+        written = write_bulk_h5ad(ordered, out, labels=labels, reading_hash=digest)
+    except BulkH5adError as exc:
+        typer.echo(json.dumps({"error": str(exc)}), err=True)
+        raise typer.Exit(3) from exc
     said = {"written": str(written), "labels": list(labels), READING_HASH: digest}
     typer.echo(json.dumps(said, indent=2))
 
@@ -243,6 +292,11 @@ def io_cram(
         help="Which records the archive is of: primary (default) | mapped (also drops what never "
         "aligned) | unique | multi (the two halves of the mappability partition).",
     ),
+    keep_qname: bool = typer.Option(
+        False,
+        "--keep-qname",
+        help="Keep original read names instead of rewriting each QNAME to sequential `r<N>`.",
+    ),
 ) -> None:
     """Encode STAR's coordinate-sorted BAM as a CRAM against the liulab-genome reference.
 
@@ -273,7 +327,14 @@ def io_cram(
         raise typer.Exit(3) from exc
     try:
         fasta = Path(str(Genome(assembly).fasta_path))
-        written = bam_to_cram(bam, fasta, out, threads=threads, selection=selection)
+        written = bam_to_cram(
+            bam,
+            fasta,
+            out,
+            threads=threads,
+            selection=selection,
+            keep_qname=keep_qname,
+        )
     except CramError as exc:
         typer.echo(json.dumps({"error": str(exc)}), err=True)
         raise typer.Exit(3) from exc

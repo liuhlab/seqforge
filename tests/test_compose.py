@@ -1005,6 +1005,76 @@ def test_compose_bulk_selects_plain_star(synth_bulk_pe: SynthDataset, tmp_path: 
     assert "solo" not in config
 
 
+def test_composed_bulk_pipeline_plans_combined_h5ad_qname_cram_and_bam_reclamation(
+    synth_bulk_pe: SynthDataset, tmp_path: Path, dry_run: DryRun
+) -> None:
+    from conftest import planned_paths
+    from seqforge.workflows import WORKFLOW_VERSION
+    from seqforge.workflows.h5ad import (
+        STAR_BAM,
+        STAR_FINAL_LOG,
+        STAR_JUNCTIONS,
+        STAR_PROGRESS_LOGS,
+    )
+
+    assert WORKFLOW_VERSION == "2027.1.0"
+    manifest, reg = synth_bulk_pe.manifest, synth_bulk_pe.registry
+    processing = _processing(manifest)
+    result = compose(manifest, processing, registry=reg, workspace=tmp_path)
+    assert result.modules[0].name == "map/star"
+    assert result.modules[0].version == "2027.1.0"
+    assert get_module(result.modules[0].name).fan_in_artifact == PLATE_H5AD
+
+    pipeline_dir = (tmp_path / result.snakefile_path).parent
+    config = yaml.safe_load((tmp_path / result.config_path).read_text())
+    assert SAMPLE_TABLE_KEY in config
+
+    blocks = _rule_blocks(pipeline_dir / "star.smk")
+    assert 'container: config["container"]' in blocks["bulk_to_cram"]
+    assert "container:" not in blocks["bulk_to_h5ad"]
+
+    planned = dry_run(pipeline_dir, plan(manifest, processing, registry=reg))
+    samples = sorted(s.sample_id for s in manifest.experiment.samples)
+    inputs_by_rule = planned_paths(planned, "input")
+    outputs_by_rule = planned_paths(planned, "output")
+    shells = _rendered_shell(planned)
+
+    assert inputs_by_rule["all"] == {
+        f"results/{PLATE_H5AD}",
+        *(f"results/{s}/{s}{QC_SUFFIX}" for s in samples),
+    }
+    for s in samples:
+        assert "--outSAMmultNmax 1" in shells["star_count"][s]
+        cram_cmd = shells["bulk_to_cram"][s]
+        assert "seqforge io cram" in cram_cmd
+        assert "--keep-qname" in cram_cmd
+    h5ad_cmd = shells["bulk_to_h5ad"][""]
+    assert "seqforge io bulk-h5ad" in h5ad_cmd
+    for s in samples:
+        assert f"{s}=results/{s}/ReadsPerGene.out.tab" in h5ad_cmd
+        assert f"results/{s}/{s}.cram" in outputs_by_rule["bulk_to_cram"]
+        assert f"results/{s}/{s}.cram.crai" in outputs_by_rule["bulk_to_cram"]
+        assert f"results/{s}/{s}.cram" in inputs_by_rule["qc_bundle"]
+    assert f"--table {config[SAMPLE_TABLE_KEY]}" in h5ad_cmd
+    assert f"--out results/{PLATE_H5AD}" in h5ad_cmd
+
+    kept_star = {
+        f"results/{s}/{name}"
+        for s in samples
+        for name in ("ReadsPerGene.out.tab", STAR_JUNCTIONS, STAR_FINAL_LOG)
+    }
+    assert kept_star <= outputs_by_rule["star_count"]
+    removed = {
+        ln.split()[-1]
+        for ln in planned.splitlines()
+        if ln.startswith("Would remove temporary output")
+    }
+    assert removed == {
+        f"results/{s}/{name}" for s in samples for name in (*STAR_PROGRESS_LOGS, STAR_BAM)
+    }
+    assert not (kept_star & removed)
+
+
 def test_a_plan_refuses_an_unregistered_assembly_without_downloading_it(
     synth_bulk_pe: SynthDataset,
     tmp_path: Path,

@@ -1155,6 +1155,147 @@ def test_each_record_selection_keeps_exactly_the_records_it_names(
         assert f"@CO\t{caveat}" in header, header
 
 
+@pytest.mark.external
+def test_io_cram_keep_qname_preserves_paired_mate_names_and_multi_caveat(
+    tmp_path: Path,
+) -> None:
+    from genome import Genome
+    from typer.testing import CliRunner
+
+    from conftest import _stand_up
+    from seqforge.cli import app
+
+    samtools = shutil.which("samtools")
+    if samtools is None or shutil.which("awk") is None:
+        pytest.skip("needs samtools and awk on PATH")
+
+    _stand_up("sacCer3", "ensembl")
+    fasta = Path(str(Genome("sacCer3").fasta_path))
+    qname_unique = "LH001:1:FC:1:1101:100:200"
+    qname_multi = "LH001:1:FC:1:1101:300:400"
+    sam = tmp_path / "paired.sam"
+    sam.write_text(
+        "@HD\tVN:1.6\tSO:coordinate\n"
+        "@SQ\tSN:chrI\tLN:800\n"
+        f"{qname_unique}\t99\tchrI\t1\t255\t4M\t=\t401\t404\tACGT\tIIII\tNH:i:1\n"
+        f"{qname_multi}\t99\tchrI\t51\t3\t4M\t=\t501\t454\tACGT\tIIII\tNH:i:2\n"
+        f"{qname_unique}\t147\tchrI\t401\t255\t4M\t=\t1\t-404\tACGT\tIIII\tNH:i:1\n"
+        f"{qname_multi}\t147\tchrI\t501\t3\t4M\t=\t51\t-454\tACGT\tIIII\tNH:i:2\n"
+    )
+    bam = tmp_path / STAR_BAM
+    subprocess.run(
+        [samtools, "view", "-b", "-o", str(bam), str(sam)],
+        check=True,
+        capture_output=True,
+    )
+
+    cli = CliRunner()
+    kept_cram = tmp_path / "kept" / "S1.cram"
+    res_keep = cli.invoke(
+        app,
+        [
+            "io",
+            "cram",
+            "--bam",
+            str(bam),
+            "--assembly",
+            "sacCer3",
+            "--out",
+            str(kept_cram),
+            "--keep-qname",
+        ],
+    )
+    assert res_keep.exit_code == 0, res_keep.output
+    assert kept_cram.is_file()
+    assert kept_cram.with_suffix(".cram.crai").is_file()
+    kept_rows = [
+        (fields[0], int(fields[3]))
+        for ln in subprocess.run(
+            [samtools, "view", "-T", str(fasta), str(kept_cram)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        if (fields := ln.split("\t"))
+    ]
+    assert kept_rows == [
+        (qname_unique, 1),
+        (qname_multi, 51),
+        (qname_unique, 401),
+        (qname_multi, 501),
+    ]
+    kept_header = subprocess.run(
+        [samtools, "view", "-H", "-T", str(fasta), str(kept_cram)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert "@CO" not in kept_header
+
+    multi_cram = tmp_path / "multi" / "S1.cram"
+    res_multi = cli.invoke(
+        app,
+        [
+            "io",
+            "cram",
+            "--bam",
+            str(bam),
+            "--assembly",
+            "sacCer3",
+            "--out",
+            str(multi_cram),
+            "--selection",
+            "multi",
+            "--keep-qname",
+        ],
+    )
+    assert res_multi.exit_code == 0, res_multi.output
+    multi_rows = [
+        (fields[0], int(fields[3]))
+        for ln in subprocess.run(
+            [samtools, "view", "-T", str(fasta), str(multi_cram)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        if (fields := ln.split("\t"))
+    ]
+    assert multi_rows == [(qname_multi, 51), (qname_multi, 501)]
+    multi_header = subprocess.run(
+        [samtools, "view", "-H", "-T", str(fasta), str(multi_cram)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert f"@CO\t{_SELECT_CAVEAT[RecordSelection.multi]}" in multi_header
+
+    default_cram = tmp_path / "default" / "S1.cram"
+    res_default = cli.invoke(
+        app,
+        [
+            "io",
+            "cram",
+            "--bam",
+            str(bam),
+            "--assembly",
+            "sacCer3",
+            "--out",
+            str(default_cram),
+        ],
+    )
+    assert res_default.exit_code == 0, res_default.output
+    default_names = [
+        ln.split("\t")[0]
+        for ln in subprocess.run(
+            [samtools, "view", "-T", str(fasta), str(default_cram)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+    ]
+    assert default_names == ["r1", "r2", "r3", "r4"]
+
+
 @pytest.mark.parametrize(
     ("fails", "named", "selection"),
     [
@@ -1383,9 +1524,11 @@ def test_workflow_modules_are_registered_and_present_on_disk() -> None:
     # whole of why the field defaults to absent. A set comparison rather than a count: "some module
     # aggregates" was never the claim.
     assert {n for n in list_modules() if get_module(n).fan_in_artifact is not None} == {
+        "map/star",
         "map/star-umi",
         "map/star-umi-chimera",
     }
+    assert get_module("map/star").fan_in_artifact == PLATE_H5AD
     assert get_module("map/star-umi").fan_in_artifact == PLATE_H5AD
     # The twin's carries a `{component}` and the base's does not, which is the arity difference
     # itself: one object for the deposit against one per Component of the chimera it mapped to.
@@ -2810,6 +2953,7 @@ def _bulk_run_dir(directory: Path, samples: Sequence[str]) -> None:
         "mem_mb": 8 * 1024,
         "outdir": "results",
         "read_files_in": {"mate1": "R1", "mate2": "R2"},
+        "sample_table": "sample_metadata.tsv",
         "threads": 4,
         "units_tsv": "units.tsv",
     }
@@ -2873,8 +3017,10 @@ def test_the_bulk_module_keeps_the_junctions_it_can_use_and_sweeps_the_logs_noth
         for line in plan.splitlines()
         if line.startswith("Would remove temporary output")
     }
-    assert removed == {f"results/{s}/{f}" for s in samples for f in STAR_PROGRESS_LOGS}, (
-        f"a finished bulk run sweeps exactly the two logs nothing reads; it swept {sorted(removed)}"
+    assert removed == {
+        f"results/{s}/{f}" for s in samples for f in (*STAR_PROGRESS_LOGS, STAR_BAM)
+    }, (
+        f"a finished bulk run sweeps STAR's temporary BAM and progress logs; it swept {sorted(removed)}"
     )
 
 
@@ -2920,6 +3066,104 @@ def test_a_new_sample_table_relabels_a_finished_droplet_run_and_runs_nothing_els
         f"a new sample table re-plans {sorted(again)}; only the labelling step reads it, and "
         f"anything upstream of it costs the alignment again"
     )
+
+
+def test_a_new_sample_table_rebuilds_bulk_combined_h5ad_alone_and_report_requires_it(
+    tmp_path: Path, synth_bulk_pe: SynthDataset, dry_run: DryRun
+) -> None:
+    from typer.testing import CliRunner
+
+    from seqforge.cli import app
+    from seqforge.workspace import state_dir
+
+    two_samples = plate_of(synth_bulk_pe.manifest, one_run_each({"S1": 100, "S2": 100}))
+    processing = _processing(two_samples)
+    state = state_dir(tmp_path)
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "manifest.yaml").write_text(
+        yaml.safe_dump(two_samples.model_dump(mode="json"), sort_keys=True)
+    )
+    (state / "processing.yaml").write_text(
+        yaml.safe_dump(processing.model_dump(mode="json"), sort_keys=True)
+    )
+    result = compose(
+        two_samples,
+        processing,
+        registry=synth_bulk_pe.registry,
+        workspace=tmp_path,
+    )
+    run_dir = (tmp_path / result.snakefile_path).parent
+    table = sample_metadata_path(tmp_path)
+    table.write_text("sample_id\nS1\nS2\n")
+    sources = [table]
+    units = (run_dir / "units.tsv").read_text().splitlines()
+    for row in csv.DictReader(units, delimiter="\t"):
+        sources.append(run_dir / row["path"])
+        sources[-1].parent.mkdir(parents=True, exist_ok=True)
+        sources[-1].touch()
+
+    whole = dry_run(run_dir)
+    swept = {ln.split()[-1] for ln in whole.splitlines() if ln.startswith("Would remove temporary")}
+    kept = [p for job in _planned_jobs(whole) for p in job.outputs if p not in swept]
+    for path in kept:
+        full = run_dir / path
+        full.parent.mkdir(parents=True, exist_ok=True)
+        if full.name.endswith(QC_BUNDLE_SUFFIX):
+            sample_id = full.parent.name
+            with gzip.open(full, "wt", encoding="utf-8") as fh:
+                json.dump(
+                    {
+                        "sample": sample_id,
+                        "log_final": {
+                            "Number of input reads": 1000,
+                            "Uniquely mapped reads %": "90.00%",
+                        },
+                    },
+                    fh,
+                )
+        else:
+            full.touch()
+
+    finished = time.time() - 60
+    for source in sources:
+        os.utime(source, (finished - 60, finished - 60))
+    for path in kept:
+        os.utime(run_dir / path, (finished, finished))
+    assert {job.rule for job in _planned_jobs(dry_run(run_dir))} <= {"all"}
+
+    table.write_text("sample_id\tstrain\treading_hash\nS1\tN2\tabc123\nS2\tdaf-2\tabc123\n")
+    again = {job.rule for job in _planned_jobs(dry_run(run_dir))} - {"all"}
+    assert again == {"bulk_to_h5ad"}, (
+        f"updating sample_metadata.tsv re-planned {sorted(again)}; only bulk_to_h5ad may re-run"
+    )
+
+    cli = CliRunner()
+    combined = run_dir / "results" / PLATE_H5AD
+    s2_qc = run_dir / "results" / "S2" / f"S2{QC_BUNDLE_SUFFIX}"
+
+    rep_ok = cli.invoke(app, ["report", "-C", str(tmp_path), "--no-timestamp"])
+    assert rep_ok.exit_code == 0, rep_ok.output
+    stats_ok = json.loads(rep_ok.stdout)["conclusion"][0]["pipeline_stats"]
+    assert stats_ok["module"] == "map/star"
+    assert stats_ok["run_state"] == "finished"
+    assert stats_ok["missing_deliverables"] == []
+    assert stats_ok["samples_finished"] == 2 == stats_ok["samples_expected"]
+
+    combined.unlink()
+    rep_no_h5ad = cli.invoke(app, ["report", "-C", str(tmp_path), "--no-timestamp"])
+    assert rep_no_h5ad.exit_code == 0, rep_no_h5ad.output
+    stats_no_h5ad = json.loads(rep_no_h5ad.stdout)["conclusion"][0]["pipeline_stats"]
+    assert stats_no_h5ad["run_state"] == "failed"
+    assert stats_no_h5ad["missing_deliverables"] == [PLATE_H5AD]
+
+    combined.write_bytes(b"")
+    s2_qc.unlink()
+    rep_no_qc = cli.invoke(app, ["report", "-C", str(tmp_path), "--no-timestamp"])
+    assert rep_no_qc.exit_code == 0, rep_no_qc.output
+    stats_no_qc = json.loads(rep_no_qc.stdout)["conclusion"][0]["pipeline_stats"]
+    assert stats_no_qc["run_state"] == "failed"
+    assert stats_no_qc["samples_finished"] == 1
+    assert stats_no_qc["samples_expected"] == 2
 
 
 @pytest.mark.parametrize("module_name", star_modules())
@@ -8890,3 +9134,202 @@ def test_the_clip_pairings_no_shipped_spec_can_produce_are_fatal_in_the_binary(
     assert refusal in verdict, (
         f"STAR refused {' '.join(flags)}, but not for {refusal!r}. STAR said: {verdict}"
     )
+
+
+def test_bulk_h5ad_packages_strand_matrices_summary_counts_and_optional_study_labels(
+    tmp_path: Path,
+) -> None:
+    import numpy as np
+    from typer.testing import CliRunner
+
+    from seqforge.cli import app
+
+    cli = CliRunner()
+    s1 = tmp_path / "S1" / "ReadsPerGene.out.tab"
+    s2 = tmp_path / "S2" / "ReadsPerGene.out.tab"
+    s1.parent.mkdir()
+    s2.parent.mkdir()
+    s1.write_text(
+        "N_unmapped\t10\t10\t10\n"
+        "N_multimapping\t20\t20\t20\n"
+        "N_noFeature\t30\t12\t18\n"
+        "N_ambiguous\t4\t1\t3\n"
+        "WBGene0009\t100\t10\t90\n"
+        "WBGene0001\t0\t0\t0\n"
+        "WBGene0005\t250\t240\t10\n"
+    )
+    s2.write_text(
+        "N_unmapped\t11\t11\t11\n"
+        "N_multimapping\t22\t22\t22\n"
+        "N_noFeature\t33\t13\t20\n"
+        "N_ambiguous\t5\t2\t3\n"
+        "WBGene0009\t50\t5\t45\n"
+        "WBGene0001\t7\t3\t4\n"
+        "WBGene0005\t300\t290\t10\n"
+    )
+
+    unjoined = tmp_path / "unjoined.tsv"
+    unjoined.write_text(
+        "sample_id\taccession\tassay\torganism\tn_files\tfiles\n"
+        "S1\tSAMN1\tbulk-rnaseq\t6239\t1\ts1.fastq.gz\n"
+        "S2\tSAMN2\tbulk-rnaseq\t6239\t1\ts2.fastq.gz\n"
+    )
+    out_plain = tmp_path / "plain" / "combined.h5ad"
+    res = cli.invoke(
+        app,
+        [
+            "io",
+            "bulk-h5ad",
+            f"S2={s2}",
+            f"S1={s1}",
+            "--table",
+            str(unjoined),
+            "--out",
+            str(out_plain),
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    payload = json.loads(res.stdout)
+    assert payload["written"] == str(out_plain)
+
+    plain = ad.read_h5ad(out_plain)
+    assert list(plain.obs_names) == ["S1", "S2"]
+    assert list(plain.var_names) == ["WBGene0009", "WBGene0001", "WBGene0005"]
+    assert isinstance(plain.X, np.ndarray)
+    assert plain.X.dtype == np.dtype("int32")
+    assert plain.X.tolist() == [[100, 0, 250], [50, 7, 300]]
+    assert _layer_names(plain) == {"forward", "reverse"}
+    plain_fwd: object = plain.layers["forward"]
+    plain_rev: object = plain.layers["reverse"]
+    assert isinstance(plain_fwd, np.ndarray)
+    assert isinstance(plain_rev, np.ndarray)
+    assert plain_fwd.dtype == np.dtype("int32")
+    assert plain_fwd.tolist() == [[10, 0, 240], [5, 3, 290]]
+    assert plain_rev.dtype == np.dtype("int32")
+    assert plain_rev.tolist() == [[90, 0, 10], [45, 4, 10]]
+
+    expected_obs = [
+        "unmapped_unstranded",
+        "unmapped_forward",
+        "unmapped_reverse",
+        "multimapping_unstranded",
+        "multimapping_forward",
+        "multimapping_reverse",
+        "no_feature_unstranded",
+        "no_feature_forward",
+        "no_feature_reverse",
+        "ambiguous_unstranded",
+        "ambiguous_forward",
+        "ambiguous_reverse",
+    ]
+    assert list(plain.obs.columns) == expected_obs
+    for col in expected_obs:
+        assert plain.obs[col].dtype == np.dtype("int64"), col
+    assert plain.obs["unmapped_unstranded"].tolist() == [10, 11]
+    assert plain.obs["multimapping_forward"].tolist() == [20, 22]
+    assert plain.obs["no_feature_forward"].tolist() == [12, 13]
+    assert plain.obs["no_feature_reverse"].tolist() == [18, 20]
+    assert plain.obs["ambiguous_unstranded"].tolist() == [4, 5]
+    assert plain.obs["ambiguous_forward"].tolist() == [1, 2]
+    assert plain.obs["ambiguous_reverse"].tolist() == [3, 3]
+    assert plain.uns["primary_strand"] == "unstranded"
+    assert "reading_hash" not in plain.uns
+
+    # Boundary & widening check (2^31 - 1 stays int32; 2^31 widens to int64) + joined reading table
+    s1_wide = tmp_path / "S1_wide.tab"
+    s1_wide.write_text(
+        "N_unmapped\t10\t10\t10\n"
+        "N_multimapping\t20\t20\t20\n"
+        "N_noFeature\t30\t12\t18\n"
+        "N_ambiguous\t4\t1\t3\n"
+        f"WBGene0009\t{2**31 - 1}\t10\t{2**31}\n"
+        "WBGene0001\t0\t0\t0\n"
+        "WBGene0005\t250\t240\t10\n"
+    )
+    joined = tmp_path / "joined.tsv"
+    joined.write_text(
+        "sample_id\taccession\tassay\torganism\tn_files\tfiles\tstrain\ttreatment\treading_hash\n"
+        "S1\tSAMN1\tbulk-rnaseq\t6239\t1\ts1.fastq.gz\tN2\theat\tdeadbeef0123\n"
+        "S2\tSAMN2\tbulk-rnaseq\t6239\t1\ts2.fastq.gz\tdaf-2\t\tdeadbeef0123\n"
+    )
+    out_labelled = tmp_path / "labelled" / "combined.h5ad"
+    res2 = cli.invoke(
+        app,
+        [
+            "io",
+            "bulk-h5ad",
+            f"S1={s1_wide}",
+            f"S2={s2}",
+            "--table",
+            str(joined),
+            "--out",
+            str(out_labelled),
+        ],
+    )
+    assert res2.exit_code == 0, res2.output
+    labelled = ad.read_h5ad(out_labelled)
+    assert isinstance(labelled.X, np.ndarray)
+    assert labelled.X.dtype == np.dtype("int32")
+    assert int(labelled.X[0, 0]) == 2**31 - 1
+    lab_fwd: object = labelled.layers["forward"]
+    lab_rev: object = labelled.layers["reverse"]
+    assert isinstance(lab_fwd, np.ndarray)
+    assert isinstance(lab_rev, np.ndarray)
+    assert lab_fwd.dtype == np.dtype("int32")
+    assert lab_rev.dtype == np.dtype("int64")
+    assert int(lab_rev[0, 0]) == 2**31
+    assert list(labelled.obs.columns) == [*expected_obs, "strain", "treatment"]
+    assert labelled.obs["strain"].dtype.name == "category"
+    assert labelled.obs["strain"].tolist() == ["N2", "daf-2"]
+    assert labelled.obs["treatment"].dtype.name == "category"
+    assert list(labelled.obs["treatment"].cat.categories) == ["heat"]
+    assert labelled.obs["treatment"].isna().tolist() == [False, True]
+    assert labelled.uns["primary_strand"] == "unstranded"
+    assert labelled.uns["reading_hash"] == "deadbeef0123"
+
+
+def test_bulk_h5ad_refuses_a_mismatched_gene_axis_or_missing_summary_row_at_exit_3(
+    tmp_path: Path,
+) -> None:
+    from typer.testing import CliRunner
+
+    from seqforge.cli import app
+
+    cli = CliRunner()
+    header = (
+        "N_unmapped\t1\t1\t1\nN_multimapping\t2\t2\t2\nN_noFeature\t3\t1\t2\nN_ambiguous\t4\t2\t2\n"
+    )
+    good = tmp_path / "good.tab"
+    good.write_text(header + "g1\t10\t5\t5\ng2\t20\t10\t10\n")
+
+    missing_summary = tmp_path / "missing_summary.tab"
+    missing_summary.write_text(
+        "N_unmapped\t1\t1\t1\n"
+        "N_multimapping\t2\t2\t2\n"
+        "N_ambiguous\t4\t2\t2\n"
+        "g1\t10\t5\t5\n"
+        "g2\t20\t10\t10\n"
+    )
+    permuted_genes = tmp_path / "permuted.tab"
+    permuted_genes.write_text(header + "g2\t20\t10\t10\ng1\t10\t5\t5\n")
+
+    different_genes = tmp_path / "different.tab"
+    different_genes.write_text(header + "g1\t10\t5\t5\ng3\t20\t10\t10\n")
+
+    duplicate_gene = tmp_path / "duplicate.tab"
+    duplicate_gene.write_text(header + "g1\t10\t5\t5\ng1\t20\t10\t10\n")
+
+    cases = [
+        ("missing-summary", [f"S1={good}", f"S2={missing_summary}"], "N_noFeature"),
+        ("permuted-order", [f"S1={good}", f"S2={permuted_genes}"], "gene identifiers"),
+        ("different-gene", [f"S1={good}", f"S2={different_genes}"], "gene identifiers"),
+        ("duplicate-gene", [f"S1={duplicate_gene}"], "duplicate gene"),
+    ]
+    for label, pair_args, expected_err in cases:
+        out_dir = tmp_path / f"out_{label}"
+        out_path = out_dir / "combined.h5ad"
+        res = cli.invoke(app, ["io", "bulk-h5ad", *pair_args, "--out", str(out_path)])
+        assert res.exit_code == 3, f"{label}: exit={res.exit_code}, out={res.output}"
+        assert expected_err in res.output, f"{label}: {res.output}"
+        assert not out_path.exists()
+        assert not list(out_dir.glob("*")) if out_dir.exists() else True
