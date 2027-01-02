@@ -586,9 +586,12 @@ def release_genome_segment():
     land in a directory a user is already reading.
 
     The segment is named by the SAME lookup every rule makes -- `star_index` -- and not by a path
-    under `results/`, which is where this used to point and which no longer exists. It is a cached
-    call by the time a handler runs, so the release costs no second genome open.
+    under `results/`, which is where this used to point and which no longer exists. When no planned
+    job resolved `star_index`, no mapping or load rule ran, so skipping the release avoids failing a
+    genome-free target on an unregistered machine.
     """
+    if not star_index.cache_info().currsize:
+        return
     shell(
         "scratch=$(mktemp -d); trap 'rm -rf \"$scratch\"' EXIT; "
         f"STAR --genomeDir {star_index()} --genomeLoad Remove "

@@ -3256,6 +3256,12 @@ def test_a_star_module_marks_a_stale_segment_before_it_loads_and_frees_it_in_one
     tail_nodes = ast.parse(tail_py).body
     fn_names = [n.name for n in tail_nodes if isinstance(n, ast.FunctionDef)]
     assert fn_names == ["release_genome_segment", "_onsuccess", "_onerror"], fn_names
+    release_fn = next(n for n in tail_nodes if isinstance(n, ast.FunctionDef))
+    guards = [n for n in release_fn.body if isinstance(n, ast.If)]
+    assert guards, (
+        f"{module_name}'s release_genome_segment does not guard against uncached star_index"
+    )
+    assert "currsize" in ast.dump(guards[0].test), ast.dump(guards[0].test)
     last_stmt = tail_nodes[-1]
     assert isinstance(last_stmt, ast.Expr), tail_nodes
     assert isinstance(last_stmt.value, ast.Call), tail_nodes
@@ -3288,6 +3294,7 @@ def test_a_composed_star_pipeline_releases_its_shared_genome_on_both_success_and
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     synth_bulk_pe: SynthDataset,
+    synth_10x_v3: SynthDataset,
     dry_run: DryRun,
 ) -> None:
     """Running through ``Snakefile``'s ``module`` wrapper releases the shared genome on exit."""
@@ -3384,6 +3391,34 @@ def test_a_composed_star_pipeline_releases_its_shared_genome_on_both_success_and
     )
     assert direct_proc.returncode == 0, direct_proc.stdout + direct_proc.stderr
     _assert_load_then_release(log_file.read_text(encoding="utf-8").splitlines())
+
+    solo_ws = tmp_path / "solo_ws"
+    solo_res = compose(
+        synth_10x_v3.manifest,
+        _processing(synth_10x_v3.manifest, assembly="unregisteredasm"),
+        registry=synth_10x_v3.registry,
+        workspace=solo_ws,
+    )
+    solo_dir = (solo_ws / solo_res.snakefile_path).parent
+    solo_cfg = yaml.safe_load((solo_dir / "config.yaml").read_text(encoding="utf-8"))
+    sample_id = synth_10x_v3.manifest.experiment.samples[0].sample_id
+    wl_name = solo_cfg["solo"]["soloCBwhitelist"].split()[0]
+    wl_target = f"onlists/{sample_id}/{wl_name}.txt"
+    seqforge_stub = bin_dir / "seqforge"
+    seqforge_stub.write_text(
+        "#!/bin/sh\n"
+        'while [ $# -gt 0 ]; do [ "$1" = \'--out\' ] && out="$2"; shift; done\n'
+        'mkdir -p "$(dirname "$out")" && : > "$out"\n',
+        encoding="utf-8",
+    )
+    seqforge_stub.chmod(0o755)
+    log_file.unlink()
+    onlist_proc = _snakemake_in_this_worker(
+        ["-d", str(solo_dir), "-s", str(solo_dir / "Snakefile"), "--cores", "1", wl_target]
+    )
+    assert onlist_proc.returncode == 0, onlist_proc.stdout + onlist_proc.stderr
+    assert (solo_dir / wl_target).is_file()
+    assert not log_file.exists()
 
 
 def test_every_seqforge_verb_a_shipped_module_shells_out_to_exists() -> None:
