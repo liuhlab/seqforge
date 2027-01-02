@@ -746,3 +746,31 @@ def io_umi_extract(
     if summary is not None:
         written["summary"] = str(summary)
     typer.echo(json.dumps({**written, **stats.to_dict()}, indent=2))
+
+
+@io_app.command("compare-runs")
+def io_compare_runs(
+    bundle_a: Path = typer.Argument(
+        ..., help="First unpacked return-bundle directory or live study workspace."
+    ),
+    bundle_b: Path = typer.Argument(
+        ..., help="Second unpacked return-bundle directory or live study workspace."
+    ),
+) -> None:
+    """Compare two finished study runs across compile hashes, count matrices, tables, and QC stats.
+
+    Accepts either an unpacked return-bundle directory or a live study workspace for each argument
+    and emits one path-free JSON summary on stdout. Exit 0 when every check matches, exit 1 when any
+    hash, matrix, raw table or non-timing QC value differs, and exit 2 when a required deliverable is
+    missing, unreadable or fails `return-sha256.txt`.
+    """
+    from ..workflows.compare import CompareBundleError, compare_runs
+
+    try:
+        summary = compare_runs(bundle_a, bundle_b)
+    except CompareBundleError as exc:
+        typer.echo(json.dumps({"error": str(exc)}), err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(json.dumps(summary, indent=2))
+    if not summary["passed"]:
+        raise typer.Exit(1)

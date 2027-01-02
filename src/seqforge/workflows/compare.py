@@ -1,0 +1,978 @@
+"""Compare two study run bundles across compile hashes, count matrices, raw tables, and QC stats."""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import math
+import re
+import zlib
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+import numpy as np
+from pydantic import ValidationError
+from scipy.sparse import csr_matrix, issparse
+
+from ..compose.admission import admit
+from ..compose.chimera import components
+from ..kb import load_spec
+from ..manifest import (
+    ManifestRefused,
+    check_manifest,
+    dataset_content_hash,
+    processing_content_hash,
+    run_id,
+    spec_content_hash,
+)
+from ..models.dataset import DatasetManifest
+from ..models.processing import ProcessingManifest, SoloQuant
+from ..pipeline import DEFAULT_OUTDIR, CompiledPipeline
+from ..study.claims import load as load_yaml
+from ..study.join import READING_HASH
+from ..workspace import SAMPLE_METADATA_TSV, STATE_DIRNAME, pipeline_dir, readable
+from . import PLATE_H5AD, get_module, resolve_pipeline
+from .h5ad import STAR_JUNCTIONS, h5ad_suffixes
+from .qc import QC_SUFFIX
+
+#: Maximum mismatch entries emitted so a large matrix difference stays readable and deterministic.
+MAX_MISMATCHES = 32
+
+_BULK_COUNTS_TABLE = "ReadsPerGene.out.tab"
+_RETURN_CHECKSUMS = "return-sha256.txt"
+_CHECKSUM_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
+_ABSENT = "<absent>"
+_STAR_LOG_TIMING_KEYS: frozenset[str] = frozenset(
+    {
+        "Started job on",
+        "Started mapping on",
+        "Finished on",
+        "Mapping speed, Million of reads per hour",
+    }
+)
+
+
+class CompareBundleError(RuntimeError):
+    """A bundle is missing a required file, carries unreadable data, or fails checksum checks."""
+
+
+@dataclass(frozen=True)
+class _BundleIdentity:
+    root: Path
+    results_dir: Path
+    manifest: DatasetManifest
+    processing: ProcessingManifest
+    module: str
+    dataset_hash: str
+    processing_hash: str
+    run_id: str
+    samples: list[str]
+    sample_table_bytes: bytes
+
+
+def _record_mismatch(
+    mismatches: list[dict[str, object]],
+    *,
+    artifact: str,
+    field: str,
+    left: object,
+    right: object,
+) -> None:
+    if len(mismatches) < MAX_MISMATCHES:
+        mismatches.append(
+            {
+                "artifact": artifact,
+                "field": field,
+                "left": left,
+                "right": right,
+            }
+        )
+
+
+def _read_bytes(path: Path, rel_artifact: str) -> bytes:
+    if not path.is_file():
+        raise CompareBundleError(f"missing required file: {rel_artifact}")
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise CompareBundleError(f"unreadable file: {rel_artifact}") from exc
+
+
+def _load_bundle_manifest(root: Path) -> DatasetManifest:
+    rel = f"{STATE_DIRNAME}/manifest.yaml"
+    path = root / STATE_DIRNAME / "manifest.yaml"
+    if not path.is_file():
+        raise CompareBundleError(f"missing required file: {rel}")
+    try:
+        checked = check_manifest(path)
+    except ManifestRefused as exc:
+        raise CompareBundleError(f"invalid or unreadable manifest: {rel}") from exc
+    if checked.valid and checked.manifest is not None:
+        return checked.manifest
+    if (
+        checked.manifest is not None
+        and checked.report is not None
+        and checked.report.ok
+        and checked.problems
+        and all(p.get("field") == "provenance.dataset_hash" for p in checked.problems)
+    ):
+        return checked.manifest
+    raise CompareBundleError(f"invalid or unreadable manifest: {rel}")
+
+
+def _load_bundle_processing(root: Path) -> ProcessingManifest:
+    rel = f"{STATE_DIRNAME}/processing.yaml"
+    path = root / STATE_DIRNAME / "processing.yaml"
+    if not path.is_file():
+        raise CompareBundleError(f"missing required file: {rel}")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise CompareBundleError(f"unreadable recipe: {rel}") from exc
+    data, problems = load_yaml(text)
+    if problems or not isinstance(data, Mapping):
+        raise CompareBundleError(f"malformed YAML in recipe: {rel}")
+    try:
+        return ProcessingManifest.model_validate(dict(data))
+    except ValidationError as exc:
+        raise CompareBundleError(f"invalid recipe: {rel}") from exc
+
+
+def _verify_return_checksums(root: Path) -> None:
+    checksum_path = root / _RETURN_CHECKSUMS
+    if not checksum_path.exists():
+        return
+    if not checksum_path.is_file():
+        raise CompareBundleError(f"unreadable checksum manifest: {_RETURN_CHECKSUMS}")
+    try:
+        lines = [ln for ln in checksum_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    except (OSError, UnicodeDecodeError) as exc:
+        raise CompareBundleError(f"unreadable checksum manifest: {_RETURN_CHECKSUMS}") from exc
+    if not lines:
+        raise CompareBundleError(f"empty checksum manifest: {_RETURN_CHECKSUMS}")
+    resolved_root = root.resolve()
+    for line in lines:
+        matched = _CHECKSUM_LINE.match(line)
+        if matched is None:
+            raise CompareBundleError(f"malformed checksum manifest: {_RETURN_CHECKSUMS}")
+        expected_hex, raw_rel = matched.group(1).lower(), matched.group(2)
+        if raw_rel.startswith("./"):
+            raw_rel = raw_rel[2:]
+        rel_posix = PurePosixPath(raw_rel)
+        if (
+            not raw_rel
+            or raw_rel.startswith("/")
+            or ".." in rel_posix.parts
+            or "." in rel_posix.parts
+        ):
+            raise CompareBundleError(f"invalid path in {_RETURN_CHECKSUMS}")
+        target = root.joinpath(*rel_posix.parts)
+        rel_str = rel_posix.as_posix()
+        try:
+            target_resolved = target.resolve()
+            target_resolved.relative_to(resolved_root)
+        except (OSError, ValueError) as exc:
+            raise CompareBundleError(f"invalid path in {_RETURN_CHECKSUMS}: {rel_str}") from exc
+        content = _read_bytes(target, rel_str)
+        actual_hex = hashlib.sha256(content).hexdigest()
+        if actual_hex != expected_hex:
+            raise CompareBundleError(f"checksum mismatch in {_RETURN_CHECKSUMS}: {rel_str}")
+
+
+def _resolve_results_dir(root: Path, processing_id: str, rid: str) -> Path:
+    top_results = root / DEFAULT_OUTDIR
+    if top_results.is_dir():
+        return top_results
+    exact = CompiledPipeline(pipeline_dir(root, readable(processing_id, rid)))
+    if exact.snakefile.is_file():
+        return exact.results_dir
+    discovered = CompiledPipeline.discover(root)
+    if discovered is not None:
+        return discovered.results_dir
+    return top_results
+
+
+def _resolve_bundle(root: Path) -> _BundleIdentity:
+    if not root.is_dir():
+        raise CompareBundleError("bundle directory does not exist")
+    _verify_return_checksums(root)
+    manifest = _load_bundle_manifest(root)
+    processing = _load_bundle_processing(root)
+    table_rel = f"{STATE_DIRNAME}/{SAMPLE_METADATA_TSV}"
+    table_bytes = _read_bytes(root / STATE_DIRNAME / SAMPLE_METADATA_TSV, table_rel)
+
+    chemistry = manifest.library.chemistry.value
+    if not chemistry:
+        raise CompareBundleError("manifest declares no chemistry")
+    spec = load_spec(chemistry[0])
+    try:
+        module = resolve_pipeline(spec)
+    except KeyError as exc:
+        raise CompareBundleError("manifest chemistry resolves to no workflow module") from exc
+    named = components(processing.processing.genome.value.assembly)
+    if named is not None and module.chimeric_variant is not None:
+        module = get_module(module.chimeric_variant)
+
+    admission = admit(manifest, spec)
+    samples = sorted(
+        s.sample_id
+        for s in (admission.admitted if admission is not None else manifest.experiment.samples)
+    )
+    d_hash = dataset_content_hash(manifest)
+    p_hash = processing_content_hash(processing)
+    rid = run_id(
+        dataset_hash=d_hash,
+        processing_hash=p_hash,
+        spec_hash=spec_content_hash(spec),
+        workflow_version=processing.provenance.workflow_version,
+    )
+    return _BundleIdentity(
+        root=root,
+        results_dir=_resolve_results_dir(root, processing.processing_id, rid),
+        manifest=manifest,
+        processing=processing,
+        module=module.name,
+        dataset_hash=d_hash,
+        processing_hash=p_hash,
+        run_id=rid,
+        samples=samples,
+        sample_table_bytes=table_bytes,
+    )
+
+
+def _to_json_value(value: Any) -> object:
+    if value is None or isinstance(value, str | bool | int | float):
+        return value
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return None if np.isnan(value) else float(value)
+    if isinstance(value, np.ndarray):
+        return [_to_json_value(item) for item in value.tolist()]
+    if isinstance(value, list | tuple):
+        return [_to_json_value(item) for item in value]
+    if isinstance(value, Mapping):
+        return {str(k): _to_json_value(v) for k, v in value.items()}
+    return str(value)
+
+
+def _is_missing_scalar(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, float | np.floating):
+        return math.isnan(float(value))
+    return type(value).__name__ == "NAType"
+
+
+def _series_values(series: Any) -> list[object]:
+    return [None if _is_missing_scalar(item) else _to_json_value(item) for item in series.tolist()]
+
+
+def _compare_dataframe(
+    df_a: Any,
+    df_b: Any,
+    *,
+    artifact: str,
+    name: str,
+    mismatches: list[dict[str, object]],
+) -> bool:
+    equal = True
+    cols_a = [str(c) for c in df_a.columns]
+    cols_b = [str(c) for c in df_b.columns]
+    if cols_a != cols_b:
+        equal = False
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{name}.columns",
+            left=cols_a,
+            right=cols_b,
+        )
+    shared = [c for c in cols_a if c in set(cols_b)]
+    for col in shared:
+        s_a = df_a[col]
+        s_b = df_b[col]
+        if len(s_a) != len(s_b):
+            equal = False
+            _record_mismatch(
+                mismatches,
+                artifact=artifact,
+                field=f"{name}.{col}.length",
+                left=len(s_a),
+                right=len(s_b),
+            )
+            continue
+        if s_a.equals(s_b):
+            continue
+        vals_a = _series_values(s_a)
+        vals_b = _series_values(s_b)
+        for idx, (va, vb) in enumerate(zip(vals_a, vals_b, strict=True)):
+            if type(va) is not type(vb) or va != vb:
+                equal = False
+                _record_mismatch(
+                    mismatches,
+                    artifact=artifact,
+                    field=f"{name}.{col}[{idx}]",
+                    left=va,
+                    right=vb,
+                )
+                break
+    return equal
+
+
+def _compare_dense_matrix(
+    raw_a: Any,
+    raw_b: Any,
+    *,
+    artifact: str,
+    field_name: str,
+    obs_names: Sequence[str],
+    var_names: Sequence[str],
+    axes_equal: bool,
+    mismatches: list[dict[str, object]],
+) -> bool:
+    if issparse(raw_a) or issparse(raw_b):
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{field_name}.format",
+            left="sparse" if issparse(raw_a) else "dense",
+            right="sparse" if issparse(raw_b) else "dense",
+        )
+        return False
+    arr_a = np.asarray(raw_a)
+    arr_b = np.asarray(raw_b)
+    equal = True
+    if not np.issubdtype(arr_a.dtype, np.integer) or not np.issubdtype(arr_b.dtype, np.integer):
+        equal = False
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{field_name}.dtype",
+            left=str(arr_a.dtype),
+            right=str(arr_b.dtype),
+        )
+        return False
+    if arr_a.shape != arr_b.shape:
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{field_name}.shape",
+            left=list(arr_a.shape),
+            right=list(arr_b.shape),
+        )
+        return False
+    if np.array_equal(arr_a, arr_b):
+        return equal
+    diff_rows, diff_cols = np.nonzero(arr_a != arr_b)
+    for r_idx, c_idx in zip(diff_rows.tolist(), diff_cols.tolist(), strict=False):
+        if len(mismatches) >= MAX_MISMATCHES:
+            break
+        coord = f"{obs_names[r_idx]},{var_names[c_idx]}" if axes_equal else f"{r_idx},{c_idx}"
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{field_name}[{coord}]",
+            left=int(arr_a[r_idx, c_idx]),
+            right=int(arr_b[r_idx, c_idx]),
+        )
+    return False
+
+
+def _canonical_csr(raw: Any) -> csr_matrix:
+    mat = csr_matrix(raw, copy=True)
+    mat.sum_duplicates()
+    mat.eliminate_zeros()
+    mat.sort_indices()
+    return mat
+
+
+def _compare_sparse_matrix(
+    raw_a: Any,
+    raw_b: Any,
+    *,
+    artifact: str,
+    field_name: str,
+    obs_names: Sequence[str],
+    var_names: Sequence[str],
+    axes_equal: bool,
+    mismatches: list[dict[str, object]],
+) -> bool:
+    if not issparse(raw_a) or not issparse(raw_b):
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{field_name}.format",
+            left="sparse" if issparse(raw_a) else "dense",
+            right="sparse" if issparse(raw_b) else "dense",
+        )
+        return False
+    if not np.issubdtype(raw_a.dtype, np.integer) or not np.issubdtype(raw_b.dtype, np.integer):
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{field_name}.dtype",
+            left=str(raw_a.dtype),
+            right=str(raw_b.dtype),
+        )
+        return False
+    if raw_a.shape != raw_b.shape:
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{field_name}.shape",
+            left=list(raw_a.shape),
+            right=list(raw_b.shape),
+        )
+        return False
+    csr_a = _canonical_csr(raw_a)
+    csr_b = _canonical_csr(raw_b)
+    if (
+        csr_a.nnz == csr_b.nnz
+        and np.array_equal(csr_a.indptr, csr_b.indptr)
+        and np.array_equal(csr_a.indices, csr_b.indices)
+        and np.array_equal(csr_a.data, csr_b.data)
+    ):
+        return True
+    diff = (csr_a.astype(np.int64) - csr_b.astype(np.int64)).tocoo()
+    order = np.lexsort((diff.col, diff.row))
+    for pos in order.tolist():
+        if len(mismatches) >= MAX_MISMATCHES:
+            break
+        r_idx = int(diff.row[pos])
+        c_idx = int(diff.col[pos])
+        coord = f"{obs_names[r_idx]},{var_names[c_idx]}" if axes_equal else f"{r_idx},{c_idx}"
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field=f"{field_name}[{coord}]",
+            left=int(csr_a[r_idx, c_idx]),
+            right=int(csr_b[r_idx, c_idx]),
+        )
+    return False
+
+
+def _matrix_stats(raw: Any) -> tuple[int, int]:
+    if issparse(raw):
+        data = np.asarray(raw.data)
+        return int(np.count_nonzero(data)), int(data.sum(dtype=np.int64))
+    arr = np.asarray(raw)
+    return int(np.count_nonzero(arr)), int(arr.sum(dtype=np.int64))
+
+
+def _read_h5ad(path: Path, rel_artifact: str) -> Any:
+    import anndata as ad
+
+    if not path.is_file():
+        raise CompareBundleError(f"missing required file: {rel_artifact}")
+    try:
+        return ad.read_h5ad(path)
+    except Exception as exc:
+        raise CompareBundleError(f"unreadable h5ad deliverable: {rel_artifact}") from exc
+
+
+def _layer_names(adata: Any) -> list[str]:
+    return sorted(str(k) for k in adata.layers.keys() if k is not None)  # noqa: SIM118
+
+
+def _compare_h5ad(
+    path_a: Path,
+    path_b: Path,
+    *,
+    artifact: str,
+    sparse: bool,
+    uns_keys: Sequence[str],
+    mismatches: list[dict[str, object]],
+) -> dict[str, object]:
+    adata_a = _read_h5ad(path_a, artifact)
+    adata_b = _read_h5ad(path_b, artifact)
+
+    equal = True
+    obs_a = [str(x) for x in adata_a.obs_names]
+    obs_b = [str(x) for x in adata_b.obs_names]
+    if obs_a != obs_b:
+        equal = False
+        if len(obs_a) != len(obs_b):
+            _record_mismatch(
+                mismatches,
+                artifact=artifact,
+                field="obs_names.length",
+                left=len(obs_a),
+                right=len(obs_b),
+            )
+        else:
+            for idx, (oa, ob) in enumerate(zip(obs_a, obs_b, strict=True)):
+                if oa != ob:
+                    _record_mismatch(
+                        mismatches,
+                        artifact=artifact,
+                        field=f"obs_names[{idx}]",
+                        left=oa,
+                        right=ob,
+                    )
+                    break
+
+    var_a = [str(x) for x in adata_a.var_names]
+    var_b = [str(x) for x in adata_b.var_names]
+    if var_a != var_b:
+        equal = False
+        if len(var_a) != len(var_b):
+            _record_mismatch(
+                mismatches,
+                artifact=artifact,
+                field="var_names.length",
+                left=len(var_a),
+                right=len(var_b),
+            )
+        else:
+            for idx, (va, vb) in enumerate(zip(var_a, var_b, strict=True)):
+                if va != vb:
+                    _record_mismatch(
+                        mismatches,
+                        artifact=artifact,
+                        field=f"var_names[{idx}]",
+                        left=va,
+                        right=vb,
+                    )
+                    break
+
+    axes_equal = (obs_a == obs_b) and (var_a == var_b)
+    if not _compare_dataframe(
+        adata_a.var, adata_b.var, artifact=artifact, name="var", mismatches=mismatches
+    ):
+        equal = False
+    if not _compare_dataframe(
+        adata_a.obs, adata_b.obs, artifact=artifact, name="obs", mismatches=mismatches
+    ):
+        equal = False
+
+    for key in uns_keys:
+        in_a = key in adata_a.uns
+        in_b = key in adata_b.uns
+        val_a = _to_json_value(adata_a.uns[key]) if in_a else _ABSENT
+        val_b = _to_json_value(adata_b.uns[key]) if in_b else _ABSENT
+        if val_a != val_b:
+            equal = False
+            _record_mismatch(
+                mismatches,
+                artifact=artifact,
+                field=f"uns.{key}",
+                left=val_a,
+                right=val_b,
+            )
+
+    compare_matrix = _compare_sparse_matrix if sparse else _compare_dense_matrix
+    if not compare_matrix(
+        adata_a.X,
+        adata_b.X,
+        artifact=artifact,
+        field_name="X",
+        obs_names=obs_a,
+        var_names=var_a,
+        axes_equal=axes_equal,
+        mismatches=mismatches,
+    ):
+        equal = False
+
+    layers_a = _layer_names(adata_a)
+    layers_b = _layer_names(adata_b)
+    if layers_a != layers_b:
+        equal = False
+        _record_mismatch(
+            mismatches,
+            artifact=artifact,
+            field="layers",
+            left=layers_a,
+            right=layers_b,
+        )
+    for layer in [name for name in layers_a if name in set(layers_b)]:
+        if not compare_matrix(
+            adata_a.layers[layer],
+            adata_b.layers[layer],
+            artifact=artifact,
+            field_name=f"layers.{layer}",
+            obs_names=obs_a,
+            var_names=var_a,
+            axes_equal=axes_equal,
+            mismatches=mismatches,
+        ):
+            equal = False
+
+    nnz, total_count = _matrix_stats(adata_a.X)
+    return {
+        "artifact": artifact,
+        "shape": [int(adata_a.n_obs), int(adata_a.n_vars)],
+        "layers": layers_a,
+        "nnz": nnz,
+        "total_count": total_count,
+        "equal": equal,
+    }
+
+
+def _load_stripped_qc_bundle(path: Path, rel_artifact: str) -> dict[str, object]:
+    if not path.is_file():
+        raise CompareBundleError(f"missing required file: {rel_artifact}")
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (
+        OSError,
+        EOFError,
+        gzip.BadGzipFile,
+        zlib.error,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+    ) as exc:
+        raise CompareBundleError(f"unreadable QC bundle: {rel_artifact}") from exc
+    if not isinstance(raw, dict):
+        raise CompareBundleError(f"QC bundle is not a JSON object: {rel_artifact}")
+    cleaned: dict[str, object] = {
+        str(k): v for k, v in raw.items() if k not in ("log_out", "log_progress")
+    }
+    log_final = cleaned.get("log_final")
+    if isinstance(log_final, Mapping):
+        cleaned["log_final"] = {
+            str(k): v for k, v in log_final.items() if k not in _STAR_LOG_TIMING_KEYS
+        }
+    return cleaned
+
+
+def _diff_json(
+    left: object,
+    right: object,
+    *,
+    artifact: str,
+    prefix: str,
+    mismatches: list[dict[str, object]],
+) -> bool:
+    if isinstance(left, dict) and isinstance(right, dict):
+        equal = True
+        for key in sorted(set(left) | set(right)):
+            field = f"{prefix}.{key}" if prefix else str(key)
+            if key not in left:
+                equal = False
+                _record_mismatch(
+                    mismatches, artifact=artifact, field=field, left=_ABSENT, right=right[key]
+                )
+            elif key not in right:
+                equal = False
+                _record_mismatch(
+                    mismatches, artifact=artifact, field=field, left=left[key], right=_ABSENT
+                )
+            elif not _diff_json(
+                left[key], right[key], artifact=artifact, prefix=field, mismatches=mismatches
+            ):
+                equal = False
+        return equal
+    if isinstance(left, list) and isinstance(right, list):
+        equal = True
+        if len(left) != len(right):
+            equal = False
+            _record_mismatch(
+                mismatches,
+                artifact=artifact,
+                field=f"{prefix}.length",
+                left=len(left),
+                right=len(right),
+            )
+        for idx, (la, rb) in enumerate(zip(left, right, strict=False)):
+            if not _diff_json(
+                la, rb, artifact=artifact, prefix=f"{prefix}[{idx}]", mismatches=mismatches
+            ):
+                equal = False
+                if len(mismatches) >= MAX_MISMATCHES:
+                    break
+        return equal
+    if type(left) is not type(right) or left != right:
+        _record_mismatch(mismatches, artifact=artifact, field=prefix, left=left, right=right)
+        return False
+    return True
+
+
+def _validate_side_deliverables(
+    side: _BundleIdentity,
+) -> tuple[list[str], dict[tuple[str, str], bytes], dict[str, dict[str, object]]]:
+    raw_tables: dict[tuple[str, str], bytes] = {}
+    qc_bundles: dict[str, dict[str, object]] = {}
+    suffixes: list[str] = []
+    if side.module == "map/star":
+        combined_rel = f"{DEFAULT_OUTDIR}/{PLATE_H5AD}"
+        if not (side.results_dir / PLATE_H5AD).is_file():
+            raise CompareBundleError(f"missing required file: {combined_rel}")
+        for sample in side.samples:
+            for table_name in (_BULK_COUNTS_TABLE, STAR_JUNCTIONS):
+                rel = f"{DEFAULT_OUTDIR}/{sample}/{table_name}"
+                raw_tables[(sample, table_name)] = _read_bytes(
+                    side.results_dir / sample / table_name, rel
+                )
+    else:
+        quant = side.processing.processing.quantification.value
+        if not isinstance(quant, SoloQuant):
+            raise CompareBundleError("starsolo recipe does not declare solo quantification")
+        suffixes = h5ad_suffixes(quant.features)
+        for sample in side.samples:
+            for suffix in suffixes:
+                rel = f"{DEFAULT_OUTDIR}/{sample}/{sample}{suffix}"
+                if not (side.results_dir / sample / f"{sample}{suffix}").is_file():
+                    raise CompareBundleError(f"missing required file: {rel}")
+    for sample in side.samples:
+        rel = f"{DEFAULT_OUTDIR}/{sample}/{sample}{QC_SUFFIX}"
+        qc_bundles[sample] = _load_stripped_qc_bundle(
+            side.results_dir / sample / f"{sample}{QC_SUFFIX}", rel
+        )
+    return suffixes, raw_tables, qc_bundles
+
+
+def _verify_all_h5ads_readable(side: _BundleIdentity, suffixes: Sequence[str]) -> None:
+    if side.module == "map/star":
+        _read_h5ad(side.results_dir / PLATE_H5AD, f"{DEFAULT_OUTDIR}/{PLATE_H5AD}")
+        return
+    for sample in side.samples:
+        for suffix in suffixes:
+            _read_h5ad(
+                side.results_dir / sample / f"{sample}{suffix}",
+                f"{DEFAULT_OUTDIR}/{sample}/{sample}{suffix}",
+            )
+
+
+def compare_runs(bundle_a: Path, bundle_b: Path) -> dict[str, object]:
+    """Compare two study run bundles and return a path-free JSON-serialisable summary."""
+    left = _resolve_bundle(bundle_a)
+    right = _resolve_bundle(bundle_b)
+    if left.module not in ("map/star", "map/starsolo"):
+        raise CompareBundleError(f"unsupported workflow module: {left.module}")
+    if right.module not in ("map/star", "map/starsolo"):
+        raise CompareBundleError(f"unsupported workflow module: {right.module}")
+
+    suffixes_left, raw_left, qc_left = _validate_side_deliverables(left)
+    suffixes_right, raw_right, qc_right = _validate_side_deliverables(right)
+
+    mismatches: list[dict[str, object]] = []
+    if left.module != right.module:
+        _verify_all_h5ads_readable(left, suffixes_left)
+        _verify_all_h5ads_readable(right, suffixes_right)
+        _record_mismatch(
+            mismatches,
+            artifact=f"{STATE_DIRNAME}/manifest.yaml",
+            field="module",
+            left=left.module,
+            right=right.module,
+        )
+    if (
+        left.dataset_hash != right.dataset_hash
+        or left.manifest.provenance.dataset_hash != left.dataset_hash
+        or right.manifest.provenance.dataset_hash != right.dataset_hash
+    ):
+        left_d = (
+            left.manifest.provenance.dataset_hash
+            if left.manifest.provenance.dataset_hash != left.dataset_hash
+            else left.dataset_hash
+        )
+        right_d = (
+            right.manifest.provenance.dataset_hash
+            if right.manifest.provenance.dataset_hash != right.dataset_hash
+            else right.dataset_hash
+        )
+        _record_mismatch(
+            mismatches,
+            artifact=f"{STATE_DIRNAME}/manifest.yaml",
+            field="dataset_hash",
+            left=left_d if left_d != right_d else left.dataset_hash,
+            right=right_d if left_d != right_d else "tampered",
+        )
+    if (
+        left.processing_hash != right.processing_hash
+        or left.processing.provenance.processing_hash != left.processing_hash
+        or right.processing.provenance.processing_hash != right.processing_hash
+    ):
+        left_p = (
+            left.processing.provenance.processing_hash
+            if left.processing.provenance.processing_hash != left.processing_hash
+            else left.processing_hash
+        )
+        right_p = (
+            right.processing.provenance.processing_hash
+            if right.processing.provenance.processing_hash != right.processing_hash
+            else right.processing_hash
+        )
+        _record_mismatch(
+            mismatches,
+            artifact=f"{STATE_DIRNAME}/processing.yaml",
+            field="processing_hash",
+            left=left_p if left_p != right_p else left.processing_hash,
+            right=right_p if left_p != right_p else "tampered",
+        )
+    for side_label, side in (("left", left), ("right", right)):
+        if (
+            side.processing.dataset is not None
+            and side.processing.dataset.dataset_hash != side.dataset_hash
+        ):
+            _record_mismatch(
+                mismatches,
+                artifact=f"{STATE_DIRNAME}/processing.yaml",
+                field="dataset.dataset_hash",
+                left=side.dataset_hash
+                if side_label == "right"
+                else side.processing.dataset.dataset_hash,
+                right=side.processing.dataset.dataset_hash
+                if side_label == "right"
+                else side.dataset_hash,
+            )
+    if left.run_id != right.run_id:
+        _record_mismatch(
+            mismatches,
+            artifact=f"{STATE_DIRNAME}/processing.yaml",
+            field="run_id",
+            left=left.run_id,
+            right=right.run_id,
+        )
+    if left.samples != right.samples:
+        _record_mismatch(
+            mismatches,
+            artifact=f"{STATE_DIRNAME}/manifest.yaml",
+            field="samples",
+            left=left.samples,
+            right=right.samples,
+        )
+    if left.sample_table_bytes != right.sample_table_bytes:
+        _record_mismatch(
+            mismatches,
+            artifact=f"{STATE_DIRNAME}/{SAMPLE_METADATA_TSV}",
+            field="sha256",
+            left=hashlib.sha256(left.sample_table_bytes).hexdigest(),
+            right=hashlib.sha256(right.sample_table_bytes).hexdigest(),
+        )
+
+    matrices: list[dict[str, object]] = []
+    raw_tables_equal: bool | None = True if left.module == "map/star" else None
+    if left.module != right.module:
+        return {
+            "passed": False,
+            "module": left.module,
+            "dataset_hash": left.dataset_hash,
+            "processing_hash": left.processing_hash,
+            "run_id": left.run_id,
+            "n_samples": len(left.samples),
+            "matrices": matrices,
+            "raw_tables_equal": False if left.module == "map/star" else None,
+            "qc_bundles_equal": False,
+            "mismatches": mismatches,
+        }
+
+    shared_samples = [s for s in left.samples if s in set(right.samples)]
+    if left.module == "map/star":
+        combined_rel = f"{DEFAULT_OUTDIR}/{PLATE_H5AD}"
+        matrices.append(
+            _compare_h5ad(
+                left.results_dir / PLATE_H5AD,
+                right.results_dir / PLATE_H5AD,
+                artifact=combined_rel,
+                sparse=False,
+                uns_keys=("primary_strand", READING_HASH),
+                mismatches=mismatches,
+            )
+        )
+        raw_tables_equal = left.samples == right.samples
+        for sample in shared_samples:
+            for table_name in (_BULK_COUNTS_TABLE, STAR_JUNCTIONS):
+                rel = f"{DEFAULT_OUTDIR}/{sample}/{table_name}"
+                bytes_a = raw_left[(sample, table_name)]
+                bytes_b = raw_right[(sample, table_name)]
+                if bytes_a != bytes_b:
+                    raw_tables_equal = False
+                    _record_mismatch(
+                        mismatches,
+                        artifact=rel,
+                        field="sha256",
+                        left=hashlib.sha256(bytes_a).hexdigest(),
+                        right=hashlib.sha256(bytes_b).hexdigest(),
+                    )
+    else:
+        if suffixes_left != suffixes_right:
+            _record_mismatch(
+                mismatches,
+                artifact=f"{STATE_DIRNAME}/processing.yaml",
+                field="h5ad_suffixes",
+                left=suffixes_left,
+                right=suffixes_right,
+            )
+        shared_suffixes = [s for s in suffixes_left if s in set(suffixes_right)]
+        compared_pairs = {
+            (sample, suffix) for sample in shared_samples for suffix in shared_suffixes
+        }
+        for sample in left.samples:
+            for suffix in suffixes_left:
+                if (sample, suffix) not in compared_pairs:
+                    _read_h5ad(
+                        left.results_dir / sample / f"{sample}{suffix}",
+                        f"{DEFAULT_OUTDIR}/{sample}/{sample}{suffix}",
+                    )
+        for sample in right.samples:
+            for suffix in suffixes_right:
+                if (sample, suffix) not in compared_pairs:
+                    _read_h5ad(
+                        right.results_dir / sample / f"{sample}{suffix}",
+                        f"{DEFAULT_OUTDIR}/{sample}/{sample}{suffix}",
+                    )
+        for sample in shared_samples:
+            for suffix in shared_suffixes:
+                rel = f"{DEFAULT_OUTDIR}/{sample}/{sample}{suffix}"
+                uns_keys: tuple[str, ...] = (
+                    ("primary_feature", "n_barcodes_whitelist", "n_barcodes_retained", READING_HASH)
+                    if suffix == ".velocyto.h5ad"
+                    else (
+                        "primary_feature",
+                        "soloFeatures",
+                        "n_barcodes_whitelist",
+                        "n_barcodes_retained",
+                        READING_HASH,
+                    )
+                )
+                matrices.append(
+                    _compare_h5ad(
+                        left.results_dir / sample / f"{sample}{suffix}",
+                        right.results_dir / sample / f"{sample}{suffix}",
+                        artifact=rel,
+                        sparse=True,
+                        uns_keys=uns_keys,
+                        mismatches=mismatches,
+                    )
+                )
+        matrices.sort(key=lambda item: str(item["artifact"]))
+
+    matrices_equal = (
+        left.samples == right.samples
+        and suffixes_left == suffixes_right
+        and bool(matrices)
+        and all(bool(m["equal"]) for m in matrices)
+    )
+    qc_bundles_equal = left.samples == right.samples
+    for sample in shared_samples:
+        rel = f"{DEFAULT_OUTDIR}/{sample}/{sample}{QC_SUFFIX}"
+        if not _diff_json(
+            qc_left[sample], qc_right[sample], artifact=rel, prefix="", mismatches=mismatches
+        ):
+            qc_bundles_equal = False
+
+    raw_ok = raw_tables_equal is None or raw_tables_equal
+    passed = not mismatches and matrices_equal and raw_ok and qc_bundles_equal
+    return {
+        "passed": passed,
+        "module": left.module,
+        "dataset_hash": left.dataset_hash,
+        "processing_hash": left.processing_hash,
+        "run_id": left.run_id,
+        "n_samples": len(left.samples),
+        "matrices": matrices,
+        "raw_tables_equal": raw_tables_equal,
+        "qc_bundles_equal": qc_bundles_equal,
+        "mismatches": mismatches,
+    }
+
+
+__all__ = ["MAX_MISMATCHES", "CompareBundleError", "compare_runs"]
