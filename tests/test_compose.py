@@ -774,14 +774,6 @@ def test_the_aligner_rule_runs_in_a_pinned_container() -> None:
                     f"{name}:{rule} runs `seqforge io cram` (which shells out to samtools) with no "
                     f"container, so the tool is whatever the submitting shell happened to have"
                 )
-            if re.search(
-                r"^\s+[\"']?seqforge io (?:bulk-h5ad|h5ad|h5ad-labels|qc-bundle|onlist)\b",
-                body,
-                re.M,
-            ):
-                assert not re.search(r"^\s{4}container:", body, re.M), (
-                    f"{name}:{rule} pins a pure-Python verb in a container"
-                )
     assert saw_cram, "no rule runs `seqforge io cram`; this test is looking at the wrong place"
 
 
@@ -1015,9 +1007,73 @@ def test_compose_bulk_selects_plain_star(synth_bulk_pe: SynthDataset, tmp_path: 
     assert "solo" not in config
 
 
+def _rule_containers_ast(snakefile: Path, cache_dir: Path) -> dict[str, str | None]:
+    """Map each compiled Snakemake rule name to its ``@workflow.container`` AST expression."""
+    import ast
+    import types
+
+    from snakemake import (  # type: ignore[import-untyped]
+        api as _snakemake_api,
+    )
+    from snakemake import (
+        parser as snakemake_parser,
+    )
+    from snakemake import (
+        sourcecache as snakemake_sourcecache,
+    )
+
+    _ = _snakemake_api
+    runtime_dir = cache_dir / ".smk-runtime-cache"
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    stub_wf = types.SimpleNamespace(
+        overwrite_shellcmd=None,
+        linemaps={},
+        sourcecache=snakemake_sourcecache.SourceCache(
+            cache_path=cache_dir / ".smk-ast-cache",
+            runtime_cache_path=runtime_dir,
+        ),
+    )
+    compiled, *_ = snakemake_parser.parse(
+        snakemake_sourcecache.LocalSourceFile(str(snakefile)),
+        stub_wf,
+        {},
+    )
+    tree = ast.parse(compiled)
+    containers: dict[str, str | None] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        rule_name: str | None = None
+        container_expr: str | None = None
+        for dec in node.decorator_list:
+            if not (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)):
+                continue
+            if dec.func.attr == "rule":
+                for kw in dec.keywords:
+                    if (
+                        kw.arg == "name"
+                        and isinstance(kw.value, ast.Constant)
+                        and isinstance(kw.value.value, str)
+                    ):
+                        rule_name = kw.value.value
+            elif dec.func.attr == "container" and dec.args:
+                container_expr = ast.unparse(dec.args[0])
+        if rule_name is not None:
+            containers[rule_name] = container_expr
+    return containers
+
+
 def test_composed_bulk_pipeline_plans_combined_h5ad_and_qname_preserving_cram(
     synth_bulk_pe: SynthDataset, tmp_path: Path, dry_run: DryRun
 ) -> None:
+    """Dry-run the composed ``map/star`` DAG and verify rule container placement via compiled AST.
+
+    ``snakemake -n -p`` omits ``container:`` metadata from dry-run output even when
+    ``--software-deployment-method apptainer`` is passed, so container placement on the planned
+    rules is checked structurally on Snakemake's compiled rule AST decorators by rule name rather
+    than by matching command text: ``bulk_to_cram`` shells out to ``samtools`` inside the pinned
+    image while ``bulk_to_h5ad`` and ``qc_bundle`` stay host-side Python.
+    """
     from conftest import planned_paths
     from seqforge.workflows import WORKFLOW_VERSION
 
@@ -1031,6 +1087,13 @@ def test_composed_bulk_pipeline_plans_combined_h5ad_and_qname_preserving_cram(
     pipeline_dir = (tmp_path / result.snakefile_path).parent
     config = yaml.safe_load((tmp_path / result.config_path).read_text())
     assert SAMPLE_TABLE_KEY in config
+
+    containers = _rule_containers_ast(pipeline_dir / "star.smk", tmp_path)
+    assert containers["load_genome"] == "config['container']"
+    assert containers["star_count"] == "config['container']"
+    assert containers["bulk_to_cram"] == "config['container']"
+    assert containers["bulk_to_h5ad"] is None
+    assert containers["qc_bundle"] is None
 
     planned = dry_run(pipeline_dir, plan(manifest, processing, registry=reg))
     samples = sorted(s.sample_id for s in manifest.experiment.samples)

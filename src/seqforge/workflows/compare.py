@@ -178,6 +178,16 @@ def _read_bytes(path: Path, rel_artifact: str) -> bytes:
         raise CompareBundleError(f"unreadable file: {rel_artifact}") from exc
 
 
+def _sha256_file(path: Path, rel_artifact: str) -> str:
+    if not path.is_file():
+        raise CompareBundleError(f"missing required file: {rel_artifact}")
+    try:
+        with path.open("rb") as fh:
+            return hashlib.file_digest(fh, "sha256").hexdigest()
+    except OSError as exc:
+        raise CompareBundleError(f"unreadable file: {rel_artifact}") from exc
+
+
 def _load_bundle_manifest(root: Path) -> DatasetManifest:
     return load_manifest(root / STATE_DIRNAME / "manifest.yaml")
 
@@ -235,8 +245,7 @@ def _verify_return_checksums(root: Path) -> None:
             target_resolved.relative_to(resolved_root)
         except (OSError, ValueError) as exc:
             raise CompareBundleError(f"invalid path in {_RETURN_CHECKSUMS}: {rel_str}") from exc
-        content = _read_bytes(target, rel_str)
-        actual_hex = hashlib.sha256(content).hexdigest()
+        actual_hex = _sha256_file(target, rel_str)
         if actual_hex != expected_hex:
             raise CompareBundleError(f"checksum mismatch in {_RETURN_CHECKSUMS}: {rel_str}")
 

@@ -3171,6 +3171,27 @@ def test_a_new_sample_table_rebuilds_bulk_combined_h5ad_alone_and_report_require
     assert stats_no_h5ad["run_state"] == "failed"
     assert stats_no_h5ad["missing_deliverables"] == [PLATE_H5AD]
 
+    # A bulk workspace already composed before `map/star` added `combined.h5ad` keeps its saved
+    # `star.smk` demanding only per-sample QC bundles, so `report` still marks it finished.
+    saved_smk = run_dir / "star.smk"
+    modern_smk = saved_smk.read_text()
+    before_bulk_h5ad, _, after_bulk_h5ad = modern_smk.partition("\nrule bulk_to_h5ad:\n")
+    _, _, from_qc_bundle = after_bulk_h5ad.partition("\nrule qc_bundle:\n")
+    legacy_smk = "\n".join(
+        ln
+        for ln in (before_bulk_h5ad + "\nrule qc_bundle:\n" + from_qc_bundle).splitlines()
+        if "PLATE_H5AD" not in ln
+    )
+    saved_smk.write_text(legacy_smk)
+    try:
+        rep_legacy = cli.invoke(app, ["report", "-C", str(tmp_path), "--no-timestamp"])
+        assert rep_legacy.exit_code == 0, rep_legacy.output
+        stats_legacy = json.loads(rep_legacy.stdout)["conclusion"][0]["pipeline_stats"]
+        assert stats_legacy["run_state"] == "finished"
+        assert stats_legacy["missing_deliverables"] == []
+    finally:
+        saved_smk.write_text(modern_smk)
+
     combined.write_bytes(b"")
     s2_qc.unlink()
     rep_no_qc = cli.invoke(app, ["report", "-C", str(tmp_path), "--no-timestamp"])
@@ -9887,6 +9908,7 @@ def test_compare_runs_resolves_a_live_workspace_against_a_sealed_return_bundle(
     from seqforge.workspace import pipeline_dir, readable
 
     returned, workspace = baseline_run_bundles.stage("bulk", tmp_path)
+    (returned / "results" / "s1" / "s1.cram").write_bytes(b"\x5a" * (16 * 1024 * 1024))
     _seal_return_sha256(returned)
 
     manifest = load_manifest(workspace / "seqforge" / "manifest.yaml")
@@ -9914,7 +9936,18 @@ def test_compare_runs_resolves_a_live_workspace_against_a_sealed_return_bundle(
     (compiled.results_dir / "s1" / "s1.cram").write_bytes(b"CRAM")
     (workspace / "seqforge" / "report.html").write_text("<html></html>\n")
 
-    forward = CliRunner().invoke(app, ["io", "compare-runs", str(returned), str(workspace)])
+    import tracemalloc
+
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        forward = CliRunner().invoke(app, ["io", "compare-runs", str(returned), str(workspace)])
+        _, peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak_bytes < 8 * 1024 * 1024, (
+        f"checksum verification allocated {peak_bytes} B on a 16 MiB archive instead of streaming"
+    )
     reverse = CliRunner().invoke(app, ["io", "compare-runs", str(workspace), str(returned)])
 
     assert forward.exit_code == 0, forward.output

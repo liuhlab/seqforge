@@ -32,13 +32,14 @@ a value cached at open would hand it back the file it had already replaced.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .workflows import MODULES
+from .workflows import MODULES, PLATE_COMPONENT_H5AD
 from .workspace import pipeline_dir
 
 #: The three artifacts every compiled pipeline directory carries, spelled once. They were private
@@ -141,6 +142,34 @@ class CompiledPipeline:
             module = by_snakefile.get(smk.name)
             if module is not None:
                 return module
+        return None
+
+    @property
+    def fan_in_artifact(self) -> str | None:
+        """The dataset-scoped deliverable this saved pipeline demands, or ``None``.
+
+        Reads the copied ``.smk`` inside this directory so a pipeline composed before a module
+        gained a fan-in deliverable keeps the completion contract it was authored with.
+        """
+        module_name = self.module
+        if module_name is None:
+            return None
+        module = MODULES.get(module_name)
+        if module is None or module.fan_in_artifact is None:
+            return None
+        declared = module.fan_in_artifact
+        if module.read_layout_kind == "umi_tagged":
+            return declared
+        saved_smk = self.directory / module.snakefile.name
+        try:
+            lines = saved_smk.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return declared
+        code = "\n".join(line.split("#")[0] for line in lines)
+        code = re.sub(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'', "", code)
+        constant = "PLATE_COMPONENT_H5AD" if declared == PLATE_COMPONENT_H5AD else "PLATE_H5AD"
+        if declared in code or constant in code:
+            return declared
         return None
 
     @property
