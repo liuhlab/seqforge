@@ -32,7 +32,13 @@ from functools import cache
 # the sample's completion record is the same artifact kind every other module writes, so its name
 # belongs to the module that writes those bytes and is imported here rather than spelled a fourth time.
 from seqforge.workflows import PLATE_H5AD
-from seqforge.workflows.h5ad import STAR_BAM, STAR_FINAL_LOG, STAR_JUNCTIONS, STAR_PROGRESS_LOGS
+from seqforge.workflows.h5ad import (
+    STAR_BAM,
+    STAR_COUNTS,
+    STAR_FINAL_LOG,
+    STAR_JUNCTIONS,
+    STAR_PROGRESS_LOGS,
+)
 from seqforge.workflows.memory import BULK_RETRIES, bam_sort_ram, bulk_mem_mb, index_mem_mb
 from seqforge.workflows.qc import QC_SUFFIX
 from seqforge.workflows.splice_args import splice_shell_args
@@ -262,7 +268,7 @@ rule star_count:
         # exactly the seam that had the report scraping it off disk with nothing of ours in between.
         # Kept rather than `temp()`, unlike the twins that sweep it: bulk leaves one directory per
         # sample and this text is the file a human opens first, where a 784-cell plate leaves 784.
-        counts=f"{OUTDIR}/{{sample}}/ReadsPerGene.out.tab",
+        counts=f"{OUTDIR}/{{sample}}/{STAR_COUNTS}",
         junctions=f"{OUTDIR}/{{sample}}/{STAR_JUNCTIONS}",
         log=f"{OUTDIR}/{{sample}}/{STAR_FINAL_LOG}",
         bam=temp(f"{OUTDIR}/{{sample}}/{STAR_BAM}"),

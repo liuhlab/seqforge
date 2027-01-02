@@ -59,6 +59,7 @@ from seqforge.workflows import (
     keys_read_by,
     list_modules,
 )
+from seqforge.workflows.h5ad import STAR_COUNTS
 from seqforge.workflows.qc import QC_SUFFIX
 from seqforge.workflows.umite.extract import TagGeometry
 
@@ -751,7 +752,8 @@ def test_the_aligner_rule_runs_in_a_pinned_container() -> None:
     The `seqforge io cram` half is folded in from test_the_cram_rule_runs_in_a_pinned_container: it is
     the SAME guard, generalised — the line for a `container:` is "the rule ends up invoking an external
     runtime binary", not "is the aligner". The pure-seqforge steps (h5ad, onlist, the qc bundle) reach
-    no such binary and correctly carry no container.
+    no such binary and correctly carry no container. Read structurally off the module blocks because
+    `snakemake -n` plans identical jobs without `--software-deployment-method apptainer`.
     """
     saw_cram = False
     for name in list_modules():
@@ -771,6 +773,14 @@ def test_the_aligner_rule_runs_in_a_pinned_container() -> None:
                 assert 'container: config["container"]' in body, (
                     f"{name}:{rule} runs `seqforge io cram` (which shells out to samtools) with no "
                     f"container, so the tool is whatever the submitting shell happened to have"
+                )
+            if re.search(
+                r"^\s+[\"']?seqforge io (?:bulk-h5ad|h5ad|h5ad-labels|qc-bundle|onlist)\b",
+                body,
+                re.M,
+            ):
+                assert not re.search(r"^\s{4}container:", body, re.M), (
+                    f"{name}:{rule} pins a pure-Python verb in a container"
                 )
     assert saw_cram, "no rule runs `seqforge io cram`; this test is looking at the wrong place"
 
@@ -1005,17 +1015,11 @@ def test_compose_bulk_selects_plain_star(synth_bulk_pe: SynthDataset, tmp_path: 
     assert "solo" not in config
 
 
-def test_composed_bulk_pipeline_plans_combined_h5ad_qname_cram_and_bam_reclamation(
+def test_composed_bulk_pipeline_plans_combined_h5ad_and_qname_preserving_cram(
     synth_bulk_pe: SynthDataset, tmp_path: Path, dry_run: DryRun
 ) -> None:
     from conftest import planned_paths
     from seqforge.workflows import WORKFLOW_VERSION
-    from seqforge.workflows.h5ad import (
-        STAR_BAM,
-        STAR_FINAL_LOG,
-        STAR_JUNCTIONS,
-        STAR_PROGRESS_LOGS,
-    )
 
     assert WORKFLOW_VERSION == "2027.1.0"
     manifest, reg = synth_bulk_pe.manifest, synth_bulk_pe.registry
@@ -1023,15 +1027,10 @@ def test_composed_bulk_pipeline_plans_combined_h5ad_qname_cram_and_bam_reclamati
     result = compose(manifest, processing, registry=reg, workspace=tmp_path)
     assert result.modules[0].name == "map/star"
     assert result.modules[0].version == "2027.1.0"
-    assert get_module(result.modules[0].name).fan_in_artifact == PLATE_H5AD
 
     pipeline_dir = (tmp_path / result.snakefile_path).parent
     config = yaml.safe_load((tmp_path / result.config_path).read_text())
     assert SAMPLE_TABLE_KEY in config
-
-    blocks = _rule_blocks(pipeline_dir / "star.smk")
-    assert 'container: config["container"]' in blocks["bulk_to_cram"]
-    assert "container:" not in blocks["bulk_to_h5ad"]
 
     planned = dry_run(pipeline_dir, plan(manifest, processing, registry=reg))
     samples = sorted(s.sample_id for s in manifest.experiment.samples)
@@ -1051,28 +1050,12 @@ def test_composed_bulk_pipeline_plans_combined_h5ad_qname_cram_and_bam_reclamati
     h5ad_cmd = shells["bulk_to_h5ad"][""]
     assert "seqforge io bulk-h5ad" in h5ad_cmd
     for s in samples:
-        assert f"{s}=results/{s}/ReadsPerGene.out.tab" in h5ad_cmd
+        assert f"{s}=results/{s}/{STAR_COUNTS}" in h5ad_cmd
         assert f"results/{s}/{s}.cram" in outputs_by_rule["bulk_to_cram"]
         assert f"results/{s}/{s}.cram.crai" in outputs_by_rule["bulk_to_cram"]
         assert f"results/{s}/{s}.cram" in inputs_by_rule["qc_bundle"]
     assert f"--table {config[SAMPLE_TABLE_KEY]}" in h5ad_cmd
     assert f"--out results/{PLATE_H5AD}" in h5ad_cmd
-
-    kept_star = {
-        f"results/{s}/{name}"
-        for s in samples
-        for name in ("ReadsPerGene.out.tab", STAR_JUNCTIONS, STAR_FINAL_LOG)
-    }
-    assert kept_star <= outputs_by_rule["star_count"]
-    removed = {
-        ln.split()[-1]
-        for ln in planned.splitlines()
-        if ln.startswith("Would remove temporary output")
-    }
-    assert removed == {
-        f"results/{s}/{name}" for s in samples for name in (*STAR_PROGRESS_LOGS, STAR_BAM)
-    }
-    assert not (kept_star & removed)
 
 
 def test_a_plan_refuses_an_unregistered_assembly_without_downloading_it(

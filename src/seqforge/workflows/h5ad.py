@@ -199,6 +199,9 @@ STAR_LOG_FILES: tuple[str, ...] = (STAR_FINAL_LOG, *STAR_PROGRESS_LOGS, STAR_JUN
 #: has been paid for.
 STAR_BAM = "Aligned.sortedByCoord.out.bam"
 
+#: The four-column per-gene count table STAR writes under ``--quantMode GeneCounts``.
+STAR_COUNTS = "ReadsPerGene.out.tab"
+
 
 def solo_stats_files(features: Sequence[SoloFeature]) -> list[str]:
     """Every small STAR stats file a ``--soloFeatures`` run writes, relative to ``Solo.out``.
@@ -524,6 +527,7 @@ def label_h5ad(source: Path, out: Path, obs: Mapping[str, str], uns: Mapping[str
 __all__ = [
     "SOLO_FEATURE_OUTPUT",
     "STAR_BAM",
+    "STAR_COUNTS",
     "STAR_FINAL_LOG",
     "STAR_JUNCTIONS",
     "STAR_LOG_FILES",

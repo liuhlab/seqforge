@@ -1,4 +1,4 @@
-"""Compare two study run bundles across compile hashes, count matrices, raw tables, and QC stats."""
+"""Compare two run bundles across compile hashes, count matrices, raw tables, and QC bundles."""
 
 from __future__ import annotations
 
@@ -18,30 +18,28 @@ from pydantic import ValidationError
 from scipy.sparse import csr_matrix, issparse
 
 from ..compose.admission import admit
-from ..compose.chimera import components
 from ..kb import load_spec
 from ..manifest import (
-    ManifestRefused,
-    check_manifest,
     dataset_content_hash,
+    load_manifest,
     processing_content_hash,
     run_id,
     spec_content_hash,
 )
 from ..models.dataset import DatasetManifest
-from ..models.processing import ProcessingManifest, SoloQuant
+from ..models.processing import ProcessingManifest, SoloFeature, SoloQuant
 from ..pipeline import DEFAULT_OUTDIR, CompiledPipeline
 from ..study.claims import load as load_yaml
 from ..study.join import READING_HASH
 from ..workspace import SAMPLE_METADATA_TSV, STATE_DIRNAME, pipeline_dir, readable
-from . import PLATE_H5AD, get_module, resolve_pipeline
-from .h5ad import STAR_JUNCTIONS, h5ad_suffixes
+from . import PLATE_H5AD, resolve_pipeline
+from .bulk_h5ad import SUMMARY_OBS_COLUMNS
+from .h5ad import STAR_COUNTS, STAR_JUNCTIONS, _stackable, h5ad_suffixes
 from .qc import QC_SUFFIX
 
 #: Maximum mismatch entries emitted so a large matrix difference stays readable and deterministic.
 MAX_MISMATCHES = 32
 
-_BULK_COUNTS_TABLE = "ReadsPerGene.out.tab"
 _RETURN_CHECKSUMS = "return-sha256.txt"
 _CHECKSUM_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
 _ABSENT = "<absent>"
@@ -53,10 +51,89 @@ _STAR_LOG_TIMING_KEYS: frozenset[str] = frozenset(
         "Mapping speed, Million of reads per hour",
     }
 )
+_REQUIRED_STAR_LOG_FINAL_KEYS: tuple[str, ...] = (
+    "Number of input reads",
+    "Average input read length",
+    "Uniquely mapped reads number",
+    "Uniquely mapped reads %",
+    "Average mapped length",
+    "Number of splices: Total",
+    "Number of splices: Annotated (sjdb)",
+    "Number of splices: GT/AG",
+    "Number of splices: GC/AG",
+    "Number of splices: AT/AC",
+    "Number of splices: Non-canonical",
+    "Mismatch rate per base, %",
+    "Deletion rate per base",
+    "Deletion average length",
+    "Insertion rate per base",
+    "Insertion average length",
+    "Number of reads mapped to multiple loci",
+    "% of reads mapped to multiple loci",
+    "Number of reads mapped to too many loci",
+    "% of reads mapped to too many loci",
+    "Number of reads unmapped: too many mismatches",
+    "% of reads unmapped: too many mismatches",
+    "Number of reads unmapped: too short",
+    "% of reads unmapped: too short",
+    "Number of reads unmapped: other",
+    "% of reads unmapped: other",
+)
+_BULK_REQUIRED_LAYERS: tuple[str, ...] = ("forward", "reverse")
+_BULK_REQUIRED_UNS: tuple[str, ...] = ("primary_strand",)
+_STARSOLO_MAIN_REQUIRED_UNS: tuple[str, ...] = (
+    "primary_feature",
+    "soloFeatures",
+    "n_barcodes_whitelist",
+    "n_barcodes_retained",
+)
+_STARSOLO_VELOCYTO_REQUIRED_LAYERS: tuple[str, ...] = ("ambiguous", "spliced", "unspliced")
+_STARSOLO_VELOCYTO_REQUIRED_UNS: tuple[str, ...] = (
+    "primary_feature",
+    "n_barcodes_whitelist",
+    "n_barcodes_retained",
+)
+_COMMON_QC_KEYS: tuple[str, ...] = ("sample", "assembly", "log_final")
+_STARSOLO_QC_KEYS: tuple[str, ...] = (
+    *_COMMON_QC_KEYS,
+    "soloFeatures",
+    "barcodes_stats",
+    "summary",
+    "features_stats",
+    "umi_per_cell",
+    "default_filtered_barcodes",
+    "splice_junctions",
+)
 
 
 class CompareBundleError(RuntimeError):
-    """A bundle is missing a required file, carries unreadable data, or fails checksum checks."""
+    """A run bundle is missing a required file, carries unreadable data, or fails checksum checks."""
+
+
+@dataclass(frozen=True)
+class _CompareSpec:
+    sparse_matrices: bool
+    fan_in_h5ad: str | None
+    raw_tables: tuple[str, ...]
+    required_qc_keys: tuple[str, ...]
+    required_int_obs: tuple[str, ...] = ()
+
+
+_COMPARE_SPECS: dict[str, _CompareSpec] = {
+    "map/star": _CompareSpec(
+        sparse_matrices=False,
+        fan_in_h5ad=PLATE_H5AD,
+        raw_tables=(STAR_COUNTS, STAR_JUNCTIONS),
+        required_qc_keys=_COMMON_QC_KEYS,
+        required_int_obs=SUMMARY_OBS_COLUMNS,
+    ),
+    "map/starsolo": _CompareSpec(
+        sparse_matrices=True,
+        fan_in_h5ad=None,
+        raw_tables=(),
+        required_qc_keys=_STARSOLO_QC_KEYS,
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -102,25 +179,7 @@ def _read_bytes(path: Path, rel_artifact: str) -> bytes:
 
 
 def _load_bundle_manifest(root: Path) -> DatasetManifest:
-    rel = f"{STATE_DIRNAME}/manifest.yaml"
-    path = root / STATE_DIRNAME / "manifest.yaml"
-    if not path.is_file():
-        raise CompareBundleError(f"missing required file: {rel}")
-    try:
-        checked = check_manifest(path)
-    except ManifestRefused as exc:
-        raise CompareBundleError(f"invalid or unreadable manifest: {rel}") from exc
-    if checked.valid and checked.manifest is not None:
-        return checked.manifest
-    if (
-        checked.manifest is not None
-        and checked.report is not None
-        and checked.report.ok
-        and checked.problems
-        and all(p.get("field") == "provenance.dataset_hash" for p in checked.problems)
-    ):
-        return checked.manifest
-    raise CompareBundleError(f"invalid or unreadable manifest: {rel}")
+    return load_manifest(root / STATE_DIRNAME / "manifest.yaml")
 
 
 def _load_bundle_processing(root: Path) -> ProcessingManifest:
@@ -146,18 +205,18 @@ def _verify_return_checksums(root: Path) -> None:
     if not checksum_path.exists():
         return
     if not checksum_path.is_file():
-        raise CompareBundleError(f"unreadable checksum manifest: {_RETURN_CHECKSUMS}")
+        raise CompareBundleError(f"unreadable {_RETURN_CHECKSUMS} checksum file")
     try:
         lines = [ln for ln in checksum_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
     except (OSError, UnicodeDecodeError) as exc:
-        raise CompareBundleError(f"unreadable checksum manifest: {_RETURN_CHECKSUMS}") from exc
+        raise CompareBundleError(f"unreadable {_RETURN_CHECKSUMS} checksum file") from exc
     if not lines:
-        raise CompareBundleError(f"empty checksum manifest: {_RETURN_CHECKSUMS}")
+        raise CompareBundleError(f"empty {_RETURN_CHECKSUMS} checksum file")
     resolved_root = root.resolve()
     for line in lines:
         matched = _CHECKSUM_LINE.match(line)
         if matched is None:
-            raise CompareBundleError(f"malformed checksum manifest: {_RETURN_CHECKSUMS}")
+            raise CompareBundleError(f"malformed {_RETURN_CHECKSUMS} checksum file")
         expected_hex, raw_rel = matched.group(1).lower(), matched.group(2)
         if raw_rel.startswith("./"):
             raw_rel = raw_rel[2:]
@@ -189,10 +248,7 @@ def _resolve_results_dir(root: Path, processing_id: str, rid: str) -> Path:
     exact = CompiledPipeline(pipeline_dir(root, readable(processing_id, rid)))
     if exact.snakefile.is_file():
         return exact.results_dir
-    discovered = CompiledPipeline.discover(root)
-    if discovered is not None:
-        return discovered.results_dir
-    return top_results
+    raise CompareBundleError("workspace holds no compiled pipeline matching run_id")
 
 
 def _resolve_bundle(root: Path) -> _BundleIdentity:
@@ -212,9 +268,6 @@ def _resolve_bundle(root: Path) -> _BundleIdentity:
         module = resolve_pipeline(spec)
     except KeyError as exc:
         raise CompareBundleError("manifest chemistry resolves to no workflow module") from exc
-    named = components(processing.processing.genome.value.assembly)
-    if named is not None and module.chimeric_variant is not None:
-        module = get_module(module.chimeric_variant)
 
     admission = admit(manifest, spec)
     samples = sorted(
@@ -273,6 +326,22 @@ def _series_values(series: Any) -> list[object]:
     return [None if _is_missing_scalar(item) else _to_json_value(item) for item in series.tolist()]
 
 
+def _column_dtype_kind(dtype: Any) -> str:
+    dtype_name = str(getattr(dtype, "name", dtype))
+    if dtype_name == "category" or type(dtype).__name__ == "CategoricalDtype":
+        return "category"
+    kind = getattr(dtype, "kind", None)
+    if (isinstance(dtype, np.dtype) and np.issubdtype(dtype, np.integer)) or kind in ("i", "u"):
+        return "integer"
+    if kind == "f":
+        return "float"
+    if kind == "b":
+        return "bool"
+    if dtype_name in ("object", "string", "str") or kind in ("U", "S", "T"):
+        return "string"
+    return dtype_name
+
+
 def _compare_dataframe(
     df_a: Any,
     df_b: Any,
@@ -305,6 +374,16 @@ def _compare_dataframe(
                 field=f"{name}.{col}.length",
                 left=len(s_a),
                 right=len(s_b),
+            )
+            continue
+        if _column_dtype_kind(s_a.dtype) != _column_dtype_kind(s_b.dtype):
+            equal = False
+            _record_mismatch(
+                mismatches,
+                artifact=artifact,
+                field=f"{name}.{col}.dtype",
+                left=str(getattr(s_a.dtype, "name", s_a.dtype)),
+                right=str(getattr(s_b.dtype, "name", s_b.dtype)),
             )
             continue
         if s_a.equals(s_b):
@@ -471,13 +550,24 @@ def _read_h5ad(path: Path, rel_artifact: str) -> Any:
     if not path.is_file():
         raise CompareBundleError(f"missing required file: {rel_artifact}")
     try:
-        return ad.read_h5ad(path)
+        adata = ad.read_h5ad(path)
     except Exception as exc:
         raise CompareBundleError(f"unreadable h5ad deliverable: {rel_artifact}") from exc
+    if adata.X is None:
+        raise CompareBundleError(f"missing count matrix X: {rel_artifact}")
+    return adata
 
 
 def _layer_names(adata: Any) -> list[str]:
     return sorted(str(k) for k in adata.layers.keys() if k is not None)  # noqa: SIM118
+
+
+def _expected_starsolo_main_layers(features: Sequence[SoloFeature]) -> tuple[str, ...]:
+    stackable = _stackable(features)
+    if not stackable:
+        return ()
+    primary = features[0] if features and features[0] in stackable else stackable[0]
+    return tuple(sorted(feat for feat in stackable if feat != primary))
 
 
 def _compare_h5ad(
@@ -486,7 +576,10 @@ def _compare_h5ad(
     *,
     artifact: str,
     sparse: bool,
-    uns_keys: Sequence[str],
+    required_layers: Sequence[str],
+    required_int_obs: Sequence[str],
+    required_uns_keys: Sequence[str],
+    optional_uns_keys: Sequence[str],
     mismatches: list[dict[str, object]],
 ) -> dict[str, object]:
     adata_a = _read_h5ad(path_a, artifact)
@@ -551,7 +644,52 @@ def _compare_h5ad(
     ):
         equal = False
 
-    for key in uns_keys:
+    cols_a_set = {str(c) for c in adata_a.obs.columns}
+    cols_b_set = {str(c) for c in adata_b.obs.columns}
+    for col in required_int_obs:
+        in_a = col in cols_a_set
+        in_b = col in cols_b_set
+        if not in_a or not in_b:
+            equal = False
+            if not in_a and not in_b:
+                _record_mismatch(
+                    mismatches,
+                    artifact=artifact,
+                    field=f"obs.{col}",
+                    left=_ABSENT,
+                    right=_ABSENT,
+                )
+        else:
+            dt_a = adata_a.obs[col].dtype
+            dt_b = adata_b.obs[col].dtype
+            kind_a = _column_dtype_kind(dt_a)
+            kind_b = _column_dtype_kind(dt_b)
+            if kind_a != "integer" or kind_b != "integer":
+                equal = False
+                if kind_a == kind_b:
+                    _record_mismatch(
+                        mismatches,
+                        artifact=artifact,
+                        field=f"obs.{col}.dtype",
+                        left=str(getattr(dt_a, "name", dt_a)),
+                        right=str(getattr(dt_b, "name", dt_b)),
+                    )
+
+    for key in required_uns_keys:
+        in_a = key in adata_a.uns
+        in_b = key in adata_b.uns
+        val_a = _to_json_value(adata_a.uns[key]) if in_a else _ABSENT
+        val_b = _to_json_value(adata_b.uns[key]) if in_b else _ABSENT
+        if not in_a or not in_b or val_a != val_b:
+            equal = False
+            _record_mismatch(
+                mismatches,
+                artifact=artifact,
+                field=f"uns.{key}",
+                left=val_a,
+                right=val_b,
+            )
+    for key in optional_uns_keys:
         in_a = key in adata_a.uns
         in_b = key in adata_b.uns
         val_a = _to_json_value(adata_a.uns[key]) if in_a else _ABSENT
@@ -590,7 +728,20 @@ def _compare_h5ad(
             left=layers_a,
             right=layers_b,
         )
-    for layer in [name for name in layers_a if name in set(layers_b)]:
+    layers_a_set = set(layers_a)
+    layers_b_set = set(layers_b)
+    for req_layer in required_layers:
+        if req_layer not in layers_a_set or req_layer not in layers_b_set:
+            equal = False
+            if layers_a == layers_b:
+                _record_mismatch(
+                    mismatches,
+                    artifact=artifact,
+                    field=f"layers.{req_layer}",
+                    left=_ABSENT,
+                    right=_ABSENT,
+                )
+    for layer in [name for name in layers_a if name in layers_b_set]:
         if not compare_matrix(
             adata_a.layers[layer],
             adata_b.layers[layer],
@@ -694,18 +845,72 @@ def _diff_json(
     return True
 
 
+def _check_required_qc_structure(
+    left_qc: Mapping[str, object],
+    right_qc: Mapping[str, object],
+    *,
+    required_keys: Sequence[str],
+    artifact: str,
+    mismatches: list[dict[str, object]],
+) -> bool:
+    ok = True
+    for key in required_keys:
+        in_a = key in left_qc
+        in_b = key in right_qc
+        if not in_a or not in_b:
+            ok = False
+            if not in_a and not in_b:
+                _record_mismatch(
+                    mismatches,
+                    artifact=artifact,
+                    field=key,
+                    left=_ABSENT,
+                    right=_ABSENT,
+                )
+
+    lf_a = left_qc.get("log_final")
+    lf_b = right_qc.get("log_final")
+    if "log_final" in left_qc or "log_final" in right_qc:
+        if not isinstance(lf_a, dict) or not isinstance(lf_b, dict):
+            ok = False
+            if "log_final" in left_qc and "log_final" in right_qc and lf_a == lf_b:
+                _record_mismatch(
+                    mismatches,
+                    artifact=artifact,
+                    field="log_final",
+                    left=lf_a,
+                    right=lf_b,
+                )
+        else:
+            for metric_key in _REQUIRED_STAR_LOG_FINAL_KEYS:
+                in_a = metric_key in lf_a
+                in_b = metric_key in lf_b
+                if not in_a or not in_b:
+                    ok = False
+                    if not in_a and not in_b:
+                        _record_mismatch(
+                            mismatches,
+                            artifact=artifact,
+                            field=f"log_final.{metric_key}",
+                            left=_ABSENT,
+                            right=_ABSENT,
+                        )
+    return ok
+
+
 def _validate_side_deliverables(
     side: _BundleIdentity,
+    spec: _CompareSpec,
 ) -> tuple[list[str], dict[tuple[str, str], bytes], dict[str, dict[str, object]]]:
     raw_tables: dict[tuple[str, str], bytes] = {}
     qc_bundles: dict[str, dict[str, object]] = {}
     suffixes: list[str] = []
-    if side.module == "map/star":
-        combined_rel = f"{DEFAULT_OUTDIR}/{PLATE_H5AD}"
-        if not (side.results_dir / PLATE_H5AD).is_file():
+    if spec.fan_in_h5ad is not None:
+        combined_rel = f"{DEFAULT_OUTDIR}/{spec.fan_in_h5ad}"
+        if not (side.results_dir / spec.fan_in_h5ad).is_file():
             raise CompareBundleError(f"missing required file: {combined_rel}")
         for sample in side.samples:
-            for table_name in (_BULK_COUNTS_TABLE, STAR_JUNCTIONS):
+            for table_name in spec.raw_tables:
                 rel = f"{DEFAULT_OUTDIR}/{sample}/{table_name}"
                 raw_tables[(sample, table_name)] = _read_bytes(
                     side.results_dir / sample / table_name, rel
@@ -728,9 +933,11 @@ def _validate_side_deliverables(
     return suffixes, raw_tables, qc_bundles
 
 
-def _verify_all_h5ads_readable(side: _BundleIdentity, suffixes: Sequence[str]) -> None:
-    if side.module == "map/star":
-        _read_h5ad(side.results_dir / PLATE_H5AD, f"{DEFAULT_OUTDIR}/{PLATE_H5AD}")
+def _verify_all_h5ads_readable(
+    side: _BundleIdentity, spec: _CompareSpec, suffixes: Sequence[str]
+) -> None:
+    if spec.fan_in_h5ad is not None:
+        _read_h5ad(side.results_dir / spec.fan_in_h5ad, f"{DEFAULT_OUTDIR}/{spec.fan_in_h5ad}")
         return
     for sample in side.samples:
         for suffix in suffixes:
@@ -741,21 +948,23 @@ def _verify_all_h5ads_readable(side: _BundleIdentity, suffixes: Sequence[str]) -
 
 
 def compare_runs(bundle_a: Path, bundle_b: Path) -> dict[str, object]:
-    """Compare two study run bundles and return a path-free JSON-serialisable summary."""
+    """Compare two run bundles and return a path-free JSON-serialisable summary."""
     left = _resolve_bundle(bundle_a)
     right = _resolve_bundle(bundle_b)
-    if left.module not in ("map/star", "map/starsolo"):
+    spec_left = _COMPARE_SPECS.get(left.module)
+    if spec_left is None:
         raise CompareBundleError(f"unsupported workflow module: {left.module}")
-    if right.module not in ("map/star", "map/starsolo"):
+    spec_right = _COMPARE_SPECS.get(right.module)
+    if spec_right is None:
         raise CompareBundleError(f"unsupported workflow module: {right.module}")
 
-    suffixes_left, raw_left, qc_left = _validate_side_deliverables(left)
-    suffixes_right, raw_right, qc_right = _validate_side_deliverables(right)
+    suffixes_left, raw_left, qc_left = _validate_side_deliverables(left, spec_left)
+    suffixes_right, raw_right, qc_right = _validate_side_deliverables(right, spec_right)
 
     mismatches: list[dict[str, object]] = []
     if left.module != right.module:
-        _verify_all_h5ads_readable(left, suffixes_left)
-        _verify_all_h5ads_readable(right, suffixes_right)
+        _verify_all_h5ads_readable(left, spec_left, suffixes_left)
+        _verify_all_h5ads_readable(right, spec_right, suffixes_right)
         _record_mismatch(
             mismatches,
             artifact=f"{STATE_DIRNAME}/manifest.yaml",
@@ -763,27 +972,13 @@ def compare_runs(bundle_a: Path, bundle_b: Path) -> dict[str, object]:
             left=left.module,
             right=right.module,
         )
-    if (
-        left.dataset_hash != right.dataset_hash
-        or left.manifest.provenance.dataset_hash != left.dataset_hash
-        or right.manifest.provenance.dataset_hash != right.dataset_hash
-    ):
-        left_d = (
-            left.manifest.provenance.dataset_hash
-            if left.manifest.provenance.dataset_hash != left.dataset_hash
-            else left.dataset_hash
-        )
-        right_d = (
-            right.manifest.provenance.dataset_hash
-            if right.manifest.provenance.dataset_hash != right.dataset_hash
-            else right.dataset_hash
-        )
+    if left.dataset_hash != right.dataset_hash:
         _record_mismatch(
             mismatches,
             artifact=f"{STATE_DIRNAME}/manifest.yaml",
             field="dataset_hash",
-            left=left_d if left_d != right_d else left.dataset_hash,
-            right=right_d if left_d != right_d else "tampered",
+            left=left.dataset_hash,
+            right=right.dataset_hash,
         )
     if (
         left.processing_hash != right.processing_hash
@@ -849,7 +1044,7 @@ def compare_runs(bundle_a: Path, bundle_b: Path) -> dict[str, object]:
         )
 
     matrices: list[dict[str, object]] = []
-    raw_tables_equal: bool | None = True if left.module == "map/star" else None
+    raw_tables_equal: bool | None = True if spec_left.raw_tables else None
     if left.module != right.module:
         return {
             "passed": False,
@@ -859,27 +1054,30 @@ def compare_runs(bundle_a: Path, bundle_b: Path) -> dict[str, object]:
             "run_id": left.run_id,
             "n_samples": len(left.samples),
             "matrices": matrices,
-            "raw_tables_equal": False if left.module == "map/star" else None,
+            "raw_tables_equal": False if spec_left.raw_tables else None,
             "qc_bundles_equal": False,
             "mismatches": mismatches,
         }
 
     shared_samples = [s for s in left.samples if s in set(right.samples)]
-    if left.module == "map/star":
-        combined_rel = f"{DEFAULT_OUTDIR}/{PLATE_H5AD}"
+    if spec_left.fan_in_h5ad is not None:
+        combined_rel = f"{DEFAULT_OUTDIR}/{spec_left.fan_in_h5ad}"
         matrices.append(
             _compare_h5ad(
-                left.results_dir / PLATE_H5AD,
-                right.results_dir / PLATE_H5AD,
+                left.results_dir / spec_left.fan_in_h5ad,
+                right.results_dir / spec_left.fan_in_h5ad,
                 artifact=combined_rel,
-                sparse=False,
-                uns_keys=("primary_strand", READING_HASH),
+                sparse=spec_left.sparse_matrices,
+                required_layers=_BULK_REQUIRED_LAYERS,
+                required_int_obs=spec_left.required_int_obs,
+                required_uns_keys=_BULK_REQUIRED_UNS,
+                optional_uns_keys=(READING_HASH,),
                 mismatches=mismatches,
             )
         )
         raw_tables_equal = left.samples == right.samples
         for sample in shared_samples:
-            for table_name in (_BULK_COUNTS_TABLE, STAR_JUNCTIONS):
+            for table_name in spec_left.raw_tables:
                 rel = f"{DEFAULT_OUTDIR}/{sample}/{table_name}"
                 bytes_a = raw_left[(sample, table_name)]
                 bytes_b = raw_right[(sample, table_name)]
@@ -901,6 +1099,16 @@ def compare_runs(bundle_a: Path, bundle_b: Path) -> dict[str, object]:
                 left=suffixes_left,
                 right=suffixes_right,
             )
+        quant_left = left.processing.processing.quantification.value
+        quant_right = right.processing.processing.quantification.value
+        assert isinstance(quant_left, SoloQuant)
+        assert isinstance(quant_right, SoloQuant)
+        main_layers_required = tuple(
+            sorted(
+                set(_expected_starsolo_main_layers(quant_left.features))
+                | set(_expected_starsolo_main_layers(quant_right.features))
+            )
+        )
         shared_suffixes = [s for s in suffixes_left if s in set(suffixes_right)]
         compared_pairs = {
             (sample, suffix) for sample in shared_samples for suffix in shared_suffixes
@@ -922,24 +1130,25 @@ def compare_runs(bundle_a: Path, bundle_b: Path) -> dict[str, object]:
         for sample in shared_samples:
             for suffix in shared_suffixes:
                 rel = f"{DEFAULT_OUTDIR}/{sample}/{sample}{suffix}"
-                uns_keys: tuple[str, ...] = (
-                    ("primary_feature", "n_barcodes_whitelist", "n_barcodes_retained", READING_HASH)
-                    if suffix == ".velocyto.h5ad"
-                    else (
-                        "primary_feature",
-                        "soloFeatures",
-                        "n_barcodes_whitelist",
-                        "n_barcodes_retained",
-                        READING_HASH,
-                    )
-                )
+                is_velocyto = suffix == ".velocyto.h5ad"
                 matrices.append(
                     _compare_h5ad(
                         left.results_dir / sample / f"{sample}{suffix}",
                         right.results_dir / sample / f"{sample}{suffix}",
                         artifact=rel,
                         sparse=True,
-                        uns_keys=uns_keys,
+                        required_layers=(
+                            _STARSOLO_VELOCYTO_REQUIRED_LAYERS
+                            if is_velocyto
+                            else main_layers_required
+                        ),
+                        required_int_obs=(),
+                        required_uns_keys=(
+                            _STARSOLO_VELOCYTO_REQUIRED_UNS
+                            if is_velocyto
+                            else _STARSOLO_MAIN_REQUIRED_UNS
+                        ),
+                        optional_uns_keys=(READING_HASH,),
                         mismatches=mismatches,
                     )
                 )
@@ -954,9 +1163,17 @@ def compare_runs(bundle_a: Path, bundle_b: Path) -> dict[str, object]:
     qc_bundles_equal = left.samples == right.samples
     for sample in shared_samples:
         rel = f"{DEFAULT_OUTDIR}/{sample}/{sample}{QC_SUFFIX}"
-        if not _diff_json(
+        diff_ok = _diff_json(
             qc_left[sample], qc_right[sample], artifact=rel, prefix="", mismatches=mismatches
-        ):
+        )
+        struct_ok = _check_required_qc_structure(
+            qc_left[sample],
+            qc_right[sample],
+            required_keys=spec_left.required_qc_keys,
+            artifact=rel,
+            mismatches=mismatches,
+        )
+        if not diff_ok or not struct_ok:
             qc_bundles_equal = False
 
     raw_ok = raw_tables_equal is None or raw_tables_equal

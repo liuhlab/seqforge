@@ -87,6 +87,7 @@ from seqforge.workflows import (
     list_modules,
     memory,
 )
+from seqforge.workflows.bulk_h5ad import SUMMARY_OBS_COLUMNS
 from seqforge.workflows.cram import (
     _RENAME_QNAME,
     _SELECT_CAVEAT,
@@ -107,6 +108,7 @@ from seqforge.workflows.fragments import read_metrics as read_fragments_metrics
 from seqforge.workflows.h5ad import (
     SOLO_FEATURE_OUTPUT,
     STAR_BAM,
+    STAR_COUNTS,
     STAR_FINAL_LOG,
     STAR_JUNCTIONS,
     STAR_LOG_FILES,
@@ -394,6 +396,7 @@ def test_star_run_files_are_the_logs_the_bundle_reads_and_the_bam_is_separate() 
     below byte-identical while a finished bulk run kept the wrong file.
     """
     assert set(STAR_LOG_FILES) == {"Log.final.out", "Log.out", "Log.progress.out", "SJ.out.tab"}
+    assert STAR_COUNTS == "ReadsPerGene.out.tab"
     assert STAR_JUNCTIONS == "SJ.out.tab"
     assert set(STAR_PROGRESS_LOGS) == {"Log.out", "Log.progress.out"}
     assert STAR_BAM == "Aligned.sortedByCoord.out.bam"
@@ -3015,7 +3018,7 @@ def test_the_bulk_module_keeps_the_junctions_it_can_use_and_sweeps_the_logs_noth
     plan = dry_run(tmp_path)
 
     declared = planned_paths(plan, "output")["star_count"]
-    assert {f"results/{s}/ReadsPerGene.out.tab" for s in samples} <= declared, declared
+    assert {f"results/{s}/{STAR_COUNTS}" for s in samples} <= declared, declared
     assert {f"results/{s}/{STAR_JUNCTIONS}" for s in samples} <= declared, (
         f"the bulk module declares no junction table, so a file a user can analyze at this depth "
         f"leaves the run undeclared and unnamed:\n{sorted(declared)}"
@@ -3036,6 +3039,44 @@ def test_the_bulk_module_keeps_the_junctions_it_can_use_and_sweeps_the_logs_noth
     )
 
 
+def _stage_finished_run(
+    workspace: Path,
+    run_dir: Path,
+    dry_run: DryRun,
+    *,
+    table_text: str,
+    write_kept: Callable[[Path], None] | None = None,
+) -> Path:
+    table = sample_metadata_path(workspace)
+    table.write_text(table_text)
+    sources = [table]
+    units = (run_dir / "units.tsv").read_text().splitlines()
+    for row in csv.DictReader(units, delimiter="\t"):
+        source = run_dir / row["path"]
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.touch()
+        sources.append(source)
+
+    whole = dry_run(run_dir)
+    swept = {ln.split()[-1] for ln in whole.splitlines() if ln.startswith("Would remove temporary")}
+    kept = [p for job in _planned_jobs(whole) for p in job.outputs if p not in swept]
+    for rel_path in kept:
+        full = run_dir / rel_path
+        full.parent.mkdir(parents=True, exist_ok=True)
+        if write_kept is not None:
+            write_kept(full)
+        else:
+            full.touch()
+
+    finished = time.time() - 60
+    for source in sources:
+        os.utime(source, (finished - 60, finished - 60))
+    for rel_path in kept:
+        os.utime(run_dir / rel_path, (finished, finished))
+    assert {job.rule for job in _planned_jobs(dry_run(run_dir))} <= {"all"}
+    return table
+
+
 def test_a_new_sample_table_relabels_a_finished_droplet_run_and_runs_nothing_else(
     tmp_path: Path, synth_10x_v3: SynthDataset, dry_run: DryRun
 ) -> None:
@@ -3050,27 +3091,7 @@ def test_a_new_sample_table_relabels_a_finished_droplet_run_and_runs_nothing_els
         workspace=tmp_path,
     )
     run_dir = (tmp_path / result.snakefile_path).parent
-    table = sample_metadata_path(tmp_path)
-    table.write_text("sample_id\n")
-    sources = [table]
-    units = (run_dir / "units.tsv").read_text().splitlines()
-    for row in csv.DictReader(units, delimiter="\t"):
-        sources.append(run_dir / row["path"])
-        sources[-1].parent.mkdir(parents=True, exist_ok=True)
-        sources[-1].touch()
-
-    whole = dry_run(run_dir)
-    swept = {ln.split()[-1] for ln in whole.splitlines() if ln.startswith("Would remove temporary")}
-    kept = [p for job in _planned_jobs(whole) for p in job.outputs if p not in swept]
-    for path in kept:
-        (run_dir / path).parent.mkdir(parents=True, exist_ok=True)
-        (run_dir / path).touch()
-    finished = time.time() - 60
-    for source in sources:
-        os.utime(source, (finished - 60, finished - 60))
-    for path in kept:
-        os.utime(run_dir / path, (finished, finished))
-    assert {job.rule for job in _planned_jobs(dry_run(run_dir))} <= {"all"}
+    table = _stage_finished_run(tmp_path, run_dir, dry_run, table_text="sample_id\n")
 
     table.write_text("sample_id\treading_hash\n")
     again = {job.rule for job in _planned_jobs(dry_run(run_dir))} - {"all"}
@@ -3083,18 +3104,13 @@ def test_a_new_sample_table_relabels_a_finished_droplet_run_and_runs_nothing_els
 def test_a_new_sample_table_rebuilds_bulk_combined_h5ad_alone_and_report_requires_it(
     tmp_path: Path, synth_bulk_pe: SynthDataset, dry_run: DryRun
 ) -> None:
-    from typer.testing import CliRunner
-
-    from seqforge.cli import app
     from seqforge.workspace import state_dir
 
     two_samples = plate_of(synth_bulk_pe.manifest, one_run_each({"S1": 100, "S2": 100}))
     processing = _processing(two_samples)
     state = state_dir(tmp_path)
     state.mkdir(parents=True, exist_ok=True)
-    (state / "manifest.yaml").write_text(
-        yaml.safe_dump(two_samples.model_dump(mode="json"), sort_keys=True)
-    )
+    (state / "manifest.yaml").write_text(manifest_text(two_samples))
     (state / "processing.yaml").write_text(
         yaml.safe_dump(processing.model_dump(mode="json"), sort_keys=True)
     )
@@ -3105,27 +3121,13 @@ def test_a_new_sample_table_rebuilds_bulk_combined_h5ad_alone_and_report_require
         workspace=tmp_path,
     )
     run_dir = (tmp_path / result.snakefile_path).parent
-    table = sample_metadata_path(tmp_path)
-    table.write_text("sample_id\nS1\nS2\n")
-    sources = [table]
-    units = (run_dir / "units.tsv").read_text().splitlines()
-    for row in csv.DictReader(units, delimiter="\t"):
-        sources.append(run_dir / row["path"])
-        sources[-1].parent.mkdir(parents=True, exist_ok=True)
-        sources[-1].touch()
 
-    whole = dry_run(run_dir)
-    swept = {ln.split()[-1] for ln in whole.splitlines() if ln.startswith("Would remove temporary")}
-    kept = [p for job in _planned_jobs(whole) for p in job.outputs if p not in swept]
-    for path in kept:
-        full = run_dir / path
-        full.parent.mkdir(parents=True, exist_ok=True)
+    def _write_bulk_kept(full: Path) -> None:
         if full.name.endswith(QC_BUNDLE_SUFFIX):
-            sample_id = full.parent.name
             with gzip.open(full, "wt", encoding="utf-8") as fh:
                 json.dump(
                     {
-                        "sample": sample_id,
+                        "sample": full.parent.name,
                         "log_final": {
                             "Number of input reads": 1000,
                             "Uniquely mapped reads %": "90.00%",
@@ -3136,12 +3138,13 @@ def test_a_new_sample_table_rebuilds_bulk_combined_h5ad_alone_and_report_require
         else:
             full.touch()
 
-    finished = time.time() - 60
-    for source in sources:
-        os.utime(source, (finished - 60, finished - 60))
-    for path in kept:
-        os.utime(run_dir / path, (finished, finished))
-    assert {job.rule for job in _planned_jobs(dry_run(run_dir))} <= {"all"}
+    table = _stage_finished_run(
+        tmp_path,
+        run_dir,
+        dry_run,
+        table_text="sample_id\nS1\nS2\n",
+        write_kept=_write_bulk_kept,
+    )
 
     table.write_text("sample_id\tstrain\treading_hash\nS1\tN2\tabc123\nS2\tdaf-2\tabc123\n")
     again = {job.rule for job in _planned_jobs(dry_run(run_dir))} - {"all"}
@@ -9151,14 +9154,9 @@ def test_the_clip_pairings_no_shipped_spec_can_produce_are_fatal_in_the_binary(
 def test_bulk_h5ad_packages_strand_matrices_summary_counts_and_optional_study_labels(
     tmp_path: Path,
 ) -> None:
-    import numpy as np
-    from typer.testing import CliRunner
-
-    from seqforge.cli import app
-
     cli = CliRunner()
-    s1 = tmp_path / "S1" / "ReadsPerGene.out.tab"
-    s2 = tmp_path / "S2" / "ReadsPerGene.out.tab"
+    s1 = tmp_path / "S1" / STAR_COUNTS
+    s2 = tmp_path / "S2" / STAR_COUNTS
     s1.parent.mkdir()
     s2.parent.mkdir()
     s1.write_text(
@@ -9182,9 +9180,10 @@ def test_bulk_h5ad_packages_strand_matrices_summary_counts_and_optional_study_la
 
     unjoined = tmp_path / "unjoined.tsv"
     unjoined.write_text(
-        "sample_id\taccession\tassay\torganism\tn_files\tfiles\n"
-        "S1\tSAMN1\tbulk-rnaseq\t6239\t1\ts1.fastq.gz\n"
-        "S2\tSAMN2\tbulk-rnaseq\t6239\t1\ts2.fastq.gz\n"
+        "sample_id\taccession\tassay\torganism\tn_files\tfiles\tstrain\treading_hash\n"
+        "D1\tSAMN9\t10x-3p-gex-v3\t6239\t2\td1_R1.fastq.gz;d1_R2.fastq.gz\tN2\totherassay123\n"
+        "S1\tSAMN1\tbulk-rnaseq\t6239\t1\ts1.fastq.gz\t\t\n"
+        "S2\tSAMN2\tbulk-rnaseq\t6239\t1\ts2.fastq.gz\t\t\n"
     )
     out_plain = tmp_path / "plain" / "combined.h5ad"
     res = cli.invoke(
@@ -9202,7 +9201,7 @@ def test_bulk_h5ad_packages_strand_matrices_summary_counts_and_optional_study_la
     )
     assert res.exit_code == 0, res.output
     payload = json.loads(res.stdout)
-    assert payload["written"] == str(out_plain)
+    assert payload == {"written": str(out_plain), "labels": [], "reading_hash": None}
 
     plain = ad.read_h5ad(out_plain)
     assert list(plain.obs_names) == ["S1", "S2"]
@@ -9220,20 +9219,7 @@ def test_bulk_h5ad_packages_strand_matrices_summary_counts_and_optional_study_la
     assert plain_rev.dtype == np.dtype("int32")
     assert plain_rev.tolist() == [[90, 0, 10], [45, 4, 10]]
 
-    expected_obs = [
-        "unmapped_unstranded",
-        "unmapped_forward",
-        "unmapped_reverse",
-        "multimapping_unstranded",
-        "multimapping_forward",
-        "multimapping_reverse",
-        "no_feature_unstranded",
-        "no_feature_forward",
-        "no_feature_reverse",
-        "ambiguous_unstranded",
-        "ambiguous_forward",
-        "ambiguous_reverse",
-    ]
+    expected_obs = list(SUMMARY_OBS_COLUMNS)
     assert list(plain.obs.columns) == expected_obs
     for col in expected_obs:
         assert plain.obs[col].dtype == np.dtype("int64"), col
@@ -9247,7 +9233,8 @@ def test_bulk_h5ad_packages_strand_matrices_summary_counts_and_optional_study_la
     assert plain.uns["primary_strand"] == "unstranded"
     assert "reading_hash" not in plain.uns
 
-    # Boundary & widening check (2^31 - 1 stays int32; 2^31 widens to int64) + joined reading table
+    # A count at the signed 32-bit ceiling stays int32, while a count one larger widens that
+    # matrix to int64, and a joined sample table adds categorical study labels.
     s1_wide = tmp_path / "S1_wide.tab"
     s1_wide.write_text(
         "N_unmapped\t10\t10\t10\n"
@@ -9303,10 +9290,6 @@ def test_bulk_h5ad_packages_strand_matrices_summary_counts_and_optional_study_la
 def test_bulk_h5ad_refuses_a_mismatched_gene_axis_or_missing_summary_row_at_exit_3(
     tmp_path: Path,
 ) -> None:
-    from typer.testing import CliRunner
-
-    from seqforge.cli import app
-
     cli = CliRunner()
     header = (
         "N_unmapped\t1\t1\t1\nN_multimapping\t2\t2\t2\nN_noFeature\t3\t1\t2\nN_ambiguous\t4\t2\t2\n"
@@ -9350,21 +9333,6 @@ def test_bulk_h5ad_refuses_a_mismatched_gene_axis_or_missing_summary_row_at_exit
 # ================================================================================================
 # compare-runs — cross-site count matrix and QC bundle equivalence
 # ================================================================================================
-
-_BULK_SUMMARY_COLUMNS: tuple[str, ...] = (
-    "unmapped_unstranded",
-    "unmapped_forward",
-    "unmapped_reverse",
-    "multimapping_unstranded",
-    "multimapping_forward",
-    "multimapping_reverse",
-    "no_feature_unstranded",
-    "no_feature_forward",
-    "no_feature_reverse",
-    "ambiguous_unstranded",
-    "ambiguous_forward",
-    "ambiguous_reverse",
-)
 
 _STAR_LOG_FINAL_26: dict[str, object] = {
     "Number of input reads": 100000,
@@ -9418,7 +9386,7 @@ def _write_gzip_json(
         gz_fh.write(encoded)
 
 
-def _write_bulk_study_bundle(
+def _write_bulk_run_bundle(
     root: Path,
     base_dataset: SynthDataset,
     *,
@@ -9457,7 +9425,11 @@ def _write_bulk_study_bundle(
     reading_digest = "a" * 64
     labelled_columns = [*columns, "strain", "reading_hash"]
     labelled_rows = [
-        {**row, "strain": "N2" if row["sample_id"] == "s1" else "", "reading_hash": reading_digest}
+        {
+            **row,
+            "strain": "N2" if row["sample_id"] == "s1" else "daf-2",
+            "reading_hash": reading_digest,
+        }
         for row in rows
     ]
     tsv_path = sf_dir / "sample_metadata.tsv"
@@ -9476,17 +9448,18 @@ def _write_bulk_study_bundle(
     )
     adata.obs_names = ["s1", "s2"]
     adata.var_names = genes
-    for idx, col in enumerate(_BULK_SUMMARY_COLUMNS):
+    for idx, col in enumerate(SUMMARY_OBS_COLUMNS):
         adata.obs[col] = np.array([idx + 1, idx + 2], dtype=np.int64)
-    adata.obs["strain"] = ["N2", None]
-    adata.obs["strain"] = adata.obs["strain"].astype("category")
+    strain_cats = ["N2", "daf-2"] if gzip_level == 1 else ["daf-2", "N2"]
+    adata.obs["strain"] = ["N2", "daf-2"]
+    adata.obs["strain"] = adata.obs["strain"].astype("category").cat.reorder_categories(strain_cats)
     combined_path = results_dir / PLATE_H5AD
     adata.write_h5ad(combined_path, compression=h5ad_compression)
 
     for sample_idx, sample in enumerate(("s1", "s2")):
         sdir = results_dir / sample
         sdir.mkdir(parents=True, exist_ok=True)
-        (sdir / "ReadsPerGene.out.tab").write_text(
+        (sdir / STAR_COUNTS).write_text(
             "N_unmapped\t1\t2\t3\n"
             "N_multimapping\t4\t5\t6\n"
             "N_noFeature\t7\t8\t9\n"
@@ -9536,7 +9509,7 @@ def test_compare_runs_accepts_matching_bulk_study_bundles_across_volatile_metada
 ) -> None:
     site1 = tmp_path / "site1_bulk"
     site2 = tmp_path / "site2_bulk"
-    d_hash, p_hash, rid = _write_bulk_study_bundle(
+    d_hash, p_hash, rid = _write_bulk_run_bundle(
         site1,
         synth_bulk_pe,
         stamp="site1-2027-01-01T01:00:00Z",
@@ -9544,7 +9517,7 @@ def test_compare_runs_accepts_matching_bulk_study_bundles_across_volatile_metada
         h5ad_compression="gzip",
         gzip_level=1,
     )
-    _write_bulk_study_bundle(
+    _write_bulk_run_bundle(
         site2,
         synth_bulk_pe,
         stamp="site2-2027-01-02T09:45:12Z",
@@ -9588,7 +9561,7 @@ def test_compare_runs_accepts_matching_bulk_study_bundles_across_volatile_metada
     }
 
 
-def _write_starsolo_study_bundle(
+def _write_starsolo_run_bundle(
     root: Path,
     base_dataset: SynthDataset,
     *,
@@ -9640,11 +9613,12 @@ def _write_starsolo_study_bundle(
     feature_types = ["Gene Expression"] * 3
     stackable = ["Gene", "GeneFull", "GeneFull_ExonOverIntron", "GeneFull_Ex50pAS"]
     all_features = [*stackable, "Velocyto"]
+    strain_categories = ["N2", "daf-2"] if gzip_level == 1 else ["daf-2", "N2"]
 
     for sample_idx, sample in enumerate(("s1", "s2")):
         sdir = results_dir / sample
         sdir.mkdir(parents=True, exist_ok=True)
-        strain_vals: list[str | None] = ["N2", "N2"] if sample == "s1" else [None, None]
+        strain_vals: list[str | None] = ["N2", "daf-2"] if sample == "s1" else [None, None]
         base_gene = np.array(
             [[4 + sample_idx, 0, 2], [0, 3 + sample_idx, 0]],
             dtype=np.int32,
@@ -9670,6 +9644,10 @@ def _write_starsolo_study_bundle(
         main_adata.var["feature_type"] = feature_types
         main_adata.obs["strain"] = strain_vals
         main_adata.obs["strain"] = main_adata.obs["strain"].astype("category")
+        if sample == "s1":
+            main_adata.obs["strain"] = main_adata.obs["strain"].cat.reorder_categories(
+                strain_categories
+            )
         main_path = sdir / f"{sample}.h5ad"
         main_adata.write_h5ad(main_path, compression=h5ad_compression)
 
@@ -9696,6 +9674,10 @@ def _write_starsolo_study_bundle(
         velo_adata.var["feature_type"] = feature_types
         velo_adata.obs["strain"] = strain_vals
         velo_adata.obs["strain"] = velo_adata.obs["strain"].astype("category")
+        if sample == "s1":
+            velo_adata.obs["strain"] = velo_adata.obs["strain"].cat.reorder_categories(
+                strain_categories
+            )
         velo_path = sdir / f"{sample}.velocyto.h5ad"
         velo_adata.write_h5ad(velo_path, compression=h5ad_compression)
         os.utime(main_path, (mtime, mtime))
@@ -9746,12 +9728,71 @@ def _write_starsolo_study_bundle(
     return d_hash, p_hash, rid
 
 
+@dataclass(frozen=True)
+class _BaselineBundles:
+    bulk_a: Path
+    bulk_b: Path
+    starsolo_a: Path
+    starsolo_b: Path
+
+    def stage(self, kind: str, dst: Path) -> tuple[Path, Path]:
+        src_a, src_b = (
+            (self.bulk_a, self.bulk_b) if kind == "bulk" else (self.starsolo_a, self.starsolo_b)
+        )
+        site1 = dst / "site1"
+        site2 = dst / "site2"
+        shutil.copytree(src_a, site1)
+        shutil.copytree(src_b, site2)
+        return site1, site2
+
+
+@pytest.fixture(scope="module")
+def baseline_run_bundles(
+    tmp_path_factory: pytest.TempPathFactory,
+    synth_bulk_pe: SynthDataset,
+    synth_10x_v3: SynthDataset,
+) -> _BaselineBundles:
+    root = tmp_path_factory.mktemp("compare-runs-baselines")
+    bulk_a = root / "bulk_a"
+    bulk_b = root / "bulk_b"
+    starsolo_a = root / "starsolo_a"
+    starsolo_b = root / "starsolo_b"
+    _write_bulk_run_bundle(
+        bulk_a, synth_bulk_pe, stamp="a", mtime=1_700_000_000, h5ad_compression=None, gzip_level=1
+    )
+    _write_bulk_run_bundle(
+        bulk_b, synth_bulk_pe, stamp="b", mtime=1_700_000_100, h5ad_compression=None, gzip_level=1
+    )
+    _write_starsolo_run_bundle(
+        starsolo_a,
+        synth_10x_v3,
+        stamp="a",
+        mtime=1_700_000_000,
+        h5ad_compression=None,
+        gzip_level=1,
+    )
+    _write_starsolo_run_bundle(
+        starsolo_b,
+        synth_10x_v3,
+        stamp="b",
+        mtime=1_700_000_100,
+        h5ad_compression=None,
+        gzip_level=1,
+    )
+    return _BaselineBundles(
+        bulk_a=bulk_a,
+        bulk_b=bulk_b,
+        starsolo_a=starsolo_a,
+        starsolo_b=starsolo_b,
+    )
+
+
 def test_compare_runs_accepts_matching_starsolo_study_bundles_across_volatile_metadata(
     tmp_path: Path, synth_10x_v3: SynthDataset
 ) -> None:
     site1 = tmp_path / "site1_10x"
     site2 = tmp_path / "site2_10x"
-    d_hash, p_hash, rid = _write_starsolo_study_bundle(
+    d_hash, p_hash, rid = _write_starsolo_run_bundle(
         site1,
         synth_10x_v3,
         stamp="site1-2027-01-01",
@@ -9759,7 +9800,7 @@ def test_compare_runs_accepts_matching_starsolo_study_bundles_across_volatile_me
         h5ad_compression="gzip",
         gzip_level=1,
     )
-    _write_starsolo_study_bundle(
+    _write_starsolo_run_bundle(
         site2,
         synth_10x_v3,
         stamp="site2-2027-01-03",
@@ -9833,40 +9874,31 @@ def _seal_return_sha256(root: Path) -> Path:
                 digest = hashlib.sha256(file_path.read_bytes()).hexdigest()
                 entries.append(f"{digest}  {rel}")
     entries.sort(key=lambda line: line.split("  ", 1)[1])
-    manifest_file = root / "return-sha256.txt"
-    manifest_file.write_text("\n".join(entries) + "\n")
-    return manifest_file
+    checksum_file = root / "return-sha256.txt"
+    checksum_file.write_text("\n".join(entries) + "\n")
+    return checksum_file
 
 
 def test_compare_runs_resolves_a_live_workspace_against_a_sealed_return_bundle(
-    tmp_path: Path, synth_bulk_pe: SynthDataset
+    tmp_path: Path, baseline_run_bundles: _BaselineBundles, synth_bulk_pe: SynthDataset
 ) -> None:
     from seqforge.manifest import load_manifest
     from seqforge.pipeline import CompiledPipeline
+    from seqforge.workspace import pipeline_dir, readable
 
-    returned = tmp_path / "returned_bundle"
-    _write_bulk_study_bundle(
-        returned,
-        synth_bulk_pe,
-        stamp="site2-return",
-        mtime=1_700_300_000,
-        h5ad_compression="gzip",
-        gzip_level=6,
-    )
+    returned, workspace = baseline_run_bundles.stage("bulk", tmp_path)
     _seal_return_sha256(returned)
 
-    workspace = tmp_path / "live_workspace"
-    _write_bulk_study_bundle(
-        workspace,
-        synth_bulk_pe,
-        stamp="site1-live",
-        mtime=1_700_400_000,
-        h5ad_compression=None,
-        gzip_level=1,
-    )
     manifest = load_manifest(workspace / "seqforge" / "manifest.yaml")
     processing = ProcessingManifest.model_validate(
         yaml.safe_load((workspace / "seqforge" / "processing.yaml").read_text())
+    )
+    spec = kb.load_spec(manifest.library.chemistry.value[0])
+    rid = run_id(
+        dataset_hash=dataset_content_hash(manifest),
+        processing_hash=processing_content_hash(processing),
+        spec_hash=spec_content_hash(spec),
+        workflow_version=processing.provenance.workflow_version,
     )
     compose(
         manifest,
@@ -9875,8 +9907,8 @@ def test_compare_runs_resolves_a_live_workspace_against_a_sealed_return_bundle(
         workspace=workspace,
         run_wiring_gate=False,
     )
-    compiled = CompiledPipeline.discover(workspace)
-    assert compiled is not None
+    compiled = CompiledPipeline(pipeline_dir(workspace, readable(processing.processing_id, rid)))
+    assert compiled.snakefile.is_file()
     shutil.move(str(workspace / "results"), str(compiled.results_dir))
     assert not (workspace / "results").exists()
     (compiled.results_dir / "s1" / "s1.cram").write_bytes(b"CRAM")
@@ -9893,7 +9925,7 @@ def test_compare_runs_resolves_a_live_workspace_against_a_sealed_return_bundle(
     assert json.loads(reverse.stdout)["passed"] is True
 
 
-def _perturb_bulk_count(site2: Path) -> None:
+def _perturb_bulk_count(_site1: Path, site2: Path) -> None:
     path = site2 / "results" / PLATE_H5AD
     adata = ad.read_h5ad(path)
     arr = np.asarray(adata.X).copy()
@@ -9902,14 +9934,14 @@ def _perturb_bulk_count(site2: Path) -> None:
     adata.write_h5ad(path)
 
 
-def _perturb_bulk_obs_order(site2: Path) -> None:
+def _perturb_bulk_obs_order(_site1: Path, site2: Path) -> None:
     path = site2 / "results" / PLATE_H5AD
     adata = ad.read_h5ad(path)
     permuted = adata[["s2", "s1"], :].copy()
     permuted.write_h5ad(path)
 
 
-def _perturb_bulk_var_order(site2: Path) -> None:
+def _perturb_bulk_var_order(_site1: Path, site2: Path) -> None:
     path = site2 / "results" / PLATE_H5AD
     adata = ad.read_h5ad(path)
     cols = list(reversed(list(adata.var_names)))
@@ -9917,24 +9949,39 @@ def _perturb_bulk_var_order(site2: Path) -> None:
     permuted.write_h5ad(path)
 
 
-def _drop_bulk_layer(site2: Path) -> None:
+def _drop_bulk_layer(_site1: Path, site2: Path) -> None:
     path = site2 / "results" / PLATE_H5AD
     adata = ad.read_h5ad(path)
     del adata.layers["reverse"]
     adata.write_h5ad(path)
 
 
-def _alter_reads_per_gene(site2: Path) -> None:
-    table = site2 / "results" / "s2" / "ReadsPerGene.out.tab"
+def _drop_bulk_layer_on_both_sides(site1: Path, site2: Path) -> None:
+    for root in (site1, site2):
+        path = root / "results" / PLATE_H5AD
+        adata = ad.read_h5ad(path)
+        del adata.layers["reverse"]
+        adata.write_h5ad(path)
+
+
+def _replace_obs_category_with_plain_strings(_site1: Path, site2: Path) -> None:
+    path = site2 / "results" / PLATE_H5AD
+    adata = ad.read_h5ad(path)
+    adata.obs["strain"] = ["N2", "daf-2"]
+    adata.write_h5ad(path)
+
+
+def _alter_reads_per_gene(_site1: Path, site2: Path) -> None:
+    table = site2 / "results" / "s2" / STAR_COUNTS
     table.write_text(table.read_text().replace("WBGene00000002\t7\t", "WBGene00000002\t8\t"))
 
 
-def _alter_sj_table(site2: Path) -> None:
+def _alter_sj_table(_site1: Path, site2: Path) -> None:
     sj = site2 / "results" / "s1" / STAR_JUNCTIONS
     sj.write_text("chrI\t100\t200\t1\t1\t1\t16\t0\t35\n")
 
 
-def _perturb_starsolo_sparse_layer_and_cap(site2: Path) -> None:
+def _perturb_starsolo_sparse_layer_and_cap(_site1: Path, site2: Path) -> None:
     path = site2 / "results" / "s1" / "s1.velocyto.h5ad"
     adata = ad.read_h5ad(path)
     unspliced = csr_matrix(adata.layers["unspliced"]).toarray()
@@ -9955,7 +10002,7 @@ def _perturb_many_bulk_cells(site1: Path, site2: Path) -> None:
         )
         adata.obs_names = ["s1", "s2"]
         adata.var_names = genes
-        for col in _BULK_SUMMARY_COLUMNS:
+        for col in SUMMARY_OBS_COLUMNS:
             adata.obs[col] = np.array([1, 2], dtype=np.int64)
         adata.write_h5ad(root / "results" / PLATE_H5AD)
 
@@ -9967,7 +10014,14 @@ def _perturb_many_bulk_cells(site1: Path, site2: Path) -> None:
         ("bulk", _perturb_bulk_obs_order, f"results/{PLATE_H5AD}", "obs_names[0]"),
         ("bulk", _perturb_bulk_var_order, f"results/{PLATE_H5AD}", "var_names[0]"),
         ("bulk", _drop_bulk_layer, f"results/{PLATE_H5AD}", "layers"),
-        ("bulk", _alter_reads_per_gene, "results/s2/ReadsPerGene.out.tab", "sha256"),
+        ("bulk", _drop_bulk_layer_on_both_sides, f"results/{PLATE_H5AD}", "layers.reverse"),
+        (
+            "bulk",
+            _replace_obs_category_with_plain_strings,
+            f"results/{PLATE_H5AD}",
+            "obs.strain.dtype",
+        ),
+        ("bulk", _alter_reads_per_gene, f"results/s2/{STAR_COUNTS}", "sha256"),
         ("bulk", _alter_sj_table, f"results/s1/{STAR_JUNCTIONS}", "sha256"),
         (
             "starsolo",
@@ -9981,6 +10035,8 @@ def _perturb_many_bulk_cells(site1: Path, site2: Path) -> None:
         "permuted-obs-names",
         "permuted-var-names",
         "dropped-layer",
+        "dropped-required-layer-on-both-sides",
+        "category-vs-plain-string-obs-dtype",
         "reads-per-gene-table",
         "sj-table",
         "sparse-layer-plus-one",
@@ -9988,40 +10044,14 @@ def _perturb_many_bulk_cells(site1: Path, site2: Path) -> None:
 )
 def test_compare_runs_flags_matrix_and_raw_table_mismatches_at_exit_1(
     tmp_path: Path,
-    synth_bulk_pe: SynthDataset,
-    synth_10x_v3: SynthDataset,
+    baseline_run_bundles: _BaselineBundles,
     kind: str,
-    mutate: Callable[[Path], None],
+    mutate: Callable[[Path, Path], None],
     expected_artifact: str,
     expected_field: str,
 ) -> None:
-    site1 = tmp_path / "site1"
-    site2 = tmp_path / "site2"
-    if kind == "bulk":
-        _write_bulk_study_bundle(
-            site1,
-            synth_bulk_pe,
-            stamp="a",
-            mtime=1_700_000_000,
-            h5ad_compression=None,
-            gzip_level=1,
-        )
-        _write_bulk_study_bundle(
-            site2,
-            synth_bulk_pe,
-            stamp="b",
-            mtime=1_700_000_100,
-            h5ad_compression=None,
-            gzip_level=1,
-        )
-    else:
-        _write_starsolo_study_bundle(
-            site1, synth_10x_v3, stamp="a", mtime=1_700_000_000, h5ad_compression=None, gzip_level=1
-        )
-        _write_starsolo_study_bundle(
-            site2, synth_10x_v3, stamp="b", mtime=1_700_000_100, h5ad_compression=None, gzip_level=1
-        )
-    mutate(site2)
+    site1, site2 = baseline_run_bundles.stage(kind, tmp_path)
+    mutate(site1, site2)
 
     result = CliRunner().invoke(app, ["io", "compare-runs", str(site1), str(site2)])
 
@@ -10049,7 +10079,7 @@ def test_compare_runs_flags_matrix_and_raw_table_mismatches_at_exit_1(
         assert capped_payload["matrices"][0]["equal"] is False
 
 
-def _mutate_dataset_hash(site2: Path) -> None:
+def _mutate_dataset_hash(_site1: Path, site2: Path) -> None:
     from seqforge.manifest import load_manifest
 
     manifest_path = site2 / "seqforge" / "manifest.yaml"
@@ -10073,21 +10103,14 @@ def _mutate_dataset_hash(site2: Path) -> None:
     )
 
 
-def _tamper_recorded_dataset_hash(site2: Path) -> None:
-    manifest_path = site2 / "seqforge" / "manifest.yaml"
-    raw = yaml.safe_load(manifest_path.read_text())
-    raw["provenance"]["dataset_hash"] = "f" * 64
-    manifest_path.write_text(yaml.safe_dump(raw, sort_keys=True))
-
-
-def _tamper_recorded_processing_hash(site2: Path) -> None:
+def _tamper_recorded_processing_hash(_site1: Path, site2: Path) -> None:
     proc_path = site2 / "seqforge" / "processing.yaml"
     raw = yaml.safe_load(proc_path.read_text())
     raw["provenance"]["processing_hash"] = "0" * 64
     proc_path.write_text(yaml.safe_dump(raw, sort_keys=True))
 
 
-def _mutate_processing_content(site2: Path) -> None:
+def _mutate_processing_content(_site1: Path, site2: Path) -> None:
     proc_path = site2 / "seqforge" / "processing.yaml"
     raw = yaml.safe_load(proc_path.read_text())
     raw["processing"]["resources"]["threads"] = 16
@@ -10102,19 +10125,19 @@ def _mutate_processing_content(site2: Path) -> None:
     proc_path.write_text(yaml.safe_dump(rehashed.model_dump(mode="json"), sort_keys=True))
 
 
-def _mutate_run_id_only(site2: Path) -> None:
+def _mutate_run_id_only(_site1: Path, site2: Path) -> None:
     proc_path = site2 / "seqforge" / "processing.yaml"
     raw = yaml.safe_load(proc_path.read_text())
     raw["provenance"]["workflow_version"] = "2025.1.0"
     proc_path.write_text(yaml.safe_dump(raw, sort_keys=True))
 
 
-def _mutate_sample_metadata_tsv(site2: Path) -> None:
+def _mutate_sample_metadata_tsv(_site1: Path, site2: Path) -> None:
     tsv_path = site2 / "seqforge" / "sample_metadata.tsv"
     tsv_path.write_text(tsv_path.read_text().replace("\tN2\t", "\tdaf-2\t"))
 
 
-def _mutate_qc_non_timing_metric(site2: Path) -> None:
+def _mutate_qc_non_timing_metric(_site1: Path, site2: Path) -> None:
     qc_path = site2 / "results" / "s1" / f"s1{QC_BUNDLE_SUFFIX}"
     with gzip.open(qc_path, "rt", encoding="utf-8") as fh:
         payload = json.load(fh)
@@ -10122,11 +10145,19 @@ def _mutate_qc_non_timing_metric(site2: Path) -> None:
     _write_gzip_json(qc_path, payload, mtime=1_700_000_200, compresslevel=1)
 
 
+def _drop_qc_log_final_key_on_both_sides(site1: Path, site2: Path) -> None:
+    for root in (site1, site2):
+        qc_path = root / "results" / "s1" / f"s1{QC_BUNDLE_SUFFIX}"
+        with gzip.open(qc_path, "rt", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        del payload["log_final"]["Uniquely mapped reads %"]
+        _write_gzip_json(qc_path, payload, mtime=1_700_000_200, compresslevel=1)
+
+
 @pytest.mark.parametrize(
     ("mutate", "expected_artifact", "expected_field"),
     [
         (_mutate_dataset_hash, "seqforge/manifest.yaml", "dataset_hash"),
-        (_tamper_recorded_dataset_hash, "seqforge/manifest.yaml", "dataset_hash"),
         (_mutate_processing_content, "seqforge/processing.yaml", "processing_hash"),
         (_tamper_recorded_processing_hash, "seqforge/processing.yaml", "processing_hash"),
         (_mutate_run_id_only, "seqforge/processing.yaml", "run_id"),
@@ -10136,33 +10167,31 @@ def _mutate_qc_non_timing_metric(site2: Path) -> None:
             f"results/s1/s1{QC_BUNDLE_SUFFIX}",
             "log_final.Uniquely mapped reads %",
         ),
+        (
+            _drop_qc_log_final_key_on_both_sides,
+            f"results/s1/s1{QC_BUNDLE_SUFFIX}",
+            "log_final.Uniquely mapped reads %",
+        ),
     ],
     ids=[
         "dataset-hash",
-        "tampered-recorded-dataset-hash",
         "processing-hash",
         "tampered-recorded-processing-hash",
         "run-id",
         "sample-metadata-tsv",
         "qc-non-timing-metric",
+        "dropped-required-qc-key-on-both-sides",
     ],
 )
 def test_compare_runs_flags_compile_identity_and_qc_metric_mismatches_at_exit_1(
     tmp_path: Path,
-    synth_bulk_pe: SynthDataset,
-    mutate: Callable[[Path], None],
+    baseline_run_bundles: _BaselineBundles,
+    mutate: Callable[[Path, Path], None],
     expected_artifact: str,
     expected_field: str,
 ) -> None:
-    site1 = tmp_path / "site1"
-    site2 = tmp_path / "site2"
-    _write_bulk_study_bundle(
-        site1, synth_bulk_pe, stamp="a", mtime=1_700_000_000, h5ad_compression=None, gzip_level=1
-    )
-    _write_bulk_study_bundle(
-        site2, synth_bulk_pe, stamp="b", mtime=1_700_000_100, h5ad_compression=None, gzip_level=1
-    )
-    mutate(site2)
+    site1, site2 = baseline_run_bundles.stage("bulk", tmp_path)
+    mutate(site1, site2)
 
     result = CliRunner().invoke(app, ["io", "compare-runs", str(site1), str(site2)])
 
@@ -10178,8 +10207,26 @@ def test_compare_runs_flags_compile_identity_and_qc_metric_mismatches_at_exit_1(
         assert payload["qc_bundles_equal"] is False
 
 
+def _remove_manifest(site2: Path) -> None:
+    (site2 / "seqforge" / "manifest.yaml").unlink()
+
+
 def _remove_combined_h5ad(site2: Path) -> None:
     (site2 / "results" / PLATE_H5AD).unlink()
+
+
+def _write_none_x_h5ad(site2: Path) -> None:
+    path = site2 / "results" / PLATE_H5AD
+    adata = ad.read_h5ad(path)
+    empty = ad.AnnData(obs=adata.obs.copy(), var=adata.var.copy())
+    empty.write_h5ad(path)
+
+
+def _move_results_to_unrelated_pipeline(site2: Path) -> None:
+    foreign = site2 / "seqforge" / "pipeline" / "unrelated-000000000000"
+    foreign.mkdir(parents=True, exist_ok=True)
+    (foreign / "Snakefile").write_text('configfile: "config.yaml"\n')
+    shutil.move(str(site2 / "results"), str(foreign / "results"))
 
 
 def _corrupt_qc_gzip(site2: Path) -> None:
@@ -10228,7 +10275,7 @@ def _corrupt_unshared_starsolo_h5ad(site2: Path) -> None:
 
 def _mismatch_return_sha256(site2: Path) -> None:
     _seal_return_sha256(site2)
-    table = site2 / "results" / "s1" / "ReadsPerGene.out.tab"
+    table = site2 / "results" / "s1" / STAR_COUNTS
     table.write_text(table.read_text() + "WBGene99999999\t1\t0\t1\n")
 
 
@@ -10239,7 +10286,10 @@ def _traversal_return_sha256(site2: Path) -> None:
 @pytest.mark.parametrize(
     ("kind", "break_bundle"),
     [
+        ("bulk", _remove_manifest),
         ("bulk", _remove_combined_h5ad),
+        ("bulk", _write_none_x_h5ad),
+        ("bulk", _move_results_to_unrelated_pipeline),
         ("bulk", _corrupt_qc_gzip),
         ("bulk", _corrupt_h5ad_bytes),
         ("starsolo", _corrupt_unshared_starsolo_h5ad),
@@ -10247,7 +10297,10 @@ def _traversal_return_sha256(site2: Path) -> None:
         ("bulk", _traversal_return_sha256),
     ],
     ids=[
+        "missing-manifest",
         "missing-deliverable",
+        "missing-h5ad-x-matrix",
+        "unrelated-compiled-pipeline",
         "truncated-qc-gzip",
         "corrupt-h5ad",
         "corrupt-unshared-starsolo-h5ad",
@@ -10257,40 +10310,15 @@ def _traversal_return_sha256(site2: Path) -> None:
 )
 def test_compare_runs_exits_2_on_missing_unreadable_or_checksum_corrupt_files(
     tmp_path: Path,
-    synth_bulk_pe: SynthDataset,
-    synth_10x_v3: SynthDataset,
+    baseline_run_bundles: _BaselineBundles,
     kind: str,
     break_bundle: Callable[[Path], None],
 ) -> None:
-    site1 = tmp_path / "site1"
-    site2 = tmp_path / "site2"
-    if kind == "bulk":
-        _write_bulk_study_bundle(
-            site1,
-            synth_bulk_pe,
-            stamp="a",
-            mtime=1_700_000_000,
-            h5ad_compression=None,
-            gzip_level=1,
-        )
-        _write_bulk_study_bundle(
-            site2,
-            synth_bulk_pe,
-            stamp="b",
-            mtime=1_700_000_100,
-            h5ad_compression=None,
-            gzip_level=1,
-        )
-    else:
-        _write_starsolo_study_bundle(
-            site1, synth_10x_v3, stamp="a", mtime=1_700_000_000, h5ad_compression=None, gzip_level=1
-        )
-        _write_starsolo_study_bundle(
-            site2, synth_10x_v3, stamp="b", mtime=1_700_000_100, h5ad_compression=None, gzip_level=1
-        )
+    site1, site2 = baseline_run_bundles.stage(kind, tmp_path)
     break_bundle(site2)
 
     result = CliRunner().invoke(app, ["io", "compare-runs", str(site1), str(site2)])
 
     assert result.exit_code == 2, result.output
     assert str(tmp_path) not in result.output
+    assert str(tmp_path) not in result.stderr

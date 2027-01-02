@@ -148,19 +148,18 @@ def _ensure_fai(fasta: Path, workdir: Path) -> Path:
 #: and writes it back: a ``@CO`` line goes in where the header ends, which is the first alignment
 #: line, or the end of a stream that has none. ``caveat`` arrives through ``-v`` and is EMPTY unless
 #: the selection has something to say, so the default archive's program and argv are what they were.
-_RENAME_QNAME = (
-    r'BEGIN{FS=OFS="\t"} /^@/{print; next} '
-    r'!stamped{if(caveat!="") print "@CO", caveat; stamped=1} '
-    r'{n++; $1="r" n; print} '
-    r'END{if(!stamped && caveat!="") print "@CO", caveat}'
-)
+def _awk_stream_program(record_body: str) -> str:
+    """Build the SAM stream ``awk`` program from one ``@CO`` caveat stamp and ``record_body``."""
+    return (
+        r'BEGIN{FS=OFS="\t"} /^@/{print; next} '
+        r'!stamped{if(caveat!="") print "@CO", caveat; stamped=1} '
+        f"{record_body} "
+        r'END{if(!stamped && caveat!="") print "@CO", caveat}'
+    )
 
-_STAMP_CAVEAT = (
-    r'BEGIN{FS=OFS="\t"} /^@/{print; next} '
-    r'!stamped{if(caveat!="") print "@CO", caveat; stamped=1} '
-    r"{print} "
-    r'END{if(!stamped && caveat!="") print "@CO", caveat}'
-)
+
+_RENAME_QNAME = _awk_stream_program(r'{n++; $1="r" n; print}')
+_STAMP_CAVEAT = _awk_stream_program(r"{print}")
 
 
 def bam_to_cram(
@@ -174,9 +173,10 @@ def bam_to_cram(
 ) -> Path:
     """STAR's coordinate-sorted BAM -> ``out`` (CRAM) + ``out.crai``. Returns ``out``.
 
-    Three stages in one pipe, so nothing intermediate is ever written to disk. Each was measured on
-    one real lane (GSE208154 / SAMN29720279), and together they land 12% **below** the CRAM this
-    shipped before it carried a barcode at all:
+    Streams records through one pipe so nothing intermediate is written to disk. On the default
+    path (`keep_qname=False`), three stages run together and land 12% **below** the CRAM this
+    shipped before it carried a barcode at all, measured on one real lane (GSE208154 /
+    SAMN29720279):
 
     1. ``samtools view -h`` carrying the ``selection``'s flags and expression — the records this
        archive is *of*. The default, ``primary``, is ``-F 0x100`` and is byte-for-byte what this
@@ -191,14 +191,17 @@ def bam_to_cram(
        (ADR-0023). A caller wanting a narrower archive — the mapped records, or one side of the
        mappability partition — names a :class:`RecordSelection` instead of growing a pipe of its own,
        which is the whole reason the argument exists.
-    2. ``awk`` — the read-name rewrite, −16.2%. Illumina names are 38 characters
-       (``K00125:217:HCL2YBBXY:8:2111:24637:43374``) and mean nothing once the barcode is a ``CB`` /
-       ``UB`` tag: the name was only ever the join key back to R1, and R1 is now in the record.
-       samtools has no flag for this — ``--output-fmt-option lossy_names=1`` was measured and saves
-       exactly zero bytes — so the rewrite happens in the stream. ``awk`` is in the pinned
-       ``align-rna`` image (it is what the measurement itself used), so this adds no dependency.
-       It is also where the selection's caveat becomes a ``@CO`` header line, since this stage is
-       already reading the header and writing it back: no reheader pass, no second file.
+    2. ``awk`` — by default (`keep_qname=False`), rewrites each read name to ``r<N>`` (−16.2%).
+       Illumina names are 38 characters (``K00125:217:HCL2YBBXY:8:2111:24637:43374``) and mean
+       nothing once the barcode is a ``CB`` / ``UB`` tag: the name was only ever the join key back
+       to R1, and R1 is now in the record. samtools has no flag for this — ``--output-fmt-option
+       lossy_names=1`` was measured and saves zero bytes — so the rewrite happens in the stream.
+       ``awk`` is in the pinned ``align-rna`` image, adding no dependency, and stamps any selection
+       caveat as a ``@CO`` header line while passing the header through. When ``keep_qname=True``
+       (for paired-end reads whose mates sit at separate coordinates with no barcode tag joining
+       them), original ``QNAME`` identifiers stay intact: the pipe drops ``awk`` altogether into a
+       two-stage ``samtools view`` stream when ``selection`` carries no caveat, or runs ``awk`` to
+       stamp the ``@CO`` header line alone when ``selection`` carries one.
     3. ``samtools view -C -T`` — the CRAM encoder, unchanged, still not embedding the reference.
 
     Every stage is multi-threaded (``--threads``) so a fat node is actually used, and **every stage's

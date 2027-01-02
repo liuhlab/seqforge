@@ -101,7 +101,7 @@ def io_bulk_h5ad(
     out: Path = typer.Option(
         ...,
         "--out",
-        help="Output .h5ad path — one dataset-scoped matrix across all bulk samples.",
+        help="Output .h5ad path, one dataset-scoped matrix across all bulk samples.",
     ),
     table: Path | None = typer.Option(
         None,
@@ -113,8 +113,9 @@ def io_bulk_h5ad(
 
     Stacks every sample in sorted sample order with unstranded counts in `X`, `forward` and `reverse`
     strand counts in `layers`, the twelve STAR summary counts in `obs`, and `uns["primary_strand"] =
-    "unstranded"`. When `--table` exists and carries a joined `reading_hash`, study label columns are
-    added as categorical `obs` columns and `uns["reading_hash"]` records the digest.
+    "unstranded"`. When `--table` exists and carries a joined `reading_hash` for any requested sample,
+    this command adds study label columns as categorical `obs` columns and records the digest in
+    `uns["reading_hash"]`.
 
     Exit 2 on malformed `sample_id=path` arguments; exit 3 when any sample is missing, lacks one of
     the four `N_*` summary rows, or disagrees on gene identifiers.
@@ -751,23 +752,35 @@ def io_umi_extract(
 @io_app.command("compare-runs")
 def io_compare_runs(
     bundle_a: Path = typer.Argument(
-        ..., help="First unpacked return-bundle directory or live study workspace."
+        ..., help="First unpacked run bundle or workspace with compiled pipeline outputs."
     ),
     bundle_b: Path = typer.Argument(
-        ..., help="Second unpacked return-bundle directory or live study workspace."
+        ..., help="Second unpacked run bundle or workspace with compiled pipeline outputs."
     ),
 ) -> None:
-    """Compare two finished study runs across compile hashes, count matrices, tables, and QC stats.
+    """Compare two run bundles or compiled pipeline outputs across hashes, matrices, tables, and QC bundles.
 
-    Accepts either an unpacked return-bundle directory or a live study workspace for each argument
-    and emits one path-free JSON summary on stdout. Exit 0 when every check matches, exit 1 when any
-    hash, matrix, raw table or non-timing QC value differs, and exit 2 when a required deliverable is
-    missing, unreadable or fails `return-sha256.txt`.
+    Accepts either an unpacked run bundle or a workspace holding compiled pipeline outputs for each
+    argument and emits one path-free JSON summary on stdout. Exit 0 when every check matches, exit 1
+    when any hash, matrix, raw table, or non-timing QC metric differs, exit 2 when a required file is
+    missing, unreadable, or fails the `return-sha256.txt` checksum file, and exit 3 when
+    `seqforge/manifest.yaml` fails manifest validation.
     """
+    from ..manifest import ManifestRefused
     from ..workflows.compare import CompareBundleError, compare_runs
 
     try:
         summary = compare_runs(bundle_a, bundle_b)
+    except ManifestRefused as exc:
+        if isinstance(exc.said, dict):
+            redacted = {**exc.said, "file": "seqforge/manifest.yaml"}
+            typer.echo(json.dumps(redacted, indent=2), err=True)
+        else:
+            typer.echo(
+                json.dumps({"error": "cannot read manifest: seqforge/manifest.yaml"}),
+                err=True,
+            )
+        raise typer.Exit(exc.code) from exc
     except CompareBundleError as exc:
         typer.echo(json.dumps({"error": str(exc)}), err=True)
         raise typer.Exit(2) from exc

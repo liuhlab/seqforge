@@ -266,9 +266,9 @@ def table_labels(
 ) -> tuple[dict[str, list[str | None]], str | None]:
     """Ordered per-sample study label columns for ``sample_ids``, and the joined reading's hash.
 
-    When ``table`` is absent or carries no joined reading hash, returns ``({}, None)``. Empty cell
-    values and samples not reached by the study join become ``None`` so categorical ``obs`` columns
-    record missing values rather than an empty-string category.
+    When ``table`` is absent or none of ``sample_ids`` carries a joined reading hash, returns
+    ``({}, None)``. Empty cell values and samples not reached by the study join become ``None`` so
+    categorical ``obs`` columns record missing values rather than an empty-string category.
     """
     if table is None:
         return {}, None
@@ -277,7 +277,7 @@ def table_labels(
     digest = next(
         (d for sid in sample_ids if (d := by_id.get(sid, {}).get(READING_HASH))),
         None,
-    ) or next((d for r in rows if (d := r.get(READING_HASH))), None)
+    )
     if digest is None:
         return {}, None
     label_cols = [c for c in header if c not in _COLUMNS and c != READING_HASH]

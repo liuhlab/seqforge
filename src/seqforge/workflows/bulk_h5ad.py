@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from ..study.join import READING_HASH
+from .h5ad import STAR_COUNTS
 
 
 class BulkH5adError(RuntimeError):
@@ -48,7 +49,7 @@ def parse_samples(pairs: Sequence[str]) -> list[tuple[str, Path]]:
         sample, sep, path = pair.partition("=")
         if not sep or not sample or not path:
             raise ValueError(
-                f"{pair!r} is not a `sample_id=path` pair; each ReadsPerGene.out.tab must arrive "
+                f"{pair!r} is not a `sample_id=path` pair; each {STAR_COUNTS} must arrive "
                 f"with the sample id that names its h5ad row"
             )
         if sample in seen:
@@ -185,7 +186,6 @@ def write_bulk_h5ad(
         summaries.append(sample_summary)
         per_sample_counts.append(counts)
 
-    # Shape: (n_samples, n_genes, 3) across (unstranded, forward, reverse).
     stacked = np.stack(per_sample_counts, axis=0)
     unstranded = _narrow_integer_matrix(stacked[:, :, 0])
     forward = _narrow_integer_matrix(stacked[:, :, 1])
