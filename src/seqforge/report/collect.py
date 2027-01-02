@@ -734,7 +734,13 @@ def _pipeline_stats(
     from ..workflows.stats import read_pipeline_stats
 
     try:
-        return read_pipeline_stats(module, where, samples, pipeline.components)
+        return read_pipeline_stats(
+            module,
+            where,
+            samples,
+            pipeline.components,
+            fan_in_artifact=pipeline.fan_in_artifact,
+        )
     except OSError:
         return None
 

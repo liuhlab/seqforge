@@ -1240,6 +1240,7 @@ _GENOME = ("--assembly", "hg38", "--annotation", "v44")
         ),
         pytest.param(["project", "metadata", "-C", "WORKSPACE"], id="project metadata"),
         pytest.param(["report", "-C", "WORKSPACE"], id="report"),
+        pytest.param(["io", "compare-runs", "WORKSPACE", "WORKSPACE"], id="io compare-runs"),
         pytest.param(["hook", "post-tool-use"], id="the post-edit hook"),
     ],
 )

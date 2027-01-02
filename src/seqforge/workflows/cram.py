@@ -148,12 +148,18 @@ def _ensure_fai(fasta: Path, workdir: Path) -> Path:
 #: and writes it back: a ``@CO`` line goes in where the header ends, which is the first alignment
 #: line, or the end of a stream that has none. ``caveat`` arrives through ``-v`` and is EMPTY unless
 #: the selection has something to say, so the default archive's program and argv are what they were.
-_RENAME_QNAME = (
-    r'BEGIN{FS=OFS="\t"} /^@/{print; next} '
-    r'!stamped{if(caveat!="") print "@CO", caveat; stamped=1} '
-    r'{n++; $1="r" n; print} '
-    r'END{if(!stamped && caveat!="") print "@CO", caveat}'
-)
+def _awk_stream_program(record_body: str) -> str:
+    """Build the SAM stream ``awk`` program from one ``@CO`` caveat stamp and ``record_body``."""
+    return (
+        r'BEGIN{FS=OFS="\t"} /^@/{print; next} '
+        r'!stamped{if(caveat!="") print "@CO", caveat; stamped=1} '
+        f"{record_body} "
+        r'END{if(!stamped && caveat!="") print "@CO", caveat}'
+    )
+
+
+_RENAME_QNAME = _awk_stream_program(r'{n++; $1="r" n; print}')
+_STAMP_CAVEAT = _awk_stream_program(r"{print}")
 
 
 def bam_to_cram(
@@ -162,12 +168,15 @@ def bam_to_cram(
     out: Path,
     threads: int = 1,
     selection: RecordSelection = RecordSelection.primary,
+    *,
+    keep_qname: bool = False,
 ) -> Path:
     """STAR's coordinate-sorted BAM -> ``out`` (CRAM) + ``out.crai``. Returns ``out``.
 
-    Three stages in one pipe, so nothing intermediate is ever written to disk. Each was measured on
-    one real lane (GSE208154 / SAMN29720279), and together they land 12% **below** the CRAM this
-    shipped before it carried a barcode at all:
+    Streams records through one pipe so nothing intermediate is written to disk. On the default
+    path (`keep_qname=False`), three stages run together and land 12% **below** the CRAM this
+    shipped before it carried a barcode at all, measured on one real lane (GSE208154 /
+    SAMN29720279):
 
     1. ``samtools view -h`` carrying the ``selection``'s flags and expression — the records this
        archive is *of*. The default, ``primary``, is ``-F 0x100`` and is byte-for-byte what this
@@ -182,14 +191,17 @@ def bam_to_cram(
        (ADR-0023). A caller wanting a narrower archive — the mapped records, or one side of the
        mappability partition — names a :class:`RecordSelection` instead of growing a pipe of its own,
        which is the whole reason the argument exists.
-    2. ``awk`` — the read-name rewrite, −16.2%. Illumina names are 38 characters
-       (``K00125:217:HCL2YBBXY:8:2111:24637:43374``) and mean nothing once the barcode is a ``CB`` /
-       ``UB`` tag: the name was only ever the join key back to R1, and R1 is now in the record.
-       samtools has no flag for this — ``--output-fmt-option lossy_names=1`` was measured and saves
-       exactly zero bytes — so the rewrite happens in the stream. ``awk`` is in the pinned
-       ``align-rna`` image (it is what the measurement itself used), so this adds no dependency.
-       It is also where the selection's caveat becomes a ``@CO`` header line, since this stage is
-       already reading the header and writing it back: no reheader pass, no second file.
+    2. ``awk`` — by default (`keep_qname=False`), rewrites each read name to ``r<N>`` (−16.2%).
+       Illumina names are 38 characters (``K00125:217:HCL2YBBXY:8:2111:24637:43374``) and mean
+       nothing once the barcode is a ``CB`` / ``UB`` tag: the name was only ever the join key back
+       to R1, and R1 is now in the record. samtools has no flag for this — ``--output-fmt-option
+       lossy_names=1`` was measured and saves zero bytes — so the rewrite happens in the stream.
+       ``awk`` is in the pinned ``align-rna`` image, adding no dependency, and stamps any selection
+       caveat as a ``@CO`` header line while passing the header through. When ``keep_qname=True``
+       (for paired-end reads whose mates sit at separate coordinates with no barcode tag joining
+       them), original ``QNAME`` identifiers stay intact: the pipe drops ``awk`` altogether into a
+       two-stage ``samtools view`` stream when ``selection`` carries no caveat, or runs ``awk`` to
+       stamp the ``@CO`` header line alone when ``selection`` carries one.
     3. ``samtools view -C -T`` — the CRAM encoder, unchanged, still not embedding the reference.
 
     Every stage is multi-threaded (``--threads``) so a fat node is actually used, and **every stage's
@@ -209,19 +221,26 @@ def bam_to_cram(
     # why there is a `with` at all. See `_ensure_fai`.
     with tempfile.TemporaryDirectory(prefix="seqforge-cram-") as tmp:
         ref = _ensure_fai(fasta, Path(tmp))
-        _encode(bam, ref, out, threads, selection)
+        _encode(bam, ref, out, threads, selection, keep_qname=keep_qname)
     _run(["samtools", "index", "-@", str(threads), str(out)])
     return out
 
 
-def _encode(bam: Path, ref: Path, out: Path, threads: int, selection: RecordSelection) -> None:
-    """The three-stage pipe of :func:`bam_to_cram`, waited on and checked stage by stage."""
+def _encode(
+    bam: Path,
+    ref: Path,
+    out: Path,
+    threads: int,
+    selection: RecordSelection,
+    *,
+    keep_qname: bool = False,
+) -> None:
+    """The streaming pipe of :func:`bam_to_cram`, waited on and checked stage by stage."""
     # `-h` keeps the header: the encoder needs the @SQ lines to match sequences to the reference.
     # `-T` names that reference; no embed_ref -> smallest CRAM.
     nthreads = str(threads)
     select = ["samtools", "view", "-h", *_SELECT_ARGS[selection], "--threads", nthreads, str(bam)]
     caveat = _SELECT_CAVEAT.get(selection)
-    rename = ["awk", *(["-v", f"caveat={caveat}"] if caveat else []), _RENAME_QNAME]
     encode = ["samtools", "view", "-C", "-T", str(ref), "--threads", nthreads, "-o", str(out), "-"]
     try:
         # Each stage hands its read end to the next and then drops this process's copy. Holding one
@@ -230,25 +249,35 @@ def _encode(bam: Path, ref: Path, out: Path, threads: int, selection: RecordSele
         # status cannot report. Both handoffs need it, not just the first: an encoder that dies on a
         # full disk mid-file would otherwise leave awk writing into a pipe nobody drains, and the
         # `with` block waiting on awk.
-        with subprocess.Popen(select, stdout=subprocess.PIPE) as filt:
-            assert filt.stdout is not None
-            with subprocess.Popen(rename, stdin=filt.stdout, stdout=subprocess.PIPE) as renamer:
-                filt.stdout.close()
-                assert renamer.stdout is not None
-                with subprocess.Popen(encode, stdin=renamer.stdout) as encoder:
-                    renamer.stdout.close()
+        if keep_qname and not caveat:
+            with subprocess.Popen(select, stdout=subprocess.PIPE) as filt:
+                assert filt.stdout is not None
+                with subprocess.Popen(encode, stdin=filt.stdout) as encoder:
+                    filt.stdout.close()
+            stages: list[tuple[str, int | None]] = [
+                (f"samtools view ({selection} records)", filt.returncode),
+                ("samtools view (CRAM encode)", encoder.returncode),
+            ]
+        else:
+            program = _STAMP_CAVEAT if keep_qname else _RENAME_QNAME
+            stage_label = "awk (caveat header)" if keep_qname else "awk (read-name rewrite)"
+            middle = ["awk", *(["-v", f"caveat={caveat}"] if caveat else []), program]
+            with subprocess.Popen(select, stdout=subprocess.PIPE) as filt:
+                assert filt.stdout is not None
+                with subprocess.Popen(middle, stdin=filt.stdout, stdout=subprocess.PIPE) as renamer:
+                    filt.stdout.close()
+                    assert renamer.stdout is not None
+                    with subprocess.Popen(encode, stdin=renamer.stdout) as encoder:
+                        renamer.stdout.close()
+            stages = [
+                (f"samtools view ({selection} records)", filt.returncode),
+                (stage_label, renamer.returncode),
+                ("samtools view (CRAM encode)", encoder.returncode),
+            ]
         # Reported together, in pipeline order. A stage that fails kills the ones upstream of it with
         # SIGPIPE (they show as -13), so naming only one of them would have to guess which nonzero
         # was the cause; listing them all says what happened without pretending to know.
-        failures = [
-            f"{name} exited {code}"
-            for name, code in (
-                (f"samtools view ({selection} records)", filt.returncode),
-                ("awk (read-name rewrite)", renamer.returncode),
-                ("samtools view (CRAM encode)", encoder.returncode),
-            )
-            if code
-        ]
+        failures = [f"{name} exited {code}" for name, code in stages if code]
         if failures:
             raise CramError(f"{bam} -> CRAM failed: " + "; ".join(failures))
     except FileNotFoundError as exc:

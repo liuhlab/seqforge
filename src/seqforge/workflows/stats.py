@@ -483,12 +483,22 @@ def _read_fan_in(
     return merged
 
 
-def _missing_deliverables(module: str, results_dir: Path, components: Sequence[str]) -> list[str]:
-    """Which of the module's declared dataset-scoped deliverables are not on disk.
+_UNSET = object()
+
+
+def _missing_deliverables(
+    module: str,
+    results_dir: Path,
+    components: Sequence[str],
+    *,
+    fan_in_artifact: object = _UNSET,
+) -> list[str]:
+    """Which of the pipeline's contracted dataset-scoped deliverables are not on disk.
 
     **Through the declaration, never through a second list.** ``Workflow.fan_in_artifact`` is what
     the module states it produces for the whole deposit and what its ``rule all`` demands by name;
-    asking the registry here makes the run state read the same fact the pipeline was contracted on.
+    asking the registry (narrowed by the saved pipeline's own ``.smk`` when reading an already
+    composed directory) makes the run state read the same fact the pipeline was contracted on.
     A hand-kept table of "what a finished run looks like" would be a third owner of that name, and
     the failure of one is silent in the direction that matters: a deliverable nobody listed is a
     deliverable nobody notices missing.
@@ -499,7 +509,19 @@ def _missing_deliverables(module: str, results_dir: Path, components: Sequence[s
     lost the key — is reported as missing under its own pattern rather than as nothing owed at all:
     "we cannot say what was demanded" is not "everything was produced".
     """
-    artifact = _fan_in_artifact(module)
+    if fan_in_artifact is _UNSET:
+        from ..pipeline import SNAKEFILE_NAME, CompiledPipeline
+
+        saved = CompiledPipeline(results_dir.parent)
+        artifact = (
+            saved.fan_in_artifact
+            if saved.snakefile.name == SNAKEFILE_NAME
+            and saved.snakefile.is_file()
+            and saved.module == module
+            else _fan_in_artifact(module)
+        )
+    else:
+        artifact = fan_in_artifact if isinstance(fan_in_artifact, str) else None
     if artifact is None:
         return []
     if "{component}" in artifact:
@@ -514,6 +536,8 @@ def read_pipeline_stats(
     results_dir: Path,
     samples: Sequence[str],
     components: Sequence[str] = (),
+    *,
+    fan_in_artifact: object = _UNSET,
 ) -> PipelineStats | None:
     """Every finished sample of one compiled pipeline, or ``None`` when there is nothing to show.
 
@@ -636,7 +660,9 @@ def read_pipeline_stats(
         n_found=len(finished),
         # The other half, and the one no count of samples can reach: what the module said it would
         # leave for the whole deposit, and whether it is there.
-        missing_deliverables=_missing_deliverables(module, results_dir, components),
+        missing_deliverables=_missing_deliverables(
+            module, results_dir, components, fan_in_artifact=fan_in_artifact
+        ),
         samples=found,
         columns=columns,
         notes=notes,

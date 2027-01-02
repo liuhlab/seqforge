@@ -11,6 +11,7 @@
 # reads a single-end library as the same `--readFilesIn` with one argument instead of two.
 
 import csv
+import os
 from functools import cache
 
 # seqforge's own helpers, imported rather than restated — the same contract starsolo.smk and
@@ -30,7 +31,14 @@ from functools import cache
 # `QC_SUFFIX` is the last of them, and the one that arrived with a rule rather than with a rename:
 # the sample's completion record is the same artifact kind every other module writes, so its name
 # belongs to the module that writes those bytes and is imported here rather than spelled a fourth time.
-from seqforge.workflows.h5ad import STAR_FINAL_LOG, STAR_JUNCTIONS, STAR_PROGRESS_LOGS
+from seqforge.workflows import PLATE_H5AD
+from seqforge.workflows.h5ad import (
+    STAR_BAM,
+    STAR_COUNTS,
+    STAR_FINAL_LOG,
+    STAR_JUNCTIONS,
+    STAR_PROGRESS_LOGS,
+)
 from seqforge.workflows.memory import BULK_RETRIES, bam_sort_ram, bulk_mem_mb, index_mem_mb
 from seqforge.workflows.qc import QC_SUFFIX
 from seqforge.workflows.splice_args import splice_shell_args
@@ -55,6 +63,7 @@ ASSEMBLY = GENOME["assembly"]
 # the composer owe this key for every dataset in the corpus.
 INTRON_MAX = GENOME.get("intron_length_cap")
 READ_FILES_IN = config["read_files_in"]
+SAMPLE_TABLE = config["sample_table"]
 
 # The shared genome segment is loaded once and attached by every mapping job, so the rule that loads
 # it needs a file to hang a dependency on. A flag rather than a directory: nothing reads its bytes,
@@ -132,11 +141,11 @@ def star_index():
 
 rule all:
     input:
-        # ONE file per sample, and it is the sample's QC record: `rule qc_bundle` waits on the counts
-        # and the junction table, so demanding the record demands the whole sample. Naming the counts
-        # here instead -- which is what this list used to do -- states a target that is reachable
-        # while the rest of the sample is not, and every name past the first is one more for a
-        # hand-written target list to leave out.
+        # ONE dataset-wide count matrix across every bulk sample, plus ONE QC record per sample:
+        # `rule qc_bundle` waits on the counts, the junction table, the end-of-run summary and the
+        # QNAME-preserving CRAM, so demanding the record demands the whole sample and triggers
+        # `temp()` deletion of STAR's coordinate-sorted BAM.
+        f"{OUTDIR}/{PLATE_H5AD}",
         expand(f"{OUTDIR}/{{sample}}/{{sample}}{QC_SUFFIX}", sample=SAMPLES),
 
 
@@ -259,9 +268,10 @@ rule star_count:
         # exactly the seam that had the report scraping it off disk with nothing of ours in between.
         # Kept rather than `temp()`, unlike the twins that sweep it: bulk leaves one directory per
         # sample and this text is the file a human opens first, where a 784-cell plate leaves 784.
-        counts=f"{OUTDIR}/{{sample}}/ReadsPerGene.out.tab",
+        counts=f"{OUTDIR}/{{sample}}/{STAR_COUNTS}",
         junctions=f"{OUTDIR}/{{sample}}/{STAR_JUNCTIONS}",
         log=f"{OUTDIR}/{{sample}}/{STAR_FINAL_LOG}",
+        bam=temp(f"{OUTDIR}/{{sample}}/{STAR_BAM}"),
         progress=temp(expand(f"{OUTDIR}/{{{{sample}}}}/{{f}}", f=list(STAR_PROGRESS_LOGS))),
     # liulab-runtime's `align-rna`, resolved by compose. See starsolo.smk's note: consuming their
     # artifact, not defining an env, and honoured only under `--software-deployment-method`.
@@ -309,7 +319,59 @@ rule star_count:
              --outFileNamePrefix {params.prefix} \
              --outSAMtype BAM SortedByCoordinate \
              --limitBAMsortRAM {resources.bam_sort_ram_bytes} \
+             --outSAMmultNmax 1 \
              {params.splice}
+        """
+
+
+rule bulk_to_cram:
+    """Compact STAR's coordinate-sorted BAM into a QNAME-preserving CRAM, then let `temp()` drop it.
+
+    Paired-end bulk reads sit at separate genomic coordinates, so `--keep-qname` keeps their shared
+    read identifier instead of rewriting records to sequential `r<N>` names. Runs inside the pinned
+    `align-rna` container because CRAM encoding shells out to `samtools`.
+    """
+    input:
+        bam=rules.star_count.output.bam,
+    output:
+        cram=f"{OUTDIR}/{{sample}}/{{sample}}.cram",
+        crai=f"{OUTDIR}/{{sample}}/{{sample}}.cram.crai",
+    container: config["container"]
+    threads: config["threads"]
+    params:
+        assembly=ASSEMBLY,
+    shell:
+        r"""
+        seqforge io cram --bam {input.bam} --assembly {params.assembly} \
+             --out {output.cram} --threads {threads} --keep-qname
+        """
+
+
+def sample_table(wildcards):
+    """The sample table while it exists, and nothing before it does."""
+    return [SAMPLE_TABLE] if os.path.exists(SAMPLE_TABLE) else []
+
+
+rule bulk_to_h5ad:
+    """Package all bulk samples' `ReadsPerGene.out.tab` tables into `results/combined.h5ad`.
+
+    Container-free Python packaging over the kept STAR gene tables, joining categorical study labels
+    and `reading_hash` whenever `sample_metadata.tsv` exists and carries a joined reading. Rewriting
+    `sample_metadata.tsv` later re-runs this rule alone without re-running alignment or CRAM encoding.
+    """
+    input:
+        counts=expand(rules.star_count.output.counts, sample=SAMPLES),
+        table=sample_table,
+    output:
+        h5ad=f"{OUTDIR}/{PLATE_H5AD}",
+    params:
+        samples=lambda wc, input: " ".join(
+            f"{sample}={counts}" for sample, counts in zip(SAMPLES, input.counts, strict=True)
+        ),
+        table=SAMPLE_TABLE,
+    shell:
+        r"""
+        seqforge io bulk-h5ad {params.samples} --table {params.table} --out {output.h5ad}
         """
 
 
@@ -343,6 +405,7 @@ rule qc_bundle:
         counts=rules.star_count.output.counts,
         junctions=rules.star_count.output.junctions,
         log=rules.star_count.output.log,
+        cram=rules.bulk_to_cram.output.cram,
     output:
         f"{OUTDIR}/{{sample}}/{{sample}}{QC_SUFFIX}",
     threads: QC_BUNDLE_THREADS

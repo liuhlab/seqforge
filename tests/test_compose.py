@@ -59,6 +59,7 @@ from seqforge.workflows import (
     keys_read_by,
     list_modules,
 )
+from seqforge.workflows.h5ad import STAR_COUNTS
 from seqforge.workflows.qc import QC_SUFFIX
 from seqforge.workflows.umite.extract import TagGeometry
 
@@ -751,7 +752,8 @@ def test_the_aligner_rule_runs_in_a_pinned_container() -> None:
     The `seqforge io cram` half is folded in from test_the_cram_rule_runs_in_a_pinned_container: it is
     the SAME guard, generalised — the line for a `container:` is "the rule ends up invoking an external
     runtime binary", not "is the aligner". The pure-seqforge steps (h5ad, onlist, the qc bundle) reach
-    no such binary and correctly carry no container.
+    no such binary and correctly carry no container. Read structurally off the module blocks because
+    `snakemake -n` plans identical jobs without `--software-deployment-method apptainer`.
     """
     saw_cram = False
     for name in list_modules():
@@ -1003,6 +1005,120 @@ def test_compose_bulk_selects_plain_star(synth_bulk_pe: SynthDataset, tmp_path: 
     assert config["bulk"]["quantMode"] == "GeneCounts"
     assert config["read_files_in"] == {"mate1": "R1", "mate2": "R2"}
     assert "solo" not in config
+
+
+def _rule_containers_ast(snakefile: Path, cache_dir: Path) -> dict[str, str | None]:
+    """Map each compiled Snakemake rule name to its ``@workflow.container`` AST expression."""
+    import ast
+    import types
+
+    from snakemake import (  # type: ignore[import-untyped]
+        api as _snakemake_api,
+    )
+    from snakemake import (
+        parser as snakemake_parser,
+    )
+    from snakemake import (
+        sourcecache as snakemake_sourcecache,
+    )
+
+    _ = _snakemake_api
+    runtime_dir = cache_dir / ".smk-runtime-cache"
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    stub_wf = types.SimpleNamespace(
+        overwrite_shellcmd=None,
+        linemaps={},
+        sourcecache=snakemake_sourcecache.SourceCache(
+            cache_path=cache_dir / ".smk-ast-cache",
+            runtime_cache_path=runtime_dir,
+        ),
+    )
+    compiled, *_ = snakemake_parser.parse(
+        snakemake_sourcecache.LocalSourceFile(str(snakefile)),
+        stub_wf,
+        {},
+    )
+    tree = ast.parse(compiled)
+    containers: dict[str, str | None] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        rule_name: str | None = None
+        container_expr: str | None = None
+        for dec in node.decorator_list:
+            if not (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)):
+                continue
+            if dec.func.attr == "rule":
+                for kw in dec.keywords:
+                    if (
+                        kw.arg == "name"
+                        and isinstance(kw.value, ast.Constant)
+                        and isinstance(kw.value.value, str)
+                    ):
+                        rule_name = kw.value.value
+            elif dec.func.attr == "container" and dec.args:
+                container_expr = ast.unparse(dec.args[0])
+        if rule_name is not None:
+            containers[rule_name] = container_expr
+    return containers
+
+
+def test_composed_bulk_pipeline_plans_combined_h5ad_and_qname_preserving_cram(
+    synth_bulk_pe: SynthDataset, tmp_path: Path, dry_run: DryRun
+) -> None:
+    """Dry-run the composed ``map/star`` DAG and verify rule container placement via compiled AST.
+
+    ``snakemake -n -p`` omits ``container:`` metadata from dry-run output even when
+    ``--software-deployment-method apptainer`` is passed, so container placement on the planned
+    rules is checked structurally on Snakemake's compiled rule AST decorators by rule name rather
+    than by matching command text: ``bulk_to_cram`` shells out to ``samtools`` inside the pinned
+    image while ``bulk_to_h5ad`` and ``qc_bundle`` stay host-side Python.
+    """
+    from conftest import planned_paths
+    from seqforge.workflows import WORKFLOW_VERSION
+
+    assert WORKFLOW_VERSION == "2027.1.0"
+    manifest, reg = synth_bulk_pe.manifest, synth_bulk_pe.registry
+    processing = _processing(manifest)
+    result = compose(manifest, processing, registry=reg, workspace=tmp_path)
+    assert result.modules[0].name == "map/star"
+    assert result.modules[0].version == "2027.1.0"
+
+    pipeline_dir = (tmp_path / result.snakefile_path).parent
+    config = yaml.safe_load((tmp_path / result.config_path).read_text())
+    assert SAMPLE_TABLE_KEY in config
+
+    containers = _rule_containers_ast(pipeline_dir / "star.smk", tmp_path)
+    assert containers["load_genome"] == "config['container']"
+    assert containers["star_count"] == "config['container']"
+    assert containers["bulk_to_cram"] == "config['container']"
+    assert containers["bulk_to_h5ad"] is None
+    assert containers["qc_bundle"] is None
+
+    planned = dry_run(pipeline_dir, plan(manifest, processing, registry=reg))
+    samples = sorted(s.sample_id for s in manifest.experiment.samples)
+    inputs_by_rule = planned_paths(planned, "input")
+    outputs_by_rule = planned_paths(planned, "output")
+    shells = _rendered_shell(planned)
+
+    assert inputs_by_rule["all"] == {
+        f"results/{PLATE_H5AD}",
+        *(f"results/{s}/{s}{QC_SUFFIX}" for s in samples),
+    }
+    for s in samples:
+        assert "--outSAMmultNmax 1" in shells["star_count"][s]
+        cram_cmd = shells["bulk_to_cram"][s]
+        assert "seqforge io cram" in cram_cmd
+        assert "--keep-qname" in cram_cmd
+    h5ad_cmd = shells["bulk_to_h5ad"][""]
+    assert "seqforge io bulk-h5ad" in h5ad_cmd
+    for s in samples:
+        assert f"{s}=results/{s}/{STAR_COUNTS}" in h5ad_cmd
+        assert f"results/{s}/{s}.cram" in outputs_by_rule["bulk_to_cram"]
+        assert f"results/{s}/{s}.cram.crai" in outputs_by_rule["bulk_to_cram"]
+        assert f"results/{s}/{s}.cram" in inputs_by_rule["qc_bundle"]
+    assert f"--table {config[SAMPLE_TABLE_KEY]}" in h5ad_cmd
+    assert f"--out results/{PLATE_H5AD}" in h5ad_cmd
 
 
 def test_a_plan_refuses_an_unregistered_assembly_without_downloading_it(
