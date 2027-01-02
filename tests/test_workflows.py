@@ -15,6 +15,7 @@ params gate — is ``test_compose.py``.
 
 from __future__ import annotations
 
+import ast
 import csv
 import gzip
 import hashlib
@@ -30,6 +31,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Literal, get_args
 
 import anndata as ad
@@ -52,6 +54,7 @@ from conftest import (
     _processing,
     _rendered_shell,
     _rule_blocks,
+    _snakemake_in_this_worker,
     _src_root,
     count_matrix,
     one_run_each,
@@ -164,6 +167,7 @@ from seqforge.workflows.qc import (
 from seqforge.workflows.qc import QC_SUFFIX as QC_BUNDLE_SUFFIX
 from seqforge.workflows.qc import metrics as starsolo_metrics
 from seqforge.workflows.qc import read_metrics as read_starsolo_metrics
+from seqforge.workflows.reference import attach_release_hooks, registered_genome
 from seqforge.workflows.splice_args import JUNCTION_ATTRIBUTES, splice_argv
 from seqforge.workflows.split import (
     _PROGRAM_ID,
@@ -3226,6 +3230,13 @@ def test_a_star_module_marks_a_stale_segment_before_it_loads_and_frees_it_in_one
     nor eligible as the default target. Three copies that must stay in step is the real cost of that,
     and this is what keeps them honest — so it runs over :func:`~conftest.star_modules`, derived from
     the registry, and a fourth STAR workflow is covered the day it ships.
+
+    Root-workflow hook forwarding across all four modules is checked structurally on the parsed Python
+    AST of the lifecycle tail here because ``snakemake`` is an ``external``-lane tool absent from
+    ``test-fast``, while ``test_a_composed_star_pipeline_releases_its_shared_genome_on_both_success_and_error``
+    executes the composed ``module ... / use rule *`` wrapper end to end in the ``external`` lane.
+    This guards the defect where sub-module ``onsuccess:`` and ``onerror:`` blocks never reached
+    Snakemake's root workflow and left the shared genome segment allocated after finished runs.
     """
     source = get_module(module_name).snakefile.read_text()
     load = _rule_blocks(get_module(module_name).snakefile)["load_genome"]
@@ -3235,6 +3246,26 @@ def test_a_star_module_marks_a_stale_segment_before_it_loads_and_frees_it_in_one
     )
     after = source[source.index("\nonsuccess:") :]
     assert "--genomeLoad Remove" not in after, "the command belongs to the helper, not to a handler"
+
+    tail_py = re.sub(
+        r"^(onsuccess|onerror):",
+        r"def _\1():",
+        source[source.index("def release_genome_segment(") :],
+        flags=re.MULTILINE,
+    )
+    tail_nodes = ast.parse(tail_py).body
+    fn_names = [n.name for n in tail_nodes if isinstance(n, ast.FunctionDef)]
+    assert fn_names == ["release_genome_segment", "_onsuccess", "_onerror"], fn_names
+    last_stmt = tail_nodes[-1]
+    assert isinstance(last_stmt, ast.Expr), tail_nodes
+    assert isinstance(last_stmt.value, ast.Call), tail_nodes
+    call = last_stmt.value
+    assert isinstance(call.func, ast.Name)
+    assert call.func.id == "attach_release_hooks"
+    assert [a.id for a in call.args if isinstance(a, ast.Name)] == [
+        "workflow",
+        "release_genome_segment",
+    ]
 
     # The helper hands its command to `shell()` as a Python literal, so the source spells the shell's
     # own double quotes escaped. Unescaped once here, because what is being read is the command.
@@ -3251,6 +3282,108 @@ def test_a_star_module_marks_a_stale_segment_before_it_loads_and_frees_it_in_one
     assert f"rm -rf {made}" in helper, (
         f"{module_name}'s release makes an aligner scratch directory that outlives it:\n{helper}"
     )
+
+
+def test_a_composed_star_pipeline_releases_its_shared_genome_on_both_success_and_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    synth_bulk_pe: SynthDataset,
+    dry_run: DryRun,
+) -> None:
+    """Running through ``Snakefile``'s ``module`` wrapper releases the shared genome on exit."""
+    events: list[str] = []
+
+    def _boom(_log: object) -> None:
+        events.append("prior")
+        raise RuntimeError("prior hook failure")
+
+    stub_wf = SimpleNamespace(
+        modifier=SimpleNamespace(
+            is_main_snakefile=lambda: False, namespace="star", base_snakefile="star.smk"
+        ),
+        _onsuccess=_boom,
+        _onerror=lambda _log: events.append("prior_err"),
+    )
+    attach_release_hooks(stub_wf, lambda: events.append("release"))
+    attach_release_hooks(stub_wf, lambda: events.append("release"))
+    with pytest.raises(RuntimeError, match="prior hook failure"):
+        stub_wf._onsuccess("run.log")
+    stub_wf._onerror("run.log")
+    assert events == ["prior", "release", "prior_err", "release"]
+
+    _, assembly = planning_route("map/star")
+    processing = _processing(synth_bulk_pe.manifest, assembly=assembly)
+    result = compose(
+        synth_bulk_pe.manifest,
+        processing,
+        registry=synth_bulk_pe.registry,
+        workspace=tmp_path,
+    )
+    run_dir = (tmp_path / result.snakefile_path).parent
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log_file = tmp_path / "star_calls.log"
+    star_stub = bin_dir / "STAR"
+    star_stub.write_text(
+        "#!/bin/sh\n"
+        f"printf '%s\\n' \"$*\" >> {str(log_file)!r}\n"
+        "case \" $* \" in *' LoadAndExit '*) [ \"${FAIL_STAR_LOAD:-0}\" = '1' ] && exit 1 ;; esac\n"
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    star_stub.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+
+    loaded_flag = f"results/index/{assembly}.loaded"
+    dry_run(run_dir, argv=(loaded_flag,))
+    assert not log_file.exists(), "a dry run must execute neither load_genome nor release hooks"
+
+    annotation = processing.processing.genome.value.annotation_name
+    assert annotation is not None
+    expected_index = str(registered_genome(assembly, annotation).get_star_index(gtf=annotation))
+
+    def _assert_load_then_release(calls: list[str]) -> None:
+        assert len(calls) == 3, calls
+        assert [
+            "--genomeLoad Remove" in calls[0],
+            "--genomeLoad LoadAndExit" in calls[1],
+            "--genomeLoad Remove" in calls[2],
+        ] == [True, True, True], calls
+        assert f"--genomeDir {expected_index}" in calls[2], calls[2]
+
+    ok_proc = _snakemake_in_this_worker(
+        ["-d", str(run_dir), "-s", str(run_dir / "Snakefile"), "--cores", "1", loaded_flag]
+    )
+    assert ok_proc.returncode == 0, ok_proc.stdout + ok_proc.stderr
+    _assert_load_then_release(log_file.read_text(encoding="utf-8").splitlines())
+
+    (run_dir / loaded_flag).unlink()
+    log_file.unlink()
+    monkeypatch.setenv("FAIL_STAR_LOAD", "1")
+    fail_proc = _snakemake_in_this_worker(
+        ["-d", str(run_dir), "-s", str(run_dir / "Snakefile"), "--cores", "1", loaded_flag]
+    )
+    assert fail_proc.returncode != 0
+    _assert_load_then_release(log_file.read_text(encoding="utf-8").splitlines())
+
+    log_file.unlink()
+    monkeypatch.delenv("FAIL_STAR_LOAD")
+    direct_proc = _snakemake_in_this_worker(
+        [
+            "-d",
+            str(run_dir),
+            "-s",
+            str(run_dir / "star.smk"),
+            "--configfile",
+            str(run_dir / "config.yaml"),
+            "--cores",
+            "1",
+            loaded_flag,
+        ]
+    )
+    assert direct_proc.returncode == 0, direct_proc.stdout + direct_proc.stderr
+    _assert_load_then_release(log_file.read_text(encoding="utf-8").splitlines())
 
 
 def test_every_seqforge_verb_a_shipped_module_shells_out_to_exists() -> None:

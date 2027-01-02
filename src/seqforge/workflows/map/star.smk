@@ -41,6 +41,7 @@ from seqforge.workflows.h5ad import (
 )
 from seqforge.workflows.memory import BULK_RETRIES, bam_sort_ram, bulk_mem_mb, index_mem_mb
 from seqforge.workflows.qc import QC_SUFFIX
+from seqforge.workflows.reference import attach_release_hooks
 from seqforge.workflows.splice_args import splice_shell_args
 from seqforge.workflows.threads import QC_BUNDLE_THREADS
 from seqforge.workflows.units import ordered_fastqs
@@ -464,3 +465,6 @@ onerror:
     # partway through is exactly the run that leaves a ~30 GB segment resident on a machine with
     # nothing left to detach from it.
     release_genome_segment()
+
+
+attach_release_hooks(workflow, release_genome_segment)

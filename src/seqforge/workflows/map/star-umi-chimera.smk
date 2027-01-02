@@ -132,6 +132,7 @@ from seqforge.workflows.memory import (
     per_cell_mem_mb,
 )
 from seqforge.workflows.qc import QC_SUFFIX
+from seqforge.workflows.reference import attach_release_hooks
 from seqforge.workflows.splice_args import splice_shell_args
 from seqforge.workflows.split import SPLIT_SUFFIX
 from seqforge.workflows.threads import (
@@ -1050,3 +1051,6 @@ onerror:
     # mid-plate is exactly the run that leaves a ~30 GB segment resident on a node with nothing left
     # to detach from it.
     release_genome_segment()
+
+
+attach_release_hooks(workflow, release_genome_segment)
